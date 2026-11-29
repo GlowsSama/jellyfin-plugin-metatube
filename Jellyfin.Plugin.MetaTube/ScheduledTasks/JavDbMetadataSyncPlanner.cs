@@ -89,8 +89,8 @@ internal static class JavDbMetadataSyncPlanner
                 ? JavDbMetadataSyncMode.Full
                 : JavDbMetadataSyncMode.Incremental;
             modeReason = mode == JavDbMetadataSyncMode.Full
-                ? "范围内可识别影片的流派均为空，执行全量补全"
-                : "按流派字段查漏补缺，流派为空处理，流派非空跳过";
+                ? "范围内可识别影片缺少其它元数据，执行全量补全"
+                : "按流派字段查漏补缺";
         }
         else
         {

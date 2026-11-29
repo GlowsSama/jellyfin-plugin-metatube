@@ -1095,7 +1095,7 @@ public sealed class JavDbMetadataCompleteTask : JavDbMetadataTaskBase
 
     public override string Description =>
 #if __EMBY__
-        "按插件设置从 JAVDB 补充其他元数据，并整理流派、角标和排序。勾选“流派”时以流派字段判断：流派为空视为待补，流派非空跳过；如需重新处理全部影片，请先运行“删除其它元数据”。请求间隔至少 10 秒。";
+        "按插件设置从 JAVDB 补充其他元数据，并整理流派、角标和排序。任务默认按流派字段查漏补缺；如需重新处理全部影片，请先运行“删除其它元数据”。请求间隔至少 10 秒。";
 #else
         "Manual maintenance task. The task replaces selected metadata from JAVDB, then organizes Chinese subtitle genres, cover badges, genre substitutions, deduplication and sorting. New items are normally processed by the event queue; missed or failed items can be processed by running this task. Valid library rules limit the task to those libraries; when no rules are configured, all libraries are processed. Items without a recognizable movie number are skipped without a JAVDB request. JAVDB requests are serialized with at least 10 seconds between requests; other providers are not affected.";
 #endif

@@ -501,7 +501,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("其它元数据")]
-    [Description("流派固定勾选且无法取消；其它项目可自由选择。流派为空时才会处理，非空则跳过。")]
+    [Description("流派默认勾选并始终保留；其它项目可自由选择。")]
     [EditMultilSelect]
     [SelectItemsSource(nameof(JavDbReplacementOptions))]
 #endif
@@ -532,7 +532,7 @@ public class PluginConfiguration : BasePluginConfiguration
     [Browsable(false)]
     public List<EditorSelectOption> JavDbReplacementOptions => new()
     {
-        new EditorSelectOption { Name = "流派(标签，固定)", Value = "genres", IsEnabled = false },
+        new EditorSelectOption { Name = "流派(标签)", Value = "genres", IsEnabled = true },
         new EditorSelectOption { Name = "标签(系列)", Value = "tags", IsEnabled = true },
         new EditorSelectOption { Name = "工作室(厂牌,发行商)", Value = "studios", IsEnabled = true },
         new EditorSelectOption { Name = "评分", Value = "rating", IsEnabled = true }
@@ -558,8 +558,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public string JavDbApiUrl { get; set; } = "https://jdforrepam.com/api";
 
 #if __EMBY__
-    [DisplayName("JAVDB 凭证")]
-    [Description("仅支持 Authorization:eyxxxx 或 Cookie:xxxx，粘贴到同一行，自动识别。")]
+    [DisplayName("JAVDB Authorization")]
+    [Description("填写 JAVDB Authorization，例如 Authorization:eyxxxx。")]
 #endif
     public string JavDbAuthorization { get; set; } = string.Empty;
 
