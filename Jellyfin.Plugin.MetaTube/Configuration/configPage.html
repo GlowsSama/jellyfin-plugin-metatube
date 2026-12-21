@@ -6,7 +6,7 @@
 </head>
 
 <body>
-<div class="page type-interior pluginConfigurationPage MetaTubeConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-linkbutton" data-controller="__plugin/MetaTubejs" data-role="page">
+<div class="page type-interior pluginConfigurationPage MetaTubeConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-linkbutton" data-controller="__plugin/MetaTubejs" data-title="MetaTube" data-role="page">
     <style>
         /* 基础样式：不依赖宿主（Emby/Jellyfin）的类名，用半透明灰适配明暗主题 */
         .MetaTubeConfigurationPage {
@@ -41,7 +41,7 @@
 
         .MetaTubeConfigurationPage .verticalSection {
             margin: 0 0 18px;
-            max-width: 48em;
+            max-width: 100%;
         }
 
         .MetaTubeConfigurationPage h2,
@@ -157,12 +157,22 @@
             font-size: 1em;
             font-weight: 600;
             margin: 26px 0 8px;
-            max-width: 48em;
             padding: 12px 16px;
             width: 100%;
         }
 
         /* dock 标签栏 */
+        .MetaTubeConfigurationPage .metaTubeAboutRow {
+            margin: 10px 0;
+            font-size: 0.92em;
+        }
+
+        .MetaTubeConfigurationPage .metaTubeAboutLabel {
+            display: inline-block;
+            min-width: 14em;
+            opacity: 0.75;
+        }
+
         .MetaTubeConfigurationPage .metaTubeDockWrap {
             margin: 14px 0 22px;
             text-align: center;
@@ -238,9 +248,16 @@
             flex-wrap: wrap;
             gap: 0.5em;
             margin: 0.5em 0;
-        }.MetaTubeConfigurationPage .metaTubeGenreToolbar input,
+        }.MetaTubeConfigurationPage .metaTubeGenreToolbar input {
+            max-width: 16em;
+            min-width: 10em;
+            width: auto;
+        }
+
 .MetaTubeConfigurationPage .metaTubeGenreToolbar select {
-            max-width: 14em;
+            max-width: 16em;
+            min-width: 8em;
+            width: auto;
         }.MetaTubeConfigurationPage .metaTubeGenreGroupTitle {
             font-weight: 600;
             margin: 0.75em 0 0.25em;
@@ -395,12 +412,6 @@
     <div data-role="content">
         <div class="content-primary">
 
-            <h1>MetaTube</h1>
-
-            <div class="readOnlyContent">
-                <p class="description1">MetaTube Plugin for Jellyfin/Emby. <a class="button-link emby-button" href="https://metatube-community.github.io" is="emby-linkbutton" target="_blank">Learn more</a>.</p>
-            </div>
-
             <form class="MetaTubeConfigurationForm">
                 <div class="metaTubeDockWrap">
                     <nav class="metaTubeDock" role="tablist">
@@ -409,6 +420,7 @@
                         <button type="button" class="metaTubeDockTab" data-tab="actor">演员</button>
                         <button type="button" class="metaTubeDockTab" data-tab="tag">标签</button>
                         <button type="button" class="metaTubeDockTab" data-tab="translate">翻译</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="about">关于</button>
                     </nav>
                 </div>
                 <div class="metaTubeTabPanel isActive" data-tab="service">
@@ -814,6 +826,34 @@
                 </div>
 
                 <!-- Temporarily hidden until substitution configuration is ready. -->
+                </div>
+
+                <div class="metaTubeTabPanel" data-tab="about">
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">关于</h2>
+                        <div class="fieldDescription">MetaTube Plugin for Jellyfin/Emby.</div>
+
+                        <div class="metaTubeAboutRow">
+                            <span class="metaTubeAboutLabel">后端（metatube-sdk-go）</span>
+                            <a href="https://github.com/GlowsSama/metatube-sdk-go" target="_blank" rel="noopener">https://github.com/GlowsSama/metatube-sdk-go</a>
+                        </div>
+                        <div class="metaTubeAboutRow">
+                            <span class="metaTubeAboutLabel">前端（jellyfin-plugin-metatube）</span>
+                            <a href="https://github.com/GlowsSama/jellyfin-plugin-metatube" target="_blank" rel="noopener">https://github.com/GlowsSama/jellyfin-plugin-metatube</a>
+                        </div>
+                        <div class="metaTubeAboutRow">
+                            <span class="metaTubeAboutLabel">项目主页</span>
+                            <a href="https://metatube-community.github.io" target="_blank" rel="noopener">https://metatube-community.github.io</a>
+                        </div>
+                        <div class="metaTubeAboutRow">
+                            <span class="metaTubeAboutLabel">插件版本</span>
+                            <span id="txtPluginVersion">-</span>
+                        </div>
+                        <div class="metaTubeAboutRow">
+                            <span class="metaTubeAboutLabel">服务端版本</span>
+                            <span id="txtServerVersion">-</span>
+                        </div>
+                    </div>
                 </div>
 
                 <div>
@@ -1267,6 +1307,7 @@
                 $('#txtGenreRawSubstitutionTable', page).val(config.GenreRawSubstitutionTable).change();
                 Dashboard.hideLoadingMsg();
                 loadGenreSection(page);
+                loadAboutInfo(page);
             });
         };
 
@@ -1489,6 +1530,44 @@
             $('#genreDecisionsList', page).html(decisionsHtml.length
                 ? '<div class="metaTubeGenreGroupTitle">已决定</div>' + decisionsHtml.join("")
                 : "");
+        }
+
+        function loadAboutInfo(page) {
+            try {
+                if (window.ApiClient && ApiClient.accessToken) {
+                    var token = ApiClient.accessToken();
+                    var url = ApiClient.getUrl ? ApiClient.getUrl("Plugins") : "/emby/Plugins";
+                    fetch(url, { headers: token ? { "X-Emby-Token": token } : {} })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (list) {
+                            if (!list) { return; }
+                            var plugin = (list || []).filter(function (p) { return p && p.Name === "MetaTube"; })[0];
+                            if (plugin && plugin.Version) {
+                                $("#txtPluginVersion", page).text(plugin.Version);
+                            }
+                        })
+                        .catch(function () {});
+                }
+            } catch (e) {
+            }
+            try {
+                var server = ($('#txtServer', page).val() || "").trim().replace(/\/+$/, "");
+                if (server && !/^https?:\/\//i.test(server)) {
+                    server = "http://" + server;
+                }
+                if (server) {
+                    fetch(server + "/")
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (payload) {
+                            var data = payload && payload.data !== undefined ? payload.data : payload;
+                            if (data && data.version) {
+                                $("#txtServerVersion", page).text(data.version);
+                            }
+                        })
+                        .catch(function () {});
+                }
+            } catch (e) {
+            }
         }
 
         function loadGenreSection(page) {

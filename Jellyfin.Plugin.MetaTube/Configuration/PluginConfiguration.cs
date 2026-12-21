@@ -88,8 +88,8 @@ public class PluginConfiguration : BasePluginConfiguration
         }
     }
 
-    private bool _replaceJavDbGenres = true;
-    private bool _useTaxonomyGenres;
+    private bool _replaceJavDbGenres = false;
+    private bool _useTaxonomyGenres = true;
 
 #if __EMBY__
     [DisplayName("流派合并来源")]
@@ -113,14 +113,14 @@ public class PluginConfiguration : BasePluginConfiguration
     [Description("使用 JAVDB 的系列替换影片标签。")]
     [Browsable(false)]
 #endif
-    public bool ReplaceJavDbTags { get; set; } = true;
+    public bool ReplaceJavDbTags { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("工作室(厂牌,发行商)")]
     [Description("使用 JAVDB 的片商和发行商替换影片工作室。")]
     [Browsable(false)]
 #endif
-    public bool ReplaceJavDbStudios { get; set; } = true;
+    public bool ReplaceJavDbStudios { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("演员真实信息")]
@@ -533,7 +533,7 @@ public class PluginConfiguration : BasePluginConfiguration
     [DisplayName("只从JAVDB获取其它元数据(建议保持关闭)")]
     [Description("未勾选时从来源站点获取全部可用元数据；勾选后不再从来源站点获取“其它元数据”，只会从JAVDB获取。JAVDB中的流派、标签等信息更规整。")]
 #endif
-    public bool EnableBasicMetadataOnly { get; set; } = true;
+    public bool EnableBasicMetadataOnly { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("其它元数据")]
@@ -579,7 +579,7 @@ public class PluginConfiguration : BasePluginConfiguration
     [DisplayName("入库时从JAVDB补充其它元数据")]
     [Description("新入库影片自动补充所选元数据。")]
 #endif
-    public bool EnableJavDbMetadataEventQueue { get; set; } = true;
+    public bool EnableJavDbMetadataEventQueue { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("JAVDB 主站域名")]

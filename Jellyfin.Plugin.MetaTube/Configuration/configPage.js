@@ -442,6 +442,7 @@ define([], function () {
                 $('#txtGenreRawSubstitutionTable', page).val(config.GenreRawSubstitutionTable).change();
                 Dashboard.hideLoadingMsg();
                 loadGenreSection(page);
+                loadAboutInfo(page);
             });
         };
 
@@ -664,6 +665,44 @@ define([], function () {
             $('#genreDecisionsList', page).html(decisionsHtml.length
                 ? '<div class="metaTubeGenreGroupTitle">已决定</div>' + decisionsHtml.join("")
                 : "");
+        }
+
+        function loadAboutInfo(page) {
+            try {
+                if (window.ApiClient && ApiClient.accessToken) {
+                    var token = ApiClient.accessToken();
+                    var url = ApiClient.getUrl ? ApiClient.getUrl("Plugins") : "/emby/Plugins";
+                    fetch(url, { headers: token ? { "X-Emby-Token": token } : {} })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (list) {
+                            if (!list) { return; }
+                            var plugin = (list || []).filter(function (p) { return p && p.Name === "MetaTube"; })[0];
+                            if (plugin && plugin.Version) {
+                                $("#txtPluginVersion", page).text(plugin.Version);
+                            }
+                        })
+                        .catch(function () {});
+                }
+            } catch (e) {
+            }
+            try {
+                var server = ($('#txtServer', page).val() || "").trim().replace(/\/+$/, "");
+                if (server && !/^https?:\/\//i.test(server)) {
+                    server = "http://" + server;
+                }
+                if (server) {
+                    fetch(server + "/")
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (payload) {
+                            var data = payload && payload.data !== undefined ? payload.data : payload;
+                            if (data && data.version) {
+                                $("#txtServerVersion", page).text(data.version);
+                            }
+                        })
+                        .catch(function () {});
+                }
+            } catch (e) {
+            }
         }
 
         function loadGenreSection(page) {
