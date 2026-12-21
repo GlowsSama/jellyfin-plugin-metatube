@@ -62,15 +62,39 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableTrailers { get; set; } = false;
 
 #if __EMBY__
-    [DisplayName("流派(标签)")]
-    [Description("使用 JAVDB 的标签替换影片流派。")]
+    [DisplayName("流派由 JAVDB 提供")]
+    [Description("使用 JAVDB 的流派替换影片流派。与「流派由映射表提供」互斥。")]
     [Browsable(false)]
 #endif
     public bool ReplaceJavDbGenres
     {
-        get => true;
-        set { }
+        get => _replaceJavDbGenres;
+        set
+        {
+            _replaceJavDbGenres = value;
+            if (value)
+                _useTaxonomyGenres = false;
+        }
     }
+
+#if __EMBY__
+    [DisplayName("流派由映射表提供")]
+    [Description("使用服务端流派映射表的规范中文标签作为影片流派，不再由 JAVDB 覆盖。与「流派由 JAVDB 提供」互斥。")]
+    [Browsable(false)]
+#endif
+    public bool UseTaxonomyGenres
+    {
+        get => _useTaxonomyGenres;
+        set
+        {
+            _useTaxonomyGenres = value;
+            if (value)
+                _replaceJavDbGenres = false;
+        }
+    }
+
+    private bool _replaceJavDbGenres = true;
+    private bool _useTaxonomyGenres;
 
 #if __EMBY__
     [DisplayName("标签(系列)")]
@@ -501,7 +525,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("其它元数据")]
-    [Description("流派默认勾选并始终保留；其它项目可自由选择。")]
+    [Description("流派由上方「流派来源」开关决定；其它项目可自由选择。")]
     [EditMultilSelect]
     [SelectItemsSource(nameof(JavDbReplacementOptions))]
 #endif
@@ -521,7 +545,7 @@ public class PluginConfiguration : BasePluginConfiguration
             var selected = new HashSet<string>(
                 (value ?? string.Empty).Split(',').Select(item => item.Trim()).Where(item => item.Any()),
                 StringComparer.OrdinalIgnoreCase);
-            ReplaceJavDbGenres = true;
+            ReplaceJavDbGenres = selected.Contains("genres");
             ReplaceJavDbTags = selected.Contains("tags");
             ReplaceJavDbStudios = selected.Contains("studios");
             ReplaceJavDbRating = selected.Contains("rating");
