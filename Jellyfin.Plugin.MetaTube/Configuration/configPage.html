@@ -534,6 +534,12 @@
                         <div class="fieldDescription checkboxFieldDescription">两个开关互斥：前者用 JAVDB 的流派覆盖影片流派；后者使用服务端流派映射表投影出的规范中文流派（来自普通刮削来源），不再由 JAVDB 覆盖。</div>
                     </div>
 
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtGenreMergeProviders">流派合并来源：</label>
+                        <input id="txtGenreMergeProviders" is="emby-input" name="txtGenreMergeProviders" type="text" placeholder="例如 FANZA,MGS,JavBus"/>
+                        <div class="fieldDescription">逗号分隔的额外来源（最多 3 个），它们的流派会与主来源的流派取并集去重；留空关闭。</div>
+                    </div>
+
                     <details class="metaTubeMetadataDropdown" id="javDbReplacementFilter">
                         <summary>
                             <span class="metaTubeProviderFilterSummaryText">
@@ -1013,6 +1019,7 @@
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
                 page.querySelector('#chkEnableCollections').checked = config.EnableCollections;
                 page.querySelector('#chkEnableBasicMetadataOnly').checked = config.EnableBasicMetadataOnly;
+                $('#txtGenreMergeProviders', page).val(config.GenreMergeProviders || '').change();
                 var useTaxonomyGenres = config.UseTaxonomyGenres === true;
                 page.querySelector('#chkGenreFromTaxonomy').checked = useTaxonomyGenres;
                 page.querySelector('#chkGenreFromJavDb').checked = !useTaxonomyGenres;
@@ -1328,6 +1335,7 @@
                 var useTaxonomyGenres = $('#chkGenreFromTaxonomy', form).prop('checked');
                 config.UseTaxonomyGenres = useTaxonomyGenres;
                 config.ReplaceJavDbGenres = !useTaxonomyGenres;
+                config.GenreMergeProviders = $('#txtGenreMergeProviders', form).val();
                 config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
                 config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
                 config.ReplaceJavDbRating = selectedJavDbReplacementFields.indexOf("rating") !== -1;

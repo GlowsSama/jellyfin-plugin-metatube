@@ -97,6 +97,23 @@ public class PluginConfiguration : BasePluginConfiguration
     private bool _useTaxonomyGenres;
 
 #if __EMBY__
+    [DisplayName("流派合并来源")]
+    [Description("逗号分隔的额外来源（最多 3 个），它们的流派会与主来源的流派取并集去重；留空关闭。")]
+#endif
+    public string GenreMergeProviders { get; set; } = string.Empty;
+
+    public List<string> GetGenreMergeProviders()
+    {
+        return (GenreMergeProviders ?? string.Empty)
+            .Split(new[] { ',', '，', ';', '；' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(item => item.Trim())
+            .Where(item => item.Length > 0 && !IsJavDbProvider(item))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(3)
+            .ToList();
+    }
+
+#if __EMBY__
     [DisplayName("标签(系列)")]
     [Description("使用 JAVDB 的系列替换影片标签。")]
     [Browsable(false)]
