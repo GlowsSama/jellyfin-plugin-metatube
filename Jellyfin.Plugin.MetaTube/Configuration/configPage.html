@@ -454,14 +454,6 @@
                         <div class="fieldDescription">FlareSolverr API 地址，例如 http://flaresolverr:8191/v1；留空表示禁用。</div>
                     </div>
 
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableCollections" is="emby-checkbox" name="chkEnableCollections" type="checkbox"/>
-                            <span>自动创建合集</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">按系列自动创建合集。</div>
-                    </div>
-
                     <!--
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -472,40 +464,6 @@
                     </div>
                     -->
 
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">角标</h2>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableBadges" is="emby-checkbox" name="chkEnableBadges" type="checkbox"/>
-                            <span>给封面使用角标</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">在主图上添加中文字幕角标。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtBadgeUrl">角标图片地址：</label>
-                        <input id="txtBadgeUrl" is="emby-input" name="txtBadgeUrl" type="text"/>
-                        <div class="fieldDescription">自定义角标图片地址，建议使用 PNG 格式（默认 zimu.png）。</div>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">图片</h2>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtPrimaryImageRatio">主图比例：</label>
-                        <input id="txtPrimaryImageRatio" is="emby-input" name="txtPrimaryImageRatio" step="any" type="number"/>
-                        <div class="fieldDescription">主图宽高比，负值表示使用默认值。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">默认图片质量：</label>
-                        <input id="txtDefaultImageQuality" is="emby-input" max="100" min="0" name="txtDefaultImageQuality" step="1" type="number"/>
-                        <div class="fieldDescription">JPEG 图片压缩质量，范围 0–100（默认 90）。</div>
-                    </div>
                 </div>
 
                 </div>
@@ -540,6 +498,48 @@
                         <div class="fieldDescription">格式：媒体库名称:来源1,来源2。每行一个，支持空格和符号。JAVDB 维护任务仅处理已配置媒体库；留空为全库。</div>
                     </div>
 
+                </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableCollections" is="emby-checkbox" name="chkEnableCollections" type="checkbox"/>
+                            <span>自动创建合集</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">按系列自动创建合集。</div>
+                    </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">角标</h2>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableBadges" is="emby-checkbox" name="chkEnableBadges" type="checkbox"/>
+                            <span>给封面使用角标</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">在主图上添加中文字幕角标。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtBadgeUrl">角标图片地址：</label>
+                        <input id="txtBadgeUrl" is="emby-input" name="txtBadgeUrl" type="text"/>
+                        <div class="fieldDescription">自定义角标图片地址，建议使用 PNG 格式（默认 zimu.png）。</div>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">图片</h2>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtPrimaryImageRatio">主图比例：</label>
+                        <input id="txtPrimaryImageRatio" is="emby-input" name="txtPrimaryImageRatio" step="any" type="number"/>
+                        <div class="fieldDescription">主图宽高比，负值表示使用默认值。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">默认图片质量：</label>
+                        <input id="txtDefaultImageQuality" is="emby-input" max="100" min="0" name="txtDefaultImageQuality" step="1" type="number"/>
+                        <div class="fieldDescription">JPEG 图片压缩质量，范围 0–100（默认 90）。</div>
+                    </div>
                 </div>
 
                 <div class="verticalSection">
@@ -670,9 +670,18 @@
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtGenreMergeProviders">流派合并来源：</label>
-                        <input id="txtGenreMergeProviders" is="emby-input" name="txtGenreMergeProviders" type="text" placeholder="例如 FANZA,MGS,JavBus"/>
-                        <div class="fieldDescription">逗号分隔的额外来源（最多 3 个），它们的流派会与主来源的流派取并集去重；留空关闭。</div>
+                        <label class="inputLabel inputLabelUnfocused">流派合并来源：</label>
+                        <details class="metaTubeProviderFilter" id="genreMergeProviders" open>
+                            <summary>
+                                <span class="metaTubeProviderFilterSummaryText">
+                                    <span class="inputLabel inputLabelUnfocused">选择额外来源：</span>
+                                </span>
+                                <span class="metaTubeProviderFilterCount" id="genreMergeProviderCount">已选择 0 / 5 个</span>
+                                <span class="metaTubeProviderFilterChevron" aria-hidden="true"></span>
+                            </summary>
+                            <div class="metaTubeProviderFilterOptions" id="genreMergeProviderOptions" role="group" aria-label="流派合并来源"></div>
+                        </details>
+                        <div class="fieldDescription">额外来源的流派会与主来源的流派取并集去重（最多选择 5 个）；不选则关闭。</div>
                     </div>
 
                     <div class="fieldDescription">来自 MetaTube 服务端的规范流派词表与影片数量；未收录流派可在此收录为某个规范标签，或判为非内容。</div>
@@ -989,6 +998,59 @@
             container.appendChild(label);
         }
 
+        function getSelectedGenreMergeProviders() {
+            return $('.metaTubeGenreMergeOption:checked').map(function () {
+                return this.value;
+            }).get();
+        }
+
+        function updateGenreMergeProviderState() {
+            var selected = getSelectedGenreMergeProviders();
+            $('#genreMergeProviderCount').text("已选择 " + selected.length + " / 5 个");
+        }
+
+        function renderGenreMergeProviders(value, remoteProviders) {
+            var options = $('#genreMergeProviderOptions');
+            var ordered = [];
+            var add = function (provider) {
+                provider = (provider || "").trim();
+                if (provider && provider.toLowerCase() !== "javdb" &&
+                    !ordered.some(function (item) { return item.toLowerCase() === provider.toLowerCase(); })) {
+                    ordered.push(provider);
+                }
+            };
+            splitMovieProviderFilter(value).forEach(add);
+            MetaTubeMovieProviders.forEach(add);
+            (remoteProviders || []).forEach(add);
+            options.empty();
+            ordered.forEach(function (provider) {
+                var label = document.createElement("label");
+                label.className = "metaTubeProviderFilterOption emby-checkbox-label";
+                var input = document.createElement("input", { is: "emby-checkbox" });
+                input.type = "checkbox";
+                input.className = "metaTubeGenreMergeOption";
+                input.value = provider;
+                var text = document.createElement("span");
+                text.textContent = provider;
+                label.appendChild(input);
+                label.appendChild(text);
+                options[0].appendChild(label);
+            });
+            splitMovieProviderFilter(value).forEach(function (provider) {
+                $('.metaTubeGenreMergeOption').filter(function () {
+                    return this.value.toLowerCase() === provider.toLowerCase();
+                }).prop("checked", true);
+            });
+            options.off(".metaTubeGenreMerge")
+                .on("change.metaTubeGenreMerge", ".metaTubeGenreMergeOption", function () {
+                    if (getSelectedGenreMergeProviders().length > 5) {
+                        this.checked = false;
+                    }
+                    updateGenreMergeProviderState();
+                });
+            updateGenreMergeProviderState();
+        }
+
         function getSelectedMovieProviders() {
             return $('.metaTubeMovieProviderFilterOption:checked').map(function () {
                 return this.value;
@@ -1006,7 +1068,7 @@
             var total = $('.metaTubeMovieProviderFilterOption').length;
             var allProviders = $('#chkAllMovieProviders');
 
-            $('#movieProviderFilterSummary').text(selected.length ? selected.join("、") : "未选择来源");
+            $('#movieProviderFilterSummary').text("");
             $('#movieProviderFilterCount').text("已选择 " + selected.length + " 个");
             allProviders.prop("checked", total > 0 && selected.length === total);
             allProviders.prop("indeterminate", selected.length > 0 && selected.length < total);
@@ -1262,7 +1324,7 @@
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
                 page.querySelector('#chkEnableCollections').checked = config.EnableCollections;
                 page.querySelector('#chkEnableBasicMetadataOnly').checked = config.EnableBasicMetadataOnly;
-                $('#txtGenreMergeProviders', page).val(config.GenreMergeProviders || '').change();
+                renderGenreMergeProviders(config.GenreMergeProviders || '');
                 var useTaxonomyGenres = config.UseTaxonomyGenres === true;
                 page.querySelector('#chkGenreFromTaxonomy').checked = useTaxonomyGenres;
                 page.querySelector('#chkGenreFromJavDb').checked = !useTaxonomyGenres;
@@ -1286,6 +1348,7 @@
                     }
 
                     renderMovieProviderFilter(getSelectedMovieProviders().join(","), remoteProviders);
+                    renderGenreMergeProviders(getSelectedGenreMergeProviders().join(","), remoteProviders);
                 });
                 page.querySelector('#chkEnableLibraryProviderFilter').checked = config.EnableLibraryProviderFilter;
                 $('#txtLibraryProviderFilterRules', page).val(config.LibraryProviderFilterRules).change();
@@ -1653,7 +1716,7 @@
                 var useTaxonomyGenres = $('#chkGenreFromTaxonomy', form).prop('checked');
                 config.UseTaxonomyGenres = useTaxonomyGenres;
                 config.ReplaceJavDbGenres = !useTaxonomyGenres;
-                config.GenreMergeProviders = $('#txtGenreMergeProviders', form).val();
+                config.GenreMergeProviders = getSelectedGenreMergeProviders().join(",");
                 config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
                 config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
                 config.ReplaceJavDbRating = selectedJavDbReplacementFields.indexOf("rating") !== -1;
