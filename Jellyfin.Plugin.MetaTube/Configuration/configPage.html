@@ -39,6 +39,14 @@
             text-decoration: none;
         }
 
+        .MetaTubeConfigurationPage form,
+        .MetaTubeConfigurationPage .readOnlyContent {
+            margin-left: auto;
+            margin-right: auto;
+            max-width: 60em;
+            width: 100%;
+        }
+
         .MetaTubeConfigurationPage .verticalSection {
             margin: 0 0 18px;
             max-width: 100%;
@@ -425,25 +433,25 @@
                 </div>
                 <div class="metaTubeTabPanel isActive" data-tab="service">
                 <div class="verticalSection">
-                    <h2>General</h2>
+                    <h2>基础设置</h2>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtServer">Server:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtServer">服务器：</label>
                         <input id="txtServer" is="emby-input" name="txtServer" pattern="^https?://.+$" required
                                type="text"/>
-                        <div class="fieldDescription">Full url of the MetaTube Server, HTTPS protocol is recommended.</div>
+                        <div class="fieldDescription">MetaTube 服务端的完整地址，建议使用 HTTPS。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtToken">Token:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtToken">访问令牌：</label>
                         <input id="txtToken" is="emby-input" name="txtToken" type="text"/>
-                        <div class="fieldDescription">Access token for the MetaTube Server, or blank if no token is set by the backend.</div>
+                        <div class="fieldDescription">MetaTube 服务端的访问令牌；后端未设置令牌时留空。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtFlareSolverrEndpoint">FlareSolverr endpoint:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtFlareSolverrEndpoint">FlareSolverr 地址：</label>
                         <input id="txtFlareSolverrEndpoint" is="emby-input" name="txtFlareSolverrEndpoint" type="text"/>
-                        <div class="fieldDescription">FlareSolverr API endpoint, such as http://flaresolverr:8191/v1. Leave blank to disable.</div>
+                        <div class="fieldDescription">FlareSolverr API 地址，例如 http://flaresolverr:8191/v1；留空表示禁用。</div>
                     </div>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -451,7 +459,7 @@
                             <input id="chkEnableCollections" is="emby-checkbox" name="chkEnableCollections" type="checkbox"/>
                             <span>自动创建合集</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">Automatically create collections by series.</div>
+                        <div class="fieldDescription checkboxFieldDescription">按系列自动创建合集。</div>
                     </div>
 
                     <!--
@@ -460,50 +468,50 @@
                             <input id="chkEnableTrailers" is="emby-checkbox" name="chkEnableTrailers" type="checkbox"/>
                             <span>刮削预告片</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">Generate online video trailers in strm format.</div>
+                        <div class="fieldDescription checkboxFieldDescription">生成 strm 格式的在线视频预告片。</div>
                     </div>
                     -->
 
                 </div>
 
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">Badge</h2>
+                    <h2 class="sectionTitle">角标</h2>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableBadges" is="emby-checkbox" name="chkEnableBadges" type="checkbox"/>
                             <span>给封面使用角标</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">Add Chinese subtitle badges to primary images.</div>
+                        <div class="fieldDescription checkboxFieldDescription">在主图上添加中文字幕角标。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtBadgeUrl">Badge url:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtBadgeUrl">角标图片地址：</label>
                         <input id="txtBadgeUrl" is="emby-input" name="txtBadgeUrl" type="text"/>
-                        <div class="fieldDescription">Custom badge url, PNG format is recommended. (default: zimu.png)</div>
+                        <div class="fieldDescription">自定义角标图片地址，建议使用 PNG 格式（默认 zimu.png）。</div>
                     </div>
                 </div>
 
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">Image</h2>
+                    <h2 class="sectionTitle">图片</h2>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtPrimaryImageRatio">Primary image ratio:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtPrimaryImageRatio">主图比例：</label>
                         <input id="txtPrimaryImageRatio" is="emby-input" name="txtPrimaryImageRatio" step="any" type="number"/>
-                        <div class="fieldDescription">Aspect ratio for primary images, set a negative value to use the default.</div>
+                        <div class="fieldDescription">主图宽高比，负值表示使用默认值。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">Default image quality:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">默认图片质量：</label>
                         <input id="txtDefaultImageQuality" is="emby-input" max="100" min="0" name="txtDefaultImageQuality" step="1" type="number"/>
-                        <div class="fieldDescription">Default compression quality for JPEG images, set between 0 and 100. (default: 90)</div>
+                        <div class="fieldDescription">JPEG 图片压缩质量，范围 0–100（默认 90）。</div>
                     </div>
                 </div>
 
                 </div>
                 <div class="metaTubeTabPanel" data-tab="scrape">
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">Provider</h2>
+                    <h2 class="sectionTitle">刮削源</h2>
 
                     <details class="metaTubeProviderFilter" id="movieProviderFilter" open>
                         <summary>
@@ -535,24 +543,24 @@
                 </div>
 
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">Template</h2>
+                    <h2 class="sectionTitle">模板</h2>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableTemplate" is="emby-checkbox" name="chkEnableTemplate" type="checkbox"/>
-                            <span>Enable template</span>
+                            <span>启用模板</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">Predefined template variables can be found <a class="button-link emby-button" href="https://metatube-community.github.io/wiki/text-template/" is="emby-linkbutton" target="_blank">here</a>.</div>
+                        <div class="fieldDescription checkboxFieldDescription">预定义模板变量见 <a class="button-link emby-button" href="https://metatube-community.github.io/wiki/text-template/" is="emby-linkbutton" target="_blank">这里</a>。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtNameTemplate">Name template:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtNameTemplate">标题模板：</label>
                         <input id="txtNameTemplate" is="emby-input" name="txtNameTemplate" type="text"/>
                         <div class="fieldDescription"></div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtTaglineTemplate">Tagline template:</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtTaglineTemplate">副标题模板：</label>
                         <input id="txtTaglineTemplate" is="emby-input" name="txtTaglineTemplate" type="text"/>
                         <div class="fieldDescription"></div>
                     </div>
@@ -688,73 +696,73 @@
                 </div>
 
                 <div class="verticalSection" style="display: none;">
-                    <h2 class="sectionTitle">Substitution</h2>
+                    <h2 class="sectionTitle">替换</h2>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableTitleSubstitution" is="emby-checkbox" name="chkEnableTitleSubstitution" type="checkbox"/>
-                            <span>Enable title substitution</span>
+                            <span>启用标题替换</span>
                         </label>
                         <div class="fieldDescription checkboxFieldDescription"></div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtTitleRawSubstitutionTable">Title substitution table:</label>
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtTitleRawSubstitutionTable">标题替换表：</label>
                         <textarea class="emby-input" id="txtTitleRawSubstitutionTable" is="emby-input" name="txtTitleRawSubstitutionTable" rows="5"></textarea>
-                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target substring blank to delete the source substring.</div>
+                        <div class="fieldDescription">每行一条，用等号分隔；等号右侧留空表示删除该内容。</div>
                     </div>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableActorSubstitution" is="emby-checkbox" name="chkEnableActorSubstitution" type="checkbox"/>
-                            <span>Enable actor substitution</span>
+                            <span>启用演员替换</span>
                         </label>
                         <div class="fieldDescription checkboxFieldDescription"></div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtActorRawSubstitutionTable">Actor substitution table:</label>
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtActorRawSubstitutionTable">演员替换表：</label>
                         <textarea class="emby-input" id="txtActorRawSubstitutionTable" is="emby-input" name="txtActorRawSubstitutionTable" rows="5"></textarea>
-                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target actor blank to delete the source actor.</div>
+                        <div class="fieldDescription">每行一条，用等号分隔；等号右侧留空表示删除该演员。</div>
                     </div>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableGenreSubstitution" is="emby-checkbox" name="chkEnableGenreSubstitution" type="checkbox"/>
-                            <span>Enable genre substitution</span>
+                            <span>启用流派替换</span>
                         </label>
                         <div class="fieldDescription checkboxFieldDescription"></div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtGenreRawSubstitutionTable">Genre substitution table:</label>
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtGenreRawSubstitutionTable">流派替换表：</label>
                         <textarea class="emby-input" id="txtGenreRawSubstitutionTable" is="emby-input" name="txtGenreRawSubstitutionTable" rows="5"></textarea>
-                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target genre blank to delete the source genre.</div>
+                        <div class="fieldDescription">每行一条，用等号分隔；等号右侧留空表示删除该流派。</div>
                     </div>
                 </div>
 
                 </div>
                 <div class="metaTubeTabPanel" data-tab="translate">
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">Translation</h2>
+                    <h2 class="sectionTitle">翻译</h2>
 
                     <div class="selectContainer">
-                        <label class="selectLabel selectLabelText" for="selectTranslationMode">Translation mode:</label>
+                        <label class="selectLabel selectLabelText" for="selectTranslationMode">翻译模式：</label>
                         <select class="emby-select-withcolor emby-select selectTranslationMode" id="selectTranslationMode" is="emby-select" name="selectTranslationMode">
-                            <option value="Disabled">Disabled</option>
-                            <option value="Title">Title</option>
-                            <option value="Summary">Summary</option>
-                            <option value="Both">Title and Summary</option>
+                            <option value="Disabled">关闭</option>
+                            <option value="Title">标题</option>
+                            <option value="Summary">简介</option>
+                            <option value="Both">标题和简介</option>
                         </select>
                     </div>
 
                     <div class="selectTranslationModeEnabled">
                         <div class="selectContainer">
-                            <label class="selectLabel selectLabelText" for="selectTranslationEngine">Translation engine:</label>
+                            <label class="selectLabel selectLabelText" for="selectTranslationEngine">翻译引擎：</label>
                             <select class="emby-select-withcolor emby-select selectTranslationEngine" id="selectTranslationEngine" is="emby-select" name="selectTranslationEngine">
-                                <option value="Baidu">Baidu</option>
-                                <option value="Google">Google</option>
-                                <option value="GoogleFree">Google (Free)</option>
+                                <option value="Baidu">百度</option>
+                                <option value="Google">谷歌</option>
+                                <option value="GoogleFree">谷歌（免费）</option>
                                 <option value="DeepL">DeepL</option>
                                 <option value="OpenAi">OpenAI</option>
                             </select>
@@ -762,13 +770,13 @@
 
                         <div class="selectTranslationEngineBaidu">
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtBaiduAppId">Baidu app id:</label>
+                                <label class="inputLabel inputLabelUnfocused" for="txtBaiduAppId">百度 App ID：</label>
                                 <input id="txtBaiduAppId" is="emby-input" name="txtBaiduAppId" type="text"/>
                                 <div class="fieldDescription"></div>
                             </div>
 
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtBaiduAppKey">Baidu app key:</label>
+                                <label class="inputLabel inputLabelUnfocused" for="txtBaiduAppKey">百度 App Key：</label>
                                 <input id="txtBaiduAppKey" is="emby-input" name="txtBaiduAppKey" type="text"/>
                                 <div class="fieldDescription"></div>
                             </div>
@@ -776,27 +784,27 @@
 
                         <div class="selectTranslationEngineGoogle">
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtGoogleApiKey">Google api key:</label>
+                                <label class="inputLabel inputLabelUnfocused" for="txtGoogleApiKey">谷歌 API 密钥：</label>
                                 <input id="txtGoogleApiKey" is="emby-input" name="txtGoogleApiKey" type="text"/>
                                 <div class="fieldDescription"></div>
                             </div>
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtGoogleApiUrl">Google api url:</label>
+                                <label class="inputLabel inputLabelUnfocused" for="txtGoogleApiUrl">谷歌 API 地址：</label>
                                 <input id="txtGoogleApiUrl" is="emby-input" name="txtGoogleApiUrl" type="text"/>
-                                <div class="fieldDescription">Custom Google translate api url. (optional)</div>
+                                <div class="fieldDescription">自定义谷歌翻译 API 地址（可选）。</div>
                             </div>
                         </div>
 
                         <div class="selectTranslationEngineDeepL">
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtDeepLApiKey">DeepL api key:</label>
+                                <label class="inputLabel inputLabelUnfocused" for="txtDeepLApiKey">DeepL API 密钥：</label>
                                 <input id="txtDeepLApiKey" is="emby-input" name="txtDeepLApiKey" type="text"/>
                                 <div class="fieldDescription"></div>
                             </div>
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtDeepLApiUrl">DeepL api url:</label>
+                                <label class="inputLabel inputLabelUnfocused" for="txtDeepLApiUrl">DeepL API 地址：</label>
                                 <input id="txtDeepLApiUrl" is="emby-input" name="txtDeepLApiUrl" type="text"/>
-                                <div class="fieldDescription">Custom DeepL-compatible api url. (optional)</div>
+                                <div class="fieldDescription">自定义 DeepL 兼容 API 地址（可选）。</div>
                             </div>
                         </div>
 
@@ -831,7 +839,7 @@
                 <div class="metaTubeTabPanel" data-tab="about">
                     <div class="verticalSection">
                         <h2 class="sectionTitle">关于</h2>
-                        <div class="fieldDescription">MetaTube Plugin for Jellyfin/Emby.</div>
+                        <div class="fieldDescription">适用于 Jellyfin / Emby 的 MetaTube 插件。</div>
 
                         <div class="metaTubeAboutRow">
                             <span class="metaTubeAboutLabel">后端（metatube-sdk-go）</span>
@@ -858,7 +866,7 @@
 
                 <div>
                     <button class="raised button-submit block" is="emby-button" type="submit">
-                        <span>Save</span></button>
+                        <span>保存</span></button>
                 </div>
 
             </form>
