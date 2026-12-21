@@ -81,6 +81,9 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         if (m.GenresUnmapped?.Any() == true)
             Logger.Warn("未收录流派 | {0} | {1}", info.Name, string.Join("、", m.GenresUnmapped));
 
+        // Merge genres from additional providers (union + dedupe).
+        await MergeGenreSourcesAsync(m, info, cancellationToken);
+
         // Preserve original title.
         var originalTitle = m.Title;
 
@@ -320,6 +323,60 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
                 .Select(name => name.Trim())
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    // MergeGenreSourcesAsync 从配置的额外来源取流派，与主来源的流派取并集去重。
+    // 服务端已经把所有来源的流派投影到同一套规范词表，所以这里按标签字符串去重即可。
+    private async Task MergeGenreSourcesAsync(Jellyfin.Plugin.MetaTube.Metadata.MovieInfo m, MovieInfo info, CancellationToken cancellationToken)
+    {
+        var providers = Configuration.GetGenreMergeProviders()
+            .Where(provider => !string.Equals(provider, m.Provider, StringComparison.OrdinalIgnoreCase))
+            .Where(provider => !PluginConfiguration.IsJavDbProvider(provider))
+            .ToList();
+        if (providers.Count == 0)
+            return;
+
+        var keyword = !string.IsNullOrWhiteSpace(m.Number) ? m.Number : GetMovieSearchKeyword(info);
+        if (string.IsNullOrWhiteSpace(keyword))
+            return;
+
+        var genres = new List<string>(m.Genres ?? Array.Empty<string>());
+        var before = genres.Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        foreach (var provider in providers)
+        {
+            try
+            {
+                var results = await ApiClient.SearchMovieAsync(keyword, provider, cancellationToken);
+                var match = results?.FirstOrDefault(result =>
+                                string.Equals(result.Number, m.Number, StringComparison.OrdinalIgnoreCase))
+                            ?? results?.FirstOrDefault();
+                if (match == null || string.IsNullOrWhiteSpace(match.Id))
+                {
+                    Logger.Info("流派合并跳过 | {0} | 来源={1} | 未找到", info.Name, provider);
+                    continue;
+                }
+
+                var other = await ApiClient.GetMovieInfoAsync(provider, match.Id, cancellationToken);
+                if (other?.GenresUnmapped?.Any() == true)
+                    Logger.Warn("未收录流派 | {0} | {1} | {2}", info.Name, provider,
+                        string.Join("、", other.GenresUnmapped));
+                if (other?.Genres?.Any() == true)
+                    genres.AddRange(other.Genres);
+            }
+            catch (Exception exception)
+            {
+                Logger.Warn("流派合并失败 | {0} | 来源={1} | {2}", info.Name, provider, exception.Message);
+            }
+        }
+
+        m.Genres = genres
+            .Where(genre => !string.IsNullOrWhiteSpace(genre))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var after = m.Genres.Length;
+        if (after != before)
+            Logger.Info("流派合并 | {0} | 来源={1} | {2} → {3}", info.Name,
+                string.Join(',', providers), before, after);
     }
 
     private string GetMovieSearchKeyword(MovieInfo info)
