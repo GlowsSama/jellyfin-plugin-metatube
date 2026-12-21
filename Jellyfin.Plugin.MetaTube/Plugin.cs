@@ -5,7 +5,7 @@ using MediaBrowser.Common;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Drawing;
-
+using MediaBrowser.Model.Plugins;
 #else
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
@@ -15,7 +15,7 @@ using MediaBrowser.Common.Configuration;
 namespace Jellyfin.Plugin.MetaTube;
 
 #if __EMBY__
-public class Plugin : BasePluginSimpleUI<PluginConfiguration>, IHasThumbImage
+public class Plugin : BasePluginSimpleUI<PluginConfiguration>, IHasThumbImage, IHasWebPages
 {
     public Plugin(IApplicationHost applicationHost) : base(applicationHost)
     {
@@ -56,7 +56,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public string JavDbMetadataStatePath { get; }
 
-#if !__EMBY__
     public IEnumerable<PluginPageInfo> GetPages()
     {
         return new[]
@@ -69,6 +68,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         };
     }
 
+#if !__EMBY__
     public void SaveConfiguration(PluginConfiguration configuration)
     {
         UpdateConfiguration(configuration);

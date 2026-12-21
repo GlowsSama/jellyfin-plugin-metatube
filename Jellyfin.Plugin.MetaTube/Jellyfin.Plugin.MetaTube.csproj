@@ -55,7 +55,7 @@
         <PackageReference Include="MediaBrowser.Server.Core" Version="4.9.1.80"/>
     </ItemGroup>
 
-    <ItemGroup Condition="'$(Configuration)'=='Debug' or '$(Configuration)'=='Release'">
+    <ItemGroup>
         <None Remove="Configuration\configPage.html"/>
         <EmbeddedResource Include="Configuration\configPage.html"/>
     </ItemGroup>
