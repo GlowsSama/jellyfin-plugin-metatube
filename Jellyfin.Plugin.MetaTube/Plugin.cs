@@ -3,9 +3,11 @@ using MediaBrowser.Common.Plugins;
 #if __EMBY__
 using MediaBrowser.Common;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Drawing;
 using MediaBrowser.Model.Plugins;
+using MediaBrowser.Model.Serialization;
 #else
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
@@ -15,14 +17,63 @@ using MediaBrowser.Common.Configuration;
 namespace Jellyfin.Plugin.MetaTube;
 
 #if __EMBY__
-public class Plugin : BasePluginSimpleUI<PluginConfiguration>, IHasThumbImage, IHasWebPages
+public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPages
 {
-    public Plugin(IApplicationHost applicationHost) : base(applicationHost)
+    public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
+        : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
         JavDbMetadataStatePath = Path.Combine(
-            applicationHost.Resolve<IApplicationPaths>().PluginConfigurationsPath,
+            applicationPaths.PluginConfigurationsPath,
             ScheduledTasks.JavDbMetadataStateStore.StateFileName);
+        MigrateLegacyJsonConfiguration(applicationPaths);
+    }
+
+    // 旧版本用 BasePluginSimpleUI 把配置存在 MetaTube.json；换成 BasePlugin<T> 后是 XML 文件，
+    // 首次启动时把旧 JSON 迁移过来，避免升级后设置丢失。
+    private void MigrateLegacyJsonConfiguration(IApplicationPaths applicationPaths)
+    {
+        try
+        {
+            var xmlPath = Path.Combine(applicationPaths.PluginConfigurationsPath, Name + ".xml");
+            var jsonPath = Path.Combine(applicationPaths.PluginConfigurationsPath, Name + ".json");
+            if (File.Exists(xmlPath) || !File.Exists(jsonPath))
+            {
+                return;
+            }
+
+            var json = File.ReadAllText(jsonPath);
+            var options = new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+            };
+            var configuration = System.Text.Json.JsonSerializer.Deserialize<PluginConfiguration>(json, options);
+            if (configuration == null)
+            {
+                return;
+            }
+
+            // 此时插件还没被 Emby 加载器设置好 ConfigurationFileName，直接写 XML 文件，
+            // 之后 Emby 读取 MetaTube.xml 就会拿到迁移后的配置。
+            var serializer = new System.Xml.Serialization.XmlSerializer(typeof(PluginConfiguration));
+            using (var writer = new StreamWriter(xmlPath))
+            {
+                serializer.Serialize(writer, configuration);
+            }
+
+            File.Move(jsonPath, jsonPath + ".bak", true);
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                File.WriteAllText(Path.Combine(Path.GetTempPath(), "metatube-migrate.log"), exception.ToString());
+            }
+            catch
+            {
+            }
+        }
     }
 #else
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
@@ -76,11 +127,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 #endif
 
 #if __EMBY__
-    public PluginConfiguration Configuration => GetOptions();
-
     public void SaveConfiguration(PluginConfiguration configuration)
     {
-        SaveOptions(configuration);
+        UpdateConfiguration(configuration);
     }
 
     public Stream GetThumbImage()
