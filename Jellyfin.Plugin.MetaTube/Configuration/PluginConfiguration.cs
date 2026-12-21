@@ -93,7 +93,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("流派合并来源")]
-    [Description("逗号分隔的额外来源（最多 3 个），它们的流派会与主来源的流派取并集去重；留空关闭。")]
+    [Description("逗号分隔的额外来源（最多 5 个），它们的流派会与主来源的流派取并集去重；留空关闭。")]
 #endif
     public string GenreMergeProviders { get; set; } = string.Empty;
 
@@ -104,7 +104,7 @@ public class PluginConfiguration : BasePluginConfiguration
             .Select(item => item.Trim())
             .Where(item => item.Length > 0 && !IsJavDbProvider(item))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(3)
+            .Take(5)
             .ToList();
     }
 
