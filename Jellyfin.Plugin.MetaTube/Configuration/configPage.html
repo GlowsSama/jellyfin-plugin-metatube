@@ -4,6 +4,47 @@
 <head>
     <title>MetaTube</title>
     <style>
+        .metaTubeDockWrap {
+            margin: 8px 0 18px;
+            text-align: center;
+        }
+
+        .metaTubeDock {
+            background: rgba(128, 128, 128, 0.18);
+            border-radius: 999px;
+            display: inline-flex;
+            gap: 4px;
+            padding: 4px;
+        }
+
+        .metaTubeDockTab {
+            background: none;
+            border: none;
+            border-radius: 999px;
+            color: inherit;
+            cursor: pointer;
+            font-size: 0.95em;
+            opacity: 0.75;
+            padding: 6px 18px;
+        }
+
+        .metaTubeDockTab:hover {
+            opacity: 1;
+        }
+
+        .metaTubeDockTab.isActive {
+            background: rgba(128, 128, 128, 0.45);
+            opacity: 1;
+        }
+
+        .metaTubeTabPanel {
+            display: none;
+        }
+
+        .metaTubeTabPanel.isActive {
+            display: block;
+        }
+
         .metaTubeGenreToolbar {
             align-items: center;
             display: flex;
@@ -241,7 +282,16 @@
             </div>
 
             <form class="MetaTubeConfigurationForm">
-
+                <div class="metaTubeDockWrap">
+                    <nav class="metaTubeDock" role="tablist">
+                        <button type="button" class="metaTubeDockTab isActive" data-tab="service">服务</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="scrape">刮削</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="actor">演员</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="tag">标签</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="translate">翻译</button>
+                    </nav>
+                </div>
+                <div class="metaTubeTabPanel isActive" data-tab="service">
                 <div class="verticalSection">
                     <h2>General</h2>
 
@@ -318,6 +368,8 @@
                     </div>
                 </div>
 
+                </div>
+                <div class="metaTubeTabPanel" data-tab="scrape">
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Provider</h2>
 
@@ -374,6 +426,183 @@
                     </div>
                 </div>
 
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">JAVDB</h2>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableBasicMetadataOnly" is="emby-checkbox" name="chkEnableBasicMetadataOnly" type="checkbox"/>
+                            <span>只从JAVDB获取其它元数据(建议保持关闭)</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">未勾选时从来源站点获取全部可用元数据；勾选后不再从来源站点获取“其它元数据”，只会从JAVDB获取。JAVDB中的流派、标签等信息更规整。</div>
+                    </div>
+
+                    <details class="metaTubeMetadataDropdown" id="javDbReplacementFilter">
+                        <summary>
+                            <span class="metaTubeProviderFilterSummaryText">
+                                <span class="inputLabel inputLabelUnfocused">其它元数据：</span>
+                                <span id="javDbReplacementFilterSummary">未选择其他元数据</span>
+                            </span>
+                            <span class="metaTubeProviderFilterCount" id="javDbReplacementFilterCount">已选择 0 个</span>
+                            <span class="metaTubeProviderFilterChevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="metaTubeProviderFilterOptions metaTubeMetadataDropdownOptions" id="javDbReplacementFilterOptions" role="group" aria-label="其它元数据"></div>
+                    </details>
+                    <div class="fieldDescription">其它元数据可自由选择，删除后可重新全量补全；“流派”由「标签」页的流派来源开关控制。</div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableJavDbMetadataEventQueue" is="emby-checkbox" name="chkEnableJavDbMetadataEventQueue" type="checkbox"/>
+                            <span>入库时从JAVDB补充其它元数据</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">新入库影片自动补充所选元数据。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbAuthorization">JAVDB Authorization：</label>
+                        <input id="txtJavDbAuthorization" is="emby-input" name="txtJavDbAuthorization" type="text" spellcheck="false" autocomplete="off"/>
+                        <div class="fieldDescription">填写 JAVDB Authorization，例如 Authorization:eyxxxx。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbBackupDomains">JAVDB 备用域名：</label>
+                        <input id="txtJavDbBackupDomains" is="emby-input" name="txtJavDbBackupDomains" type="text"/>
+                        <div class="fieldDescription">多个域名用英文逗号分隔，按顺序轮询；主站仅用于登录兜底。</div>
+                    </div>
+
+                    <div class="inputContainer" style="display: none;">
+                        <label class="inputLabel inputLabelUnfocused" for="txtMissAvBackupDomains">MissAV 备用域名：</label>
+                        <input id="txtMissAvBackupDomains" is="emby-input" name="txtMissAvBackupDomains" type="text"/>
+                        <div class="fieldDescription">主域名不可用时按顺序尝试。多个域名使用英文逗号分隔。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused">JAVDB 成功记录：</label>
+                        <div class="fieldDescription" id="txtJavDbMetadataSuccessCount">0</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused">JAVDB 失败记录：</label>
+                        <div class="fieldDescription" id="txtJavDbMetadataFailureCount">0</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused">JAVDB 上次运行：</label>
+                        <div class="fieldDescription" id="txtJavDbMetadataLastRun">尚未运行</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused">JAVDB 上次模式：</label>
+                        <div class="fieldDescription" id="txtJavDbMetadataLastMode">尚未运行</div>
+                    </div>
+
+                    <div class="fieldDescription">事件队列自动处理新入库；遗漏或失败影片可通过计划任务“补充其他元数据”补查。JAVDB 请求间隔至少 10 秒，其他刮削源不受影响。</div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbMetadataFailureTasks">JAVDB 失败任务：</label>
+                        <textarea class="emby-input" id="txtJavDbMetadataFailureTasks" is="emby-input" name="txtJavDbMetadataFailureTasks" rows="12" spellcheck="false"></textarea>
+                        <div class="fieldDescription">
+                            每行一个番号，可手动新增。支持“原番号=实际番号”；删除该行视为完成，成功后会从列表移除。
+                        </div>
+                    </div>
+                </div>
+
+                </div>
+                <div class="metaTubeTabPanel" data-tab="actor">
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">演员</h2>
+                    <div class="fieldDescription">暂无演员相关设置，后续在此添加。</div>
+                </div>
+                </div>
+                <div class="metaTubeTabPanel" data-tab="tag">
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">流派</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkGenreFromJavDb" is="emby-checkbox" name="chkGenreFromJavDb" type="checkbox"/>
+                            <span>流派由 JAVDB 提供</span>
+                        </label>
+                        <label class="emby-checkbox-label">
+                            <input id="chkGenreFromTaxonomy" is="emby-checkbox" name="chkGenreFromTaxonomy" type="checkbox"/>
+                            <span>流派由映射表（新方案）提供</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">两个开关互斥：前者用 JAVDB 的流派覆盖影片流派；后者使用服务端流派映射表投影出的规范中文流派（来自普通刮削来源），不再由 JAVDB 覆盖。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtGenreMergeProviders">流派合并来源：</label>
+                        <input id="txtGenreMergeProviders" is="emby-input" name="txtGenreMergeProviders" type="text" placeholder="例如 FANZA,MGS,JavBus"/>
+                        <div class="fieldDescription">逗号分隔的额外来源（最多 3 个），它们的流派会与主来源的流派取并集去重；留空关闭。</div>
+                    </div>
+
+                    <div class="fieldDescription">来自 MetaTube 服务端的规范流派词表与影片数量；未收录流派可在此收录为某个规范标签，或判为非内容。</div>
+
+                    <div class="metaTubeGenreToolbar">
+                        <input id="txtGenreSearch" is="emby-input" type="text" placeholder="查找"/>
+                        <select id="selectGenreCategory" is="emby-select"></select>
+                        <select id="selectGenreSort" is="emby-select">
+                            <option value="name">字母序</option>
+                            <option value="count">数量</option>
+                        </select>
+                        <span id="genreSummary" class="fieldDescription"></span>
+                    </div>
+
+                    <div id="genreList" class="metaTubeGenreList"></div>
+
+                    <h3 class="sectionTitle">未收录流派</h3>
+                    <div class="fieldDescription">来源给出、但词表和用户决定都没有收录的原文。</div>
+                    <div id="genreUnmappedList"></div>
+                    <div id="genreDecisionsList"></div>
+                </div>
+
+                <div class="verticalSection" style="display: none;">
+                    <h2 class="sectionTitle">Substitution</h2>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableTitleSubstitution" is="emby-checkbox" name="chkEnableTitleSubstitution" type="checkbox"/>
+                            <span>Enable title substitution</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription"></div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtTitleRawSubstitutionTable">Title substitution table:</label>
+                        <textarea class="emby-input" id="txtTitleRawSubstitutionTable" is="emby-input" name="txtTitleRawSubstitutionTable" rows="5"></textarea>
+                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target substring blank to delete the source substring.</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableActorSubstitution" is="emby-checkbox" name="chkEnableActorSubstitution" type="checkbox"/>
+                            <span>Enable actor substitution</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription"></div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtActorRawSubstitutionTable">Actor substitution table:</label>
+                        <textarea class="emby-input" id="txtActorRawSubstitutionTable" is="emby-input" name="txtActorRawSubstitutionTable" rows="5"></textarea>
+                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target actor blank to delete the source actor.</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableGenreSubstitution" is="emby-checkbox" name="chkEnableGenreSubstitution" type="checkbox"/>
+                            <span>Enable genre substitution</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription"></div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtGenreRawSubstitutionTable">Genre substitution table:</label>
+                        <textarea class="emby-input" id="txtGenreRawSubstitutionTable" is="emby-input" name="txtGenreRawSubstitutionTable" rows="5"></textarea>
+                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target genre blank to delete the source genre.</div>
+                    </div>
+                </div>
+
+                </div>
+                <div class="metaTubeTabPanel" data-tab="translate">
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Translation</h2>
 
@@ -465,171 +694,6 @@
                 </div>
 
                 <!-- Temporarily hidden until substitution configuration is ready. -->
-                <div class="verticalSection" style="display: none;">
-                    <h2 class="sectionTitle">Substitution</h2>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableTitleSubstitution" is="emby-checkbox" name="chkEnableTitleSubstitution" type="checkbox"/>
-                            <span>Enable title substitution</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription"></div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtTitleRawSubstitutionTable">Title substitution table:</label>
-                        <textarea class="emby-input" id="txtTitleRawSubstitutionTable" is="emby-input" name="txtTitleRawSubstitutionTable" rows="5"></textarea>
-                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target substring blank to delete the source substring.</div>
-                    </div>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableActorSubstitution" is="emby-checkbox" name="chkEnableActorSubstitution" type="checkbox"/>
-                            <span>Enable actor substitution</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription"></div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtActorRawSubstitutionTable">Actor substitution table:</label>
-                        <textarea class="emby-input" id="txtActorRawSubstitutionTable" is="emby-input" name="txtActorRawSubstitutionTable" rows="5"></textarea>
-                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target actor blank to delete the source actor.</div>
-                    </div>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableGenreSubstitution" is="emby-checkbox" name="chkEnableGenreSubstitution" type="checkbox"/>
-                            <span>Enable genre substitution</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription"></div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtGenreRawSubstitutionTable">Genre substitution table:</label>
-                        <textarea class="emby-input" id="txtGenreRawSubstitutionTable" is="emby-input" name="txtGenreRawSubstitutionTable" rows="5"></textarea>
-                        <div class="fieldDescription">One record per line, separated by equal signs. Leave the target genre blank to delete the source genre.</div>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">JAVDB</h2>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableBasicMetadataOnly" is="emby-checkbox" name="chkEnableBasicMetadataOnly" type="checkbox"/>
-                            <span>只从JAVDB获取其它元数据(建议保持关闭)</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">未勾选时从来源站点获取全部可用元数据；勾选后不再从来源站点获取“其它元数据”，只会从JAVDB获取。JAVDB中的流派、标签等信息更规整。</div>
-                    </div>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkGenreFromJavDb" is="emby-checkbox" name="chkGenreFromJavDb" type="checkbox"/>
-                            <span>流派由 JAVDB 提供</span>
-                        </label>
-                        <label class="emby-checkbox-label">
-                            <input id="chkGenreFromTaxonomy" is="emby-checkbox" name="chkGenreFromTaxonomy" type="checkbox"/>
-                            <span>流派由映射表（新方案）提供</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">两个开关互斥：前者用 JAVDB 的流派覆盖影片流派；后者使用服务端流派映射表投影出的规范中文流派（来自普通刮削来源），不再由 JAVDB 覆盖。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtGenreMergeProviders">流派合并来源：</label>
-                        <input id="txtGenreMergeProviders" is="emby-input" name="txtGenreMergeProviders" type="text" placeholder="例如 FANZA,MGS,JavBus"/>
-                        <div class="fieldDescription">逗号分隔的额外来源（最多 3 个），它们的流派会与主来源的流派取并集去重；留空关闭。</div>
-                    </div>
-
-                    <details class="metaTubeMetadataDropdown" id="javDbReplacementFilter">
-                        <summary>
-                            <span class="metaTubeProviderFilterSummaryText">
-                                <span class="inputLabel inputLabelUnfocused">其它元数据：</span>
-                                <span id="javDbReplacementFilterSummary">未选择其他元数据</span>
-                            </span>
-                            <span class="metaTubeProviderFilterCount" id="javDbReplacementFilterCount">已选择 0 个</span>
-                            <span class="metaTubeProviderFilterChevron" aria-hidden="true"></span>
-                        </summary>
-                        <div class="metaTubeProviderFilterOptions metaTubeMetadataDropdownOptions" id="javDbReplacementFilterOptions" role="group" aria-label="其它元数据"></div>
-                    </details>
-                    <div class="fieldDescription">“流派”由上方「流派来源」开关控制；其它元数据可自由选择，删除后可重新全量补全。</div>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableJavDbMetadataEventQueue" is="emby-checkbox" name="chkEnableJavDbMetadataEventQueue" type="checkbox"/>
-                            <span>入库时从JAVDB补充其它元数据</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">新入库影片自动补充所选元数据。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbAuthorization">JAVDB Authorization：</label>
-                        <input id="txtJavDbAuthorization" is="emby-input" name="txtJavDbAuthorization" type="text" spellcheck="false" autocomplete="off"/>
-                        <div class="fieldDescription">填写 JAVDB Authorization，例如 Authorization:eyxxxx。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbBackupDomains">JAVDB 备用域名：</label>
-                        <input id="txtJavDbBackupDomains" is="emby-input" name="txtJavDbBackupDomains" type="text"/>
-                        <div class="fieldDescription">多个域名用英文逗号分隔，按顺序轮询；主站仅用于登录兜底。</div>
-                    </div>
-
-                    <div class="inputContainer" style="display: none;">
-                        <label class="inputLabel inputLabelUnfocused" for="txtMissAvBackupDomains">MissAV 备用域名：</label>
-                        <input id="txtMissAvBackupDomains" is="emby-input" name="txtMissAvBackupDomains" type="text"/>
-                        <div class="fieldDescription">主域名不可用时按顺序尝试。多个域名使用英文逗号分隔。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 成功记录：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataSuccessCount">0</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 失败记录：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataFailureCount">0</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 上次运行：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataLastRun">尚未运行</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 上次模式：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataLastMode">尚未运行</div>
-                    </div>
-
-                    <div class="fieldDescription">事件队列自动处理新入库；遗漏或失败影片可通过计划任务“补充其他元数据”补查。JAVDB 请求间隔至少 10 秒，其他刮削源不受影响。</div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbMetadataFailureTasks">JAVDB 失败任务：</label>
-                        <textarea class="emby-input" id="txtJavDbMetadataFailureTasks" is="emby-input" name="txtJavDbMetadataFailureTasks" rows="12" spellcheck="false"></textarea>
-                        <div class="fieldDescription">
-                            每行一个番号，可手动新增。支持“原番号=实际番号”；删除该行视为完成，成功后会从列表移除。
-                        </div>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">流派</h2>
-                    <div class="fieldDescription">来自 MetaTube 服务端的规范流派词表与影片数量；未收录流派可在此收录为某个规范标签，或判为非内容。</div>
-
-                    <div class="metaTubeGenreToolbar">
-                        <input id="txtGenreSearch" is="emby-input" type="text" placeholder="查找"/>
-                        <select id="selectGenreCategory" is="emby-select"></select>
-                        <select id="selectGenreSort" is="emby-select">
-                            <option value="name">字母序</option>
-                            <option value="count">数量</option>
-                        </select>
-                        <span id="genreSummary" class="fieldDescription"></span>
-                    </div>
-
-                    <div id="genreList" class="metaTubeGenreList"></div>
-
-                    <h3 class="sectionTitle">未收录流派</h3>
-                    <div class="fieldDescription">来源给出、但词表和用户决定都没有收录的原文。</div>
-                    <div id="genreUnmappedList"></div>
-                    <div id="genreDecisionsList"></div>
                 </div>
 
                 <div>
@@ -1013,6 +1077,12 @@
         $('.MetaTubeConfigurationPage').on('pageshow', function () {
             Dashboard.showLoadingMsg();
             var page = this;
+            var savedTab = "service";
+            try {
+                savedTab = localStorage.getItem("metatube.tab") || "service";
+            } catch (e) {
+            }
+            activateMetaTubeTab(page, savedTab);
             ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
@@ -1073,6 +1143,39 @@
                 Dashboard.hideLoadingMsg();
                 loadGenreSection(page);
             });
+        });
+
+        function activateMetaTubeTab(page, tab) {
+            if (!page) {
+                return;
+            }
+            var tabs = page.querySelectorAll(".metaTubeDockTab");
+            if (!tabs.length) {
+                return;
+            }
+            var exists = false;
+            Array.prototype.forEach.call(tabs, function (btn) {
+                if (btn.getAttribute("data-tab") === tab) {
+                    exists = true;
+                }
+            });
+            if (!exists) {
+                tab = "service";
+            }
+            Array.prototype.forEach.call(tabs, function (btn) {
+                btn.classList.toggle("isActive", btn.getAttribute("data-tab") === tab);
+            });
+            Array.prototype.forEach.call(page.querySelectorAll(".metaTubeTabPanel"), function (panel) {
+                panel.classList.toggle("isActive", panel.getAttribute("data-tab") === tab);
+            });
+            try {
+                localStorage.setItem("metatube.tab", tab);
+            } catch (e) {
+            }
+        }
+
+        $(document).on("click", ".metaTubeDockTab", function () {
+            activateMetaTubeTab($(this).closest('.MetaTubeConfigurationPage')[0], $(this).attr("data-tab"));
         });
 
         var MetaTubeGenreCategoryLabels = {
