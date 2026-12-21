@@ -109,7 +109,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public IEnumerable<PluginPageInfo> GetPages()
     {
-        return new[]
+        var pages = new List<PluginPageInfo>
         {
             new PluginPageInfo
             {
@@ -117,6 +117,16 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 EmbeddedResourcePath = $"{GetType().Namespace}.Configuration.configPage.html"
             }
         };
+#if __EMBY__
+        // Emby 注入页面 HTML 时不会执行内联 <script>，页面通过 data-controller="__plugin/MetaTubejs"
+        // 加载这份 JS 模块（页面里的逻辑与 configPage.html 内联脚本同源）。
+        pages.Add(new PluginPageInfo
+        {
+            Name = Name + "js",
+            EmbeddedResourcePath = $"{GetType().Namespace}.Configuration.configPage.js"
+        });
+#endif
+        return pages;
     }
 
 #if !__EMBY__

@@ -6,7 +6,7 @@
 </head>
 
 <body>
-<div class="page type-interior pluginConfigurationPage MetaTubeConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-linkbutton" data-role="page">
+<div class="page type-interior pluginConfigurationPage MetaTubeConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-linkbutton" data-controller="__plugin/MetaTubejs" data-role="page">
     <style>
         /* 基础样式：不依赖宿主（Emby/Jellyfin）的类名，用半透明灰适配明暗主题 */
         .MetaTubeConfigurationPage {
@@ -667,7 +667,7 @@
                         <span id="genreSummary" class="fieldDescription"></span>
                     </div>
 
-                    <div id="genreList" class="metaTubeGenreList"></div>
+                    <div id="genreList"></div>
 
                     <h3 class="sectionTitle">未收录流派</h3>
                     <div class="fieldDescription">来源给出、但词表和用户决定都没有收录的原文。</div>
@@ -825,6 +825,12 @@
         </div>
     </div>
     <script type="text/javascript">
+(function () {
+    if (window.__metaTubeSetupDone) {
+        return;
+    }
+    window.__metaTubeSetupDone = true;
+// __SETUP_BEGIN__
         var MetaTubePluginConfig = {
             pluginUniqueId: "01cc53ec-c415-4108-bbd4-a684a9801a32"
         };
@@ -1194,9 +1200,8 @@
             }
         });
 
-        $('.MetaTubeConfigurationPage').on('pageshow', function () {
+        window.metaTubeInitPage = function (page) {
             Dashboard.showLoadingMsg();
-            var page = this;
             var savedTab = "service";
             try {
                 savedTab = localStorage.getItem("metatube.tab") || "service";
@@ -1263,7 +1268,7 @@
                 Dashboard.hideLoadingMsg();
                 loadGenreSection(page);
             });
-        });
+        };
 
         function activateMetaTubeTab(page, tab) {
             if (!page) {
@@ -1330,6 +1335,9 @@
 
         function metaTubeGenreRequest(page, method, path, body) {
             var server = ($('#txtServer', page).val() || "").trim().replace(/\/+$/, "");
+            if (server && !/^https?:\/\//i.test(server)) {
+                server = "http://" + server;
+            }
             var token = ($('#txtToken', page).val() || "").trim();
             if (!server || typeof fetch !== "function") {
                 return Promise.reject(new Error("未配置 MetaTube 服务端"));
@@ -1607,6 +1615,15 @@
             // Disable default form submission
             return false;
         });
+// __SETUP_END__
+    if (window.jQuery) {
+        $(function () {
+            $('.MetaTubeConfigurationPage').on('pageshow', function () {
+                window.metaTubeInitPage(this);
+            });
+        });
+    }
+})();
     </script>
 </div>
 </body>
