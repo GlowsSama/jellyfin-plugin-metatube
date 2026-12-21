@@ -7,6 +7,7 @@ using System.ComponentModel;
 using Emby.Web.GenericEdit;
 using Emby.Web.GenericEdit.Common;
 using MediaBrowser.Model.Attributes;
+using MediaBrowser.Model.Plugins;
 
 #else
 using MediaBrowser.Model.Plugins;
@@ -14,14 +15,8 @@ using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.MetaTube.Configuration;
 
-#if __EMBY__
-public class PluginConfiguration : EditableOptionsBase
-{
-    public override string EditorTitle => $"{Plugin.ProviderName} 设置";
-#else
 public class PluginConfiguration : BasePluginConfiguration
 {
-#endif
 
 #if __EMBY__
     [DisplayName("服务器")]
