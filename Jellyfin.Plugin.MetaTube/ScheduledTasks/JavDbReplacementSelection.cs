@@ -28,7 +28,7 @@ internal sealed class JavDbReplacementSelection
     {
         return new JavDbReplacementSelection
         {
-            Genres = true,
+            Genres = configuration?.ReplaceJavDbGenres ?? true,
             Tags = configuration?.ReplaceJavDbTags ?? true,
             Studios = configuration?.ReplaceJavDbStudios ?? true,
             Rating = configuration?.ReplaceJavDbRating ?? false

@@ -16,6 +16,9 @@ public class MovieInfo : MovieSearchResult
     [JsonPropertyName("genres")]
     public string[] Genres { get; set; }
 
+    [JsonPropertyName("genres_unmapped")]
+    public string[] GenresUnmapped { get; set; }
+
     [JsonPropertyName("maker")]
     public string Maker { get; set; }
 

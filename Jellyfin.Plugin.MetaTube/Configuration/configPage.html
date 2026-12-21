@@ -447,6 +447,18 @@
                         <div class="fieldDescription checkboxFieldDescription">未勾选时从来源站点获取全部可用元数据；勾选后不再从来源站点获取“其它元数据”，只会从JAVDB获取。JAVDB中的流派、标签等信息更规整。</div>
                     </div>
 
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkGenreFromJavDb" is="emby-checkbox" name="chkGenreFromJavDb" type="checkbox"/>
+                            <span>流派由 JAVDB 提供</span>
+                        </label>
+                        <label class="emby-checkbox-label">
+                            <input id="chkGenreFromTaxonomy" is="emby-checkbox" name="chkGenreFromTaxonomy" type="checkbox"/>
+                            <span>流派由映射表（新方案）提供</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">两个开关互斥：前者用 JAVDB 的流派覆盖影片流派；后者使用服务端流派映射表投影出的规范中文流派（来自普通刮削来源），不再由 JAVDB 覆盖。</div>
+                    </div>
+
                     <details class="metaTubeMetadataDropdown" id="javDbReplacementFilter">
                         <summary>
                             <span class="metaTubeProviderFilterSummaryText">
@@ -458,7 +470,7 @@
                         </summary>
                         <div class="metaTubeProviderFilterOptions metaTubeMetadataDropdownOptions" id="javDbReplacementFilterOptions" role="group" aria-label="其它元数据"></div>
                     </details>
-                    <div class="fieldDescription">“流派”默认勾选并始终保留；删除其它元数据后可重新全量补全。</div>
+                    <div class="fieldDescription">“流派”由上方「流派来源」开关控制；其它元数据可自由选择，删除后可重新全量补全。</div>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -579,7 +591,6 @@
         ];
 
         var MetaTubeJavDbReplacementOptions = [
-            { value: "genres", label: "流派（标签）", configKey: "ReplaceJavDbGenres" },
             { value: "tags", label: "标签（系列）", configKey: "ReplaceJavDbTags" },
             { value: "studios", label: "工作室（厂牌、发行商）", configKey: "ReplaceJavDbStudios" },
             { value: "rating", label: "评分", configKey: "ReplaceJavDbRating" }
@@ -647,10 +658,6 @@
             return $('.metaTubeJavDbReplacementOption:checked').map(function () {
                 return this.value;
             }).get();
-        }
-
-        function keepJavDbGenresSelected() {
-            $('.metaTubeJavDbReplacementOption[value="genres"]').prop("checked", true);
         }
 
         function updateMovieProviderFilterState() {
@@ -778,7 +785,7 @@
             config = config || {};
             var options = $('#javDbReplacementFilterOptions');
             var selectedOptions = MetaTubeJavDbReplacementOptions.filter(function (option) {
-                return option.value === "genres" || config[option.configKey] === true;
+                return config[option.configKey] === true;
             });
 
             options.empty();
@@ -817,23 +824,19 @@
             options.off(".metaTubeJavDbReplacementFilter")
                 .on("change.metaTubeJavDbReplacementFilter", ".metaTubeJavDbReplacementOption",
                     function () {
-                        keepJavDbGenresSelected();
                         updateJavDbReplacementFilterState();
                     });
             $('#chkJavDbReplacementSelectAll').off(".metaTubeJavDbReplacementFilter")
                 .on("change.metaTubeJavDbReplacementFilter", function () {
                     $('.metaTubeJavDbReplacementOption').prop("checked", this.checked);
-                    keepJavDbGenresSelected();
                     updateJavDbReplacementFilterState();
                 });
             $('#javDbReplacementFilterClear').off(".metaTubeJavDbReplacementFilter")
                 .on("click.metaTubeJavDbReplacementFilter", function () {
                     $('.metaTubeJavDbReplacementOption').prop("checked", false);
-                    keepJavDbGenresSelected();
                     updateJavDbReplacementFilterState();
                 });
 
-            keepJavDbGenresSelected();
             updateJavDbReplacementFilterState();
         }
 
@@ -894,6 +897,16 @@
             }
         });
 
+        $(document).on('change', '#chkGenreFromJavDb', function () {
+            if (this.checked) {
+                $('#chkGenreFromTaxonomy').prop('checked', false);
+            }
+        }).on('change', '#chkGenreFromTaxonomy', function () {
+            if (this.checked) {
+                $('#chkGenreFromJavDb').prop('checked', false);
+            }
+        });
+
         $('.MetaTubeConfigurationPage').on('pageshow', function () {
             Dashboard.showLoadingMsg();
             var page = this;
@@ -903,6 +916,9 @@
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
                 page.querySelector('#chkEnableCollections').checked = config.EnableCollections;
                 page.querySelector('#chkEnableBasicMetadataOnly').checked = config.EnableBasicMetadataOnly;
+                var useTaxonomyGenres = config.UseTaxonomyGenres === true;
+                page.querySelector('#chkGenreFromTaxonomy').checked = useTaxonomyGenres;
+                page.querySelector('#chkGenreFromJavDb').checked = !useTaxonomyGenres;
                 renderJavDbReplacementFilter(config);
                 $('#txtJavDbMetadataSuccessCount', page).text(config.JavDbMetadataSuccessCount);
                 $('#txtJavDbMetadataFailureCount', page).text(config.JavDbMetadataFailureCount);
@@ -964,7 +980,9 @@
                 config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
                 config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
                 var selectedJavDbReplacementFields = getSelectedJavDbReplacementFields();
-                config.ReplaceJavDbGenres = true;
+                var useTaxonomyGenres = $('#chkGenreFromTaxonomy', form).prop('checked');
+                config.UseTaxonomyGenres = useTaxonomyGenres;
+                config.ReplaceJavDbGenres = !useTaxonomyGenres;
                 config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
                 config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
                 config.ReplaceJavDbRating = selectedJavDbReplacementFields.indexOf("rating") !== -1;

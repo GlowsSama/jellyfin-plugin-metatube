@@ -78,6 +78,9 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
 
         var m = await ApiClient.GetMovieInfoAsync(pid.Provider, pid.Id, cancellationToken);
 
+        if (m.GenresUnmapped?.Any() == true)
+            Logger.Warn("未收录流派 | {0} | {1}", info.Name, string.Join("、", m.GenresUnmapped));
+
         // Preserve original title.
         var originalTitle = m.Title;
 
