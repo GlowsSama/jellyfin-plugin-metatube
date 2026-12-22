@@ -3192,7 +3192,7 @@
             var groups = dup.groups.filter(function (group) {
                 if (!filter) { return true; }
                 if (String(group.name || "").toLowerCase().indexOf(filter) !== -1) { return true; }
-                return group.persons.some(function (person) { return String(person.Name || "").toLowerCase().indexOf(filter) !== -1; });
+                return group.persons.some(function (person) { return String(person.name || "").toLowerCase().indexOf(filter) !== -1; });
             });
             var body = groups.map(function (group, gi) {
                 var groupId = "dupGroup" + gi;
@@ -3249,8 +3249,8 @@
                 }
                 var removePerson = removePersons[index++];
                 var requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-                var request = { requestId: requestId, keepId: keepPerson.Id, removeId: removePerson.Id };
-                resultEl.text("合并中… " + removePerson.Name);
+                var request = { requestId: requestId, keepId: keepPerson.id, removeId: removePerson.id };
+                resultEl.text("合并中… " + removePerson.name);
                 ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
                     config.ActorMergeRequest = JSON.stringify(request);
                     return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
@@ -3258,14 +3258,14 @@
                     return metaTubeActorWaitMergeResult(requestId, 30);
                 }).then(function (result) {
                     if (!result) {
-                        messages.push("合并超时：" + removePerson.Name);
+                        messages.push("合并超时：" + removePerson.name);
                         return;
                     }
                     messages.push(result.message || (result.ok ? "合并成功" : "合并失败"));
                     if (result.ok) {
                         dup.groups.forEach(function (group) {
-                            if (group.persons.some(function (p) { return p.Id === removePerson.Id; })) {
-                                group.persons = group.persons.filter(function (p) { return p.Id !== removePerson.Id; });
+                            if (group.persons.some(function (p) { return p.id === removePerson.id; })) {
+                                group.persons = group.persons.filter(function (p) { return p.id !== removePerson.id; });
                             }
                         });
                         dup.groups = dup.groups.filter(function (group) { return group.persons.length > 1; });
@@ -3766,11 +3766,11 @@
             var group = MetaTubeActorState.dup.groups.filter(function (g) { return g.key === groupKey; })[0];
             if (!group) { return; }
             var keepId = groupEl.find('.metaTubeDupKeep:checked').val();
-            var keepPerson = group.persons.filter(function (p) { return p.Id === keepId; })[0];
-            var removePersons = group.persons.filter(function (p) { return p.Id !== keepId; });
+            var keepPerson = group.persons.filter(function (p) { return p.id === keepId; })[0];
+            var removePersons = group.persons.filter(function (p) { return p.id !== keepId; });
             if (!keepPerson || !removePersons.length) { return; }
-            var names = removePersons.map(function (p) { return p.Name; }).join("、");
-            if (!window.confirm('将「' + names + '」合并到「' + keepPerson.Name + '」（保留 ID ' + keepId + '）？\n会把这些演员的影片关联转移到保留演员，并删除被合并的演员条目。')) { return; }
+            var names = removePersons.map(function (p) { return p.name; }).join("、");
+            if (!window.confirm('将「' + names + '」合并到「' + keepPerson.name + '」（保留 ID ' + keepId + '）？\n会把这些演员的影片关联转移到保留演员，并删除被合并的演员条目。')) { return; }
             var resultEl = groupEl.find('.metaTubeDupResult');
             MetaTubeActorState.dup.statusMessage = "";
             resultEl.text("合并中…");
