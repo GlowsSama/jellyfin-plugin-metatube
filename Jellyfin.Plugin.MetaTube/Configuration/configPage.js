@@ -817,15 +817,16 @@ define([], function () {
                 var ruleCount = metaTubeSmartCountRules(item.rules);
                 var metaLines = [];
                 if (!item.enabled) {
-                    metaLines.push('已停用');
+                    metaLines.push({ text: '已停用', cls: 'metaTubeSmartCardCount' });
                 } else {
-                    if (movies > 0) { metaLines.push(movies + " 部电影"); }
-                    if (series > 0) { metaLines.push(series + " 部电视剧"); }
+                    var parts = [];
+                    if (movies > 0) { parts.push(movies + " 部电影"); }
+                    if (series > 0) { parts.push(series + " 部电视剧"); }
+                    if (parts.length) { metaLines.push({ text: parts.join(" "), cls: 'metaTubeSmartCardCount' }); }
                 }
-                if (ruleCount > 0) { metaLines.push(ruleCount + " 条规则"); }
+                if (ruleCount > 0) { metaLines.push({ text: ruleCount + " 条规则", cls: 'metaTubeSmartCardRuleCount' }); }
                 var metaHtml = metaLines.map(function (line) {
-                    var isRule = line.indexOf("条规则") >= 0;
-                    return '<span class="' + (isRule ? 'metaTubeSmartCardRuleCount' : 'metaTubeSmartCardCount') + '">' + metaTubeSmartEsc(line) + '</span>';
+                    return '<span class="' + line.cls + '">' + metaTubeSmartEsc(line.text) + '</span>';
                 }).join("");
                 return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '" style="--smart-color:' + color + ';--smart-bg:' + metaTubeSmartRgba(color, 0.16) + ';">' +
                     '<div class="metaTubeSmartCardHeader">' +
@@ -841,7 +842,10 @@ define([], function () {
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
                     '</div>' +
-                    '<button type="button" class="metaTubeSmartMenuToggle" title="操作" aria-label="操作">⋯</button>' +
+                    '<button type="button" class="metaTubeSmartMenuToggle" title="操作" aria-label="操作">' +
+                    '<svg class="metaTubeSmartMenuDots" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' +
+                    '<svg class="metaTubeSmartMenuClose" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>' +
+                    '</button>' +
                     '</div></div>';
             }).join("");
             list.html('<div class="metaTubeSmartGrid">' + html + '</div>');
