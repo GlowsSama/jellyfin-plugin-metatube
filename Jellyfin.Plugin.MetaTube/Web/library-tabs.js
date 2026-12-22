@@ -490,7 +490,7 @@
     }
 
     function actorImageUrl(id, tag) {
-        var url = "/emby/Items/" + encodeURIComponent(id) + "/Images/Primary?maxHeight=180&quality=80";
+        var url = "/emby/Items/" + encodeURIComponent(id) + "/Images/Primary?maxWidth=320&quality=90";
         if (tag) {
             url += "&tag=" + encodeURIComponent(tag);
         }
