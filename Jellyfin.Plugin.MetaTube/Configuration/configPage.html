@@ -1082,6 +1082,38 @@
 
                 </div>
 
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">演员墙与写真</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableActorWall" is="emby-checkbox" name="chkEnableActorWall" type="checkbox"/>
+                            <span>首页显示演员墙</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">在 Emby 首页顶部显示随机演员墙。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableActorStills" is="emby-checkbox" name="chkEnableActorStills" type="checkbox"/>
+                            <span>演员详情显示写真墙</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">在 Emby 演员详情页显示写真图片墙。</div>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">AVDB 设置</h2>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtAvdbApiBaseUrl">AVDB 服务地址：</label>
+                        <input id="txtAvdbApiBaseUrl" is="emby-input" name="txtAvdbApiBaseUrl" type="text"/>
+                        <div class="fieldDescription">用于演员写真墙，例如 http://192.168.2.3:9444；留空则回退 MetaTube 图片。</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtAvdbApiKey">AVDB API Key：</label>
+                        <input id="txtAvdbApiKey" is="emby-input" name="txtAvdbApiKey" type="text"/>
+                        <div class="fieldDescription">访问 AVDB 演员写真索引的 API Key；可在 AVDB / Magic Tools 配置中获取。</div>
+                    </div>
+                </div>
+
                 </div>
                 <div class="metaTubeTabPanel" data-tab="scrape">
                 <div class="verticalSection">
@@ -3839,6 +3871,10 @@
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
+                $('#txtAvdbApiBaseUrl', page).val(config.AvdbApiBaseUrl || '').change();
+                $('#txtAvdbApiKey', page).val(config.AvdbApiKey || '').change();
+                metaTubeSetChecked(page, '#chkEnableActorWall', config.EnableActorWall !== false);
+                metaTubeSetChecked(page, '#chkEnableActorStills', config.EnableActorStills !== false);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -4309,6 +4345,14 @@
                 config.Server = serverValue;
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
+                config.AvdbApiBaseUrl = ($('#txtAvdbApiBaseUrl', form).val() || '').trim().replace(/\/+$/, '');
+                config.AvdbApiKey = ($('#txtAvdbApiKey', form).val() || '').trim();
+                if ($('#chkEnableActorWall', form).length) {
+                    config.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
+                }
+                if ($('#chkEnableActorStills', form).length) {
+                    config.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
+                }
                 if ($('#chkEnableCollections', form).length) {
                     config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
                 }

@@ -1,8 +1,11 @@
 #if __EMBY__
 using System.Globalization;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Services;
 
@@ -76,6 +79,18 @@ public class RenameActorRequest : IReturn<object>
     public string NewName { get; set; }
 }
 
+[Route("/MetaTube/actors/stills", "GET")]
+public class GetActorStillsRequest : IReturn<object>
+{
+    public string Name { get; set; }
+}
+
+[Route("/MetaTube/actors/stills/image", "GET")]
+public class GetActorStillImageRequest : IReturn<object>
+{
+    public string Url { get; set; }
+}
+
 [Route("/MetaTube/actors/aliases", "POST")]
 public class UpdateActorAliasesRequest : IReturn<object>
 {
@@ -123,6 +138,28 @@ public class ActorApiService : IService, IRequiresRequest
     }
 
     public IRequest Request { get; set; }
+
+    [AutoInjectProperty]
+    public IHttpResultFactory ResultFactory { get; set; }
+
+    private static readonly HttpClient StillHttp = new(new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(20),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(45)
+    };
+
+    private static readonly string[] TrustedStillPrefixes =
+    {
+        "https://raw.githubusercontent.com/li-peifeng/Jalbum/main/Content/",
+        "https://raw.githubusercontent.com/li-peifeng/Jalbum/master/Content/",
+        "https://github.com/li-peifeng/Jalbum/raw/main/Content/",
+        "https://raw.githubusercontent.com/li-peifeng/gfriends/main/Content/",
+        "https://raw.githubusercontent.com/gfriends/gfriends/master/Content/",
+        "https://raw.githubusercontent.com/gfriends/gfriends/main/Content/"
+    };
 
     private static void SyncMappingUrl()
     {
@@ -1082,6 +1119,272 @@ public class ActorApiService : IService, IRequiresRequest
         {
             IndexCache.Clear();
         }
+    }
+
+    public async Task<object> Get(GetActorStillsRequest request)
+    {
+        try
+        {
+            var name = (request?.Name ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                return new { images = Array.Empty<string>(), source = "none", matchedName = string.Empty };
+            }
+
+            var config = Plugin.Instance?.Configuration;
+            var avdbBase = (config?.AvdbApiBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+            var avdbKey = (config?.AvdbApiKey ?? string.Empty).Trim();
+            if (avdbBase.Length > 0 && avdbKey.Length > 0)
+            {
+                var avdb = await FetchAvdbActorStillsAsync(avdbBase, avdbKey, name).ConfigureAwait(false);
+                if (avdb != null && avdb.Value.Images.Count > 0)
+                {
+                    return new
+                    {
+                        source = "avdb",
+                        matchedName = avdb.Value.MatchedName,
+                        images = avdb.Value.Images.Select(ToStillProxyPath).ToList()
+                    };
+                }
+            }
+
+            var fallback = await FetchMetaTubeActorStillsAsync(name).ConfigureAwait(false);
+            if (fallback != null && fallback.Value.Images.Count > 0)
+            {
+                return new
+                {
+                    source = "metatube",
+                    matchedName = fallback.Value.MatchedName,
+                    images = fallback.Value.Images.Select(ToStillProxyPath).ToList()
+                };
+            }
+
+            return new { images = Array.Empty<string>(), source = "none", matchedName = string.Empty };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取演员写真失败: " + exception);
+            return new { images = Array.Empty<string>(), source = "error", matchedName = string.Empty, error = exception.Message };
+        }
+    }
+
+    public async Task<object> Get(GetActorStillImageRequest request)
+    {
+        var url = (request?.Url ?? string.Empty).Trim();
+        if (!IsTrustedStillUrl(url))
+        {
+            return new { error = "invalid image url" };
+        }
+
+        try
+        {
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
+            httpRequest.Headers.TryAddWithoutValidation("User-Agent", $"MetaTube/{Plugin.Instance?.Version}");
+            using var response = await StillHttp.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new { error = "HTTP " + (int)response.StatusCode };
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            if (bytes == null || bytes.Length == 0)
+            {
+                return new { error = "empty image" };
+            }
+
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
+            if (ResultFactory == null)
+            {
+                return new { error = "image result factory unavailable" };
+            }
+
+            var headers = new Dictionary<string, string>
+            {
+                ["Cache-Control"] = "public, max-age=86400"
+            };
+            return ResultFactory.GetResult(Request, bytes, contentType, headers);
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("代理演员写真失败: " + exception.Message);
+            return new { error = exception.Message };
+        }
+    }
+
+    private static async Task<(string MatchedName, List<string> Images)?> FetchAvdbActorStillsAsync(
+        string baseUrl, string apiKey, string name)
+    {
+        var names = new List<string>();
+        void AddName(string value)
+        {
+            value = (value ?? string.Empty).Trim();
+            if (value.Length == 0)
+                return;
+            if (!names.Any(existing => string.Equals(existing, value, StringComparison.OrdinalIgnoreCase)))
+                names.Add(value);
+        }
+
+        AddName(name);
+        try
+        {
+            var mapping = ActorMappingStore.Find(name);
+            if (mapping != null)
+            {
+                AddName(mapping.Canonical);
+                foreach (var alias in mapping.Names ?? new List<string>())
+                {
+                    AddName(alias);
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        var url = baseUrl + "/api/v1/actors/jalbum/photos?names=" +
+                  Uri.EscapeDataString(string.Join(",", names.Take(8)));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("X-API-Key", apiKey);
+            request.Headers.TryAddWithoutValidation("Accept", "application/json");
+            request.Headers.TryAddWithoutValidation("User-Agent", $"MetaTube/{Plugin.Instance?.Version}");
+            using var response = await StillHttp.SendAsync(request).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                ActorRuntime.WriteLog("AVDB 演员写真请求失败 | " + name + " | HTTP " + (int)response.StatusCode);
+                return null;
+            }
+
+            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                .ConfigureAwait(false);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.Number && code.GetInt32() != 0)
+            {
+                return null;
+            }
+
+            if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            var matchedName = data.TryGetProperty("matchedName", out var matched) && matched.ValueKind == JsonValueKind.String
+                ? matched.GetString() ?? string.Empty
+                : string.Empty;
+            var images = new List<string>();
+            if (data.TryGetProperty("images", out var imagesElement) && imagesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in imagesElement.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.String)
+                        continue;
+                    var imageUrl = (item.GetString() ?? string.Empty).Trim();
+                    if (IsTrustedStillUrl(imageUrl) && !images.Contains(imageUrl, StringComparer.OrdinalIgnoreCase))
+                    {
+                        images.Add(imageUrl);
+                    }
+                }
+            }
+
+            return images.Count > 0 ? (matchedName, images) : null;
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("AVDB 演员写真请求异常 | " + name + " | " + exception.Message);
+            return null;
+        }
+    }
+
+    private static async Task<(string MatchedName, List<string> Images)?> FetchMetaTubeActorStillsAsync(string name)
+    {
+        try
+        {
+            var results = await ApiClient.SearchActorAsync(name, CancellationToken.None).ConfigureAwait(false);
+            if (results == null || results.Count == 0)
+            {
+                return null;
+            }
+
+            var normalized = name.Trim().ToLowerInvariant();
+            var ordered = results
+                .Where(result => result != null &&
+                                 !string.IsNullOrWhiteSpace(result.Provider) &&
+                                 !string.IsNullOrWhiteSpace(result.Id))
+                .OrderByDescending(result =>
+                    string.Equals((result.Name ?? string.Empty).Trim().ToLowerInvariant(), normalized,
+                        StringComparison.Ordinal))
+                .Take(8)
+                .ToList();
+            foreach (var result in ordered)
+            {
+                var images = new List<string>();
+                if (result.Images != null)
+                {
+                    foreach (var image in result.Images)
+                    {
+                        var imageUrl = (image ?? string.Empty).Trim();
+                        if (IsTrustedStillUrl(imageUrl) && !images.Contains(imageUrl, StringComparer.OrdinalIgnoreCase))
+                        {
+                            images.Add(imageUrl);
+                        }
+                    }
+                }
+
+                if (images.Count == 0)
+                {
+                    try
+                    {
+                        var info = await ApiClient.GetActorInfoAsync(result.Provider, result.Id, true, CancellationToken.None)
+                            .ConfigureAwait(false);
+                        if (info?.Images != null)
+                        {
+                            foreach (var image in info.Images)
+                            {
+                                var imageUrl = (image ?? string.Empty).Trim();
+                                if (IsTrustedStillUrl(imageUrl) &&
+                                    !images.Contains(imageUrl, StringComparer.OrdinalIgnoreCase))
+                                {
+                                    images.Add(imageUrl);
+                                }
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                if (images.Count > 0)
+                {
+                    return (result.Name ?? name, images);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("MetaTube 演员写真兜底失败 | " + name + " | " + exception.Message);
+        }
+
+        return null;
+    }
+
+    private static string ToStillProxyPath(string originalUrl)
+    {
+        return "MetaTube/actors/stills/image?url=" + Uri.EscapeDataString(originalUrl);
+    }
+
+    private static bool IsTrustedStillUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var trimmed = url.Trim();
+        return TrustedStillPrefixes.Any(prefix =>
+            trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 
     public object Get(GetLibraryCacheStatusRequest request)
