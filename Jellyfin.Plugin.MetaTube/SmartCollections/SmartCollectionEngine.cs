@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using MediaBrowser.Controller.Collections;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 #if !__EMBY__
@@ -253,6 +254,8 @@ public static class SmartCollectionEngine
                     var status = await SyncCollectionAsync(definition, matched, cancellationToken)
                         .ConfigureAwait(false);
                     definition.LastCount = matched.Count;
+                    definition.LastMovieCount = matched.Count(c => c.Item is Movie);
+                    definition.LastSeriesCount = matched.Count(c => c.Item is Episode || c.Item is Series);
                     definition.LastStatus = status;
                     definition.LastSyncAt = DateTimeOffset.Now.ToString("o", CultureInfo.InvariantCulture);
                     changed = true;
@@ -677,6 +680,8 @@ public static class SmartCollectionEngine
                     item.CollectionId = synced.CollectionId;
                     item.ItemIds = synced.ItemIds;
                     item.LastCount = synced.LastCount;
+                    item.LastMovieCount = synced.LastMovieCount;
+                    item.LastSeriesCount = synced.LastSeriesCount;
                     item.LastSyncAt = synced.LastSyncAt;
                     item.LastStatus = synced.LastStatus;
                     item.LastShuffleAt = synced.LastShuffleAt;

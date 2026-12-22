@@ -617,6 +617,8 @@ define([], function () {
             item.collectionId = item.collectionId || "";
             item.itemIds = Array.isArray(item.itemIds) ? item.itemIds : [];
             item.lastCount = Number(item.lastCount) || 0;
+            item.lastMovieCount = Number(item.lastMovieCount) || 0;
+            item.lastSeriesCount = Number(item.lastSeriesCount) || 0;
             item.lastSyncAt = item.lastSyncAt || "";
             item.lastStatus = item.lastStatus || "";
             return item;
@@ -632,6 +634,8 @@ define([], function () {
                 item.collectionId = remote.collectionId || "";
                 item.itemIds = Array.isArray(remote.itemIds) ? remote.itemIds : [];
                 item.lastCount = Number(remote.lastCount) || 0;
+                item.lastMovieCount = Number(remote.lastMovieCount) || 0;
+                item.lastSeriesCount = Number(remote.lastSeriesCount) || 0;
                 item.lastSyncAt = remote.lastSyncAt || "";
                 item.lastStatus = remote.lastStatus || "";
                 item.lastShuffleAt = remote.lastShuffleAt || "";
@@ -684,6 +688,16 @@ define([], function () {
                 node = node.children[index];
             }
             return node;
+        }
+
+        function metaTubeSmartCountRules(node) {
+            if (!node) { return 0; }
+            if (node.match || node.children) {
+                return (node.children || []).reduce(function (total, child) {
+                    return total + metaTubeSmartCountRules(child);
+                }, 0);
+            }
+            return 1;
         }
 
         function metaTubeSmartGetParent(root, path) {
@@ -798,21 +812,28 @@ define([], function () {
             }
             var html = items.map(function (item) {
                 var color = metaTubeSmartColor(item);
-                var count = item.enabled ? (Number(item.lastCount) || 0) + " 部" : "已停用";
+                var movies = Number(item.lastMovieCount) || 0;
+                var series = Number(item.lastSeriesCount) || 0;
+                var ruleCount = metaTubeSmartCountRules(item.rules);
+                var countText = item.enabled ? (movies + " 部电影 · " + series + " 部电视剧") : "已停用";
                 return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '" style="--smart-color:' + color + ';--smart-bg:' + metaTubeSmartRgba(color, 0.16) + ';">' +
                     '<div class="metaTubeSmartCardHeader">' +
                     '<span class="metaTubeSmartCardName">' + metaTubeSmartEsc(item.name || "（未命名）") + '</span>' +
-                    '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/></label>' +
+                    '<label class="metaTubeSmartToggle" title="启用"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/></label>' +
                     '</div>' +
                     '<div class="metaTubeSmartCardMeta">' +
-                    '<span class="metaTubeSmartCardCount">' + metaTubeSmartEsc(count) + '</span>' +
+                    '<span class="metaTubeSmartCardCount">' + metaTubeSmartEsc(countText) + '</span>' +
+                    '<span class="metaTubeSmartCardRuleCount">' + ruleCount + ' 条规则</span>' +
                     '</div>' +
+                    '<div class="metaTubeSmartCardFooter">' +
                     '<div class="metaTubeSmartCardActions">' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">同步</button>' +
                     (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
+                    '</div>' +
+                    '<button type="button" class="metaTubeSmartMenuToggle" title="操作" aria-label="操作">⋯</button>' +
                     '</div></div>';
             }).join("");
             list.html('<div class="metaTubeSmartGrid">' + html + '</div>');
@@ -840,11 +861,15 @@ define([], function () {
                     (remote.lastStatus || "") !== (item.lastStatus || "") ||
                     (remote.collectionId || "") !== (item.collectionId || "") ||
                     (Number(remote.lastCount) || 0) !== (Number(item.lastCount) || 0) ||
+                    (Number(remote.lastMovieCount) || 0) !== (Number(item.lastMovieCount) || 0) ||
+                    (Number(remote.lastSeriesCount) || 0) !== (Number(item.lastSeriesCount) || 0) ||
                     (remote.lastShuffleAt || "") !== (item.lastShuffleAt || "")) {
                     item.lastSyncAt = remote.lastSyncAt || "";
                     item.lastStatus = remote.lastStatus || "";
                     item.collectionId = remote.collectionId || "";
                     item.lastCount = Number(remote.lastCount) || 0;
+                    item.lastMovieCount = Number(remote.lastMovieCount) || 0;
+                    item.lastSeriesCount = Number(remote.lastSeriesCount) || 0;
                     item.lastShuffleAt = remote.lastShuffleAt || "";
                     item.itemIds = Array.isArray(remote.itemIds) ? remote.itemIds : [];
                     changed = true;
@@ -964,6 +989,23 @@ define([], function () {
             metaTubeSmartOpenEditor(page, "");
         });
 
+        $(document).on("click", ".metaTubeSmartMenuToggle", function (event) {
+            event.stopPropagation();
+            var card = $(this).closest('.metaTubeSmartCard');
+            var open = card.hasClass('isMenuOpen');
+            card.closest('.MetaTubeConfigurationPage').find('.metaTubeSmartCard.isMenuOpen').removeClass('isMenuOpen');
+            if (!open) { card.addClass('isMenuOpen'); }
+        });
+
+        $(document).on("click", ".metaTubeSmartCardActions button", function () {
+            $(this).closest('.metaTubeSmartCard').removeClass('isMenuOpen');
+        });
+
+        $(document).on("click", function (event) {
+            if ($(event.target).closest('.metaTubeSmartCardFooter').length) { return; }
+            $(event.target).closest('.MetaTubeConfigurationPage').find('.metaTubeSmartCard.isMenuOpen').removeClass('isMenuOpen');
+        });
+
         $(document).on("click", ".metaTubeSmartEdit", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             metaTubeSmartOpenEditor(page, $(this).closest('.metaTubeSmartCard').attr('data-id'));
@@ -994,6 +1036,8 @@ define([], function () {
             copy.collectionId = "";
             copy.itemIds = [];
             copy.lastCount = 0;
+            copy.lastMovieCount = 0;
+            copy.lastSeriesCount = 0;
             copy.lastSyncAt = "";
             copy.lastStatus = "";
             copy.lastShuffleAt = "";
@@ -1180,6 +1224,8 @@ define([], function () {
                     collectionId: "",
                     itemIds: [],
                     lastCount: 0,
+                    lastMovieCount: 0,
+                    lastSeriesCount: 0,
                     lastSyncAt: "",
                     lastStatus: "",
                     lastShuffleAt: ""

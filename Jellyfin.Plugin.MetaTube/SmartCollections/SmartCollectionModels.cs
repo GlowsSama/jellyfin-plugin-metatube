@@ -40,6 +40,10 @@ public sealed class SmartCollectionDefinition
 
     public int LastCount { get; set; }
 
+    public int LastMovieCount { get; set; }
+
+    public int LastSeriesCount { get; set; }
+
     public string LastSyncAt { get; set; } = string.Empty;
 
     public string LastStatus { get; set; } = string.Empty;
