@@ -469,7 +469,7 @@ define([], function () {
                     renderMovieProviderFilter(getSelectedMovieProviders().join(","), remoteProviders);
                     renderGenreMergeProviders(getSelectedGenreMergeProviders().join(","), remoteProviders);
                 });
-                page.querySelector('#chkEnableLibraryProviderFilter').checked = config.EnableLibraryProviderFilter;
+                metaTubeSetChecked(page, '#chkEnableLibraryProviderFilter', config.EnableLibraryProviderFilter);
                 $('#txtLibraryProviderFilterRules', page).val(config.LibraryProviderFilterRules).change();
                 metaTubeSetChecked(page, '#chkEnableJavDbMetadataEventQueue', config.EnableJavDbMetadataEventQueue);
                 $('#txtJavDbBackupDomains', page).val(config.JavDbBackupDomains).change();
@@ -595,17 +595,21 @@ define([], function () {
         }
 
         function metaTubeGenreFirstChar(name) {
-            var ch = (name || "").charAt(0);
-            if (!ch) {
-                return "数字";
-            }
-            if (ch >= "0" && ch <= "9") {
-                return "数字";
-            }
-            if (ch.charCodeAt(0) < 128) {
-                return ch.toUpperCase();
-            }
             return "流派";
+        }
+
+        function metaTubeGenreSortCompare(a, b) {
+            function rank(name) {
+                var ch = (name || "").charAt(0);
+                if (ch >= "0" && ch <= "9") {
+                    return 0;
+                }
+                if (ch.charCodeAt(0) < 128) {
+                    return 1;
+                }
+                return 2;
+            }
+            return (rank(a) - rank(b)) || a.localeCompare(b, "zh-Hans-CN");
         }
 
         function metaTubeGenreGroupOrder(key) {
@@ -655,9 +659,9 @@ define([], function () {
 
             tags.sort(function (a, b) {
                 if (sort === "count") {
-                    return (b.count - a.count) || a.name.localeCompare(b.name, "zh-Hans-CN");
+                    return (b.count - a.count) || metaTubeGenreSortCompare(a.name, b.name);
                 }
-                return a.name.localeCompare(b.name, "zh-Hans-CN");
+                return metaTubeGenreSortCompare(a.name, b.name);
             });
 
             var groups = {};
@@ -709,7 +713,7 @@ define([], function () {
                     '<span class="metaTubeGenreCount">×' + item.count + '</span>' +
                     '<select class="metaTubeGenreDecisionTag" is="emby-select">' + options.join("") + '</select>' +
                     '<button class="raised button-submit metaTubeGenreDecide" type="button">合并</button>' +
-                    '<button class="raised button-submit metaTubeGenreExclude" type="button">过滤</button>' +
+                    '<button class="raised button-submit metaTubeGenreExclude" type="button">抛弃</button>' +
                     '</div>');
             });
             if (!unmappedHtml.length) {
@@ -722,7 +726,7 @@ define([], function () {
                 decisionsHtml.push('<div class="metaTubeGenreUnmappedRow" data-source="' +
                     metaTubeGenreEscape(item.raw_genre) + '">' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + ' → ' +
-                    (item.tag ? metaTubeGenreEscape(item.tag) : '过滤') + '</span>' +
+                    (item.tag ? metaTubeGenreEscape(item.tag) : '抛弃') + '</span>' +
                     '<button class="raised button-submit metaTubeGenreUndo" type="button">撤销</button>' +
                     '</div>');
             });
@@ -864,7 +868,7 @@ define([], function () {
                 config.DefaultImageQuality = $('#txtDefaultImageQuality', form).val();
                 config.EnableMovieProviderFilter = true;
                 config.RawMovieProviderFilter = getSelectedMovieProviders().join(",");
-                config.EnableLibraryProviderFilter = $('#chkEnableLibraryProviderFilter', form).prop('checked');
+                config.EnableLibraryProviderFilter = (($('#txtLibraryProviderFilterRules', form).val() || '').trim().length > 0);
                 config.LibraryProviderFilterRules = $('#txtLibraryProviderFilterRules', form).val();
                 if ($('#chkEnableJavDbMetadataEventQueue', form).length) {
                     config.EnableJavDbMetadataEventQueue = $('#chkEnableJavDbMetadataEventQueue', form).prop('checked');
