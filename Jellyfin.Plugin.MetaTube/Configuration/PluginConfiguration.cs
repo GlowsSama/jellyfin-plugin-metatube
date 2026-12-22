@@ -104,6 +104,30 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool GenreFollowDefault { get; set; } = true;
 
 #if __EMBY__
+    [DisplayName("首页演员墙")]
+    [Description("在 Emby 首页显示演员墙。")]
+#endif
+    public bool EnableActorWall { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("演员写真墙")]
+    [Description("在 Emby 演员详情页显示写真墙。")]
+#endif
+    public bool EnableActorStills { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("AVDB 服务地址")]
+    [Description("用于演员写真墙的 AVDB 服务地址，例如 http://192.168.2.3:9444。留空则回退 MetaTube 图片。")]
+#endif
+    public string AvdbApiBaseUrl { get; set; } = string.Empty;
+
+#if __EMBY__
+    [DisplayName("AVDB API Key")]
+    [Description("用于访问 AVDB 写真索引的 API Key。")]
+#endif
+    public string AvdbApiKey { get; set; } = string.Empty;
+
+#if __EMBY__
     [DisplayName("缓存演员/流派/标签")]
     [Description("自动缓存媒体库的演员、流派、标签数据，打开媒体库标签页时直接读取本地缓存。")]
     [Browsable(false)]

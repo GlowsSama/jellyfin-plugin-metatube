@@ -2308,6 +2308,10 @@ define([], function () {
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
+                $('#txtAvdbApiBaseUrl', page).val(config.AvdbApiBaseUrl || '').change();
+                $('#txtAvdbApiKey', page).val(config.AvdbApiKey || '').change();
+                metaTubeSetChecked(page, '#chkEnableActorWall', config.EnableActorWall !== false);
+                metaTubeSetChecked(page, '#chkEnableActorStills', config.EnableActorStills !== false);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -2778,6 +2782,14 @@ define([], function () {
                 config.Server = serverValue;
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
+                config.AvdbApiBaseUrl = ($('#txtAvdbApiBaseUrl', form).val() || '').trim().replace(/\/+$/, '');
+                config.AvdbApiKey = ($('#txtAvdbApiKey', form).val() || '').trim();
+                if ($('#chkEnableActorWall', form).length) {
+                    config.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
+                }
+                if ($('#chkEnableActorStills', form).length) {
+                    config.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
+                }
                 if ($('#chkEnableCollections', form).length) {
                     config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
                 }
