@@ -105,6 +105,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public string SmartCollections { get; set; } = string.Empty;
 
 #if __EMBY__
+    [DisplayName("演员别名映射")]
+    [Description("演员显示名与别名映射（JSON），用于以后刮削结果自动按映射后的名字命名。")]
+    [Browsable(false)]
+#endif
+    public string ActorAliasMappings { get; set; } = string.Empty;
+
+#if __EMBY__
     [DisplayName("演员合并请求")]
     [Description("演员页提交的合并请求（JSON）。")]
     [Browsable(false)]

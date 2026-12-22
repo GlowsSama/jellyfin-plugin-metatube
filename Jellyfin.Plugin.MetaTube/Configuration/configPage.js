@@ -1246,6 +1246,7 @@ define([], function () {
             page: 0,
             pageSize: 48,
             query: "",
+            onlyMissingImage: false,
             items: [],
             total: 0,
             loading: false,
@@ -1284,19 +1285,36 @@ define([], function () {
             return url + (url.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
         }
 
+        function metaTubeActorApi(path, options) {
+            var token = "";
+            try { token = ApiClient.accessToken ? ApiClient.accessToken() : ""; } catch (e) { }
+            var init = options || {};
+            init.headers = Object.assign({}, init.headers || {}, token ? { "X-Emby-Token": token } : {});
+            if (init.body && typeof init.body !== "string") {
+                init.headers["Content-Type"] = "application/json";
+                init.body = JSON.stringify(init.body);
+            }
+            return fetch(metaTubeEmbyUrl("MetaTube/" + path), init).then(function (response) {
+                if (!response.ok) { throw new Error("HTTP " + response.status); }
+                return response.json();
+            });
+        }
+
         function metaTubeActorLoad(page) {
             var st = MetaTubeActorState;
             if (st.loading) { return Promise.resolve(); }
             st.loading = true;
-            var params = "Persons?Limit=" + st.pageSize + "&StartIndex=" + (st.page * st.pageSize) +
-                "&SortBy=SortName&SortOrder=Ascending&Fields=ProviderIds,ImageTags";
-            if (st.query) { params += "&SearchTerm=" + encodeURIComponent(st.query); }
+            var params = "?userId=" + encodeURIComponent(metaTubeSmartCurrentUserId()) +
+                "&startIndex=" + (st.page * st.pageSize) + "&limit=" + st.pageSize;
+            if (st.query) { params += "&search=" + encodeURIComponent(st.query); }
+            if (st.onlyMissingImage) { params += "&onlyMissingImage=true"; }
             var grid = $("#actorListGrid", page);
             if (!st.items.length) { grid.html('<div class="fieldDescription">加载中…</div>'); }
-            return metaTubeEmbyGet(params).then(function (data) {
-                st.items = (data && data.Items) || [];
-                st.total = data && typeof data.TotalRecordCount === "number" ? data.TotalRecordCount : 0;
+            return metaTubeActorApi("actors" + params).then(function (data) {
                 st.loading = false;
+                if (data && data.error) { throw new Error(data.error); }
+                st.items = (data && data.items) || [];
+                st.total = data && typeof data.total === "number" ? data.total : 0;
                 metaTubeActorRenderList(page);
             }).catch(function (error) {
                 st.loading = false;
@@ -1308,27 +1326,26 @@ define([], function () {
             var st = MetaTubeActorState;
             var grid = $("#actorListGrid", page);
             if (!st.items.length) {
-                grid.html('<div class="fieldDescription">' + (st.query ? '没有找到匹配的演员' : '暂无演员') + '</div>');
+                grid.html('<div class="fieldDescription">' + (st.query || st.onlyMissingImage ? '没有找到匹配的演员' : '暂无演员') + '</div>');
             } else {
                 grid.html(st.items.map(function (actor) {
-                    var id = actor.Id || actor.id;
-                    var name = actor.Name || actor.name || "";
-                    var tags = actor.ImageTags || actor.imageTags || {};
-                    var img = tags.Primary
-                        ? '<img class="metaTubeActorAvatar" loading="lazy" src="' + metaTubeActorImageUrl(id, tags.Primary, 160) + '" alt=""/>'
+                    var id = actor.id;
+                    var name = actor.name || "";
+                    var count = Number(actor.count) || 0;
+                    var img = actor.hasImage
+                        ? '<img class="metaTubeActorAvatar" loading="lazy" src="' + metaTubeActorImageUrl(id, null, 160) + '" alt=""/>'
                         : '<div class="metaTubeActorAvatarPlaceholder">' + metaTubeSmartEsc((name || "?").charAt(0)) + '</div>';
                     return '<div class="metaTubeActorCard" data-id="' + metaTubeSmartEsc(id) + '" data-name="' + metaTubeSmartEsc(name) + '">' +
                         img + '<div class="metaTubeActorCardName">' + metaTubeSmartEsc(name) + '</div>' +
-                        '<div class="metaTubeActorCardId">' + metaTubeSmartEsc(id) + '</div></div>';
+                        '<div class="metaTubeActorCardId">' + count + ' 部作品</div></div>';
                 }).join(""));
             }
             var start = st.page * st.pageSize + 1;
             var end = st.page * st.pageSize + st.items.length;
             var totalText = st.total ? (" / 共 " + st.total + " 位") : "";
-            $("#actorPageInfo", page).text(st.items.length ? ("第 " + start + "-" + end + " 位" + totalText) : "");
+            $("#actorPageInfo", page).text(st.items.length ? ("第 " + start + "-" + end + " 位" + totalText + " · 按作品数排序") : "");
             $("#btnActorPrev", page).prop("disabled", st.page <= 0);
-            var hasNext = st.total ? (end < st.total) : (st.items.length >= st.pageSize);
-            $("#btnActorNext", page).prop("disabled", !hasNext);
+            $("#btnActorNext", page).prop("disabled", end >= st.total);
         }
 
         function metaTubeActorShowView(page, view) {
@@ -1379,7 +1396,8 @@ define([], function () {
             var itemReq = metaTubeEmbyGet("Items?Ids=" + encodeURIComponent(id) + "&Fields=ProviderIds,ImageTags,Overview,ProductionLocations,PremiereDate,ExternalUrls,Path");
             var filmsReq = metaTubeEmbyGet("Items?Recursive=true&PersonIds=" + encodeURIComponent(id) + "&IncludeItemTypes=Movie,Episode,Video&Limit=24&SortBy=PremiereDate&SortOrder=Descending&Fields=ProductionYear,ImageTags");
             var mtReq = metaTubeActorLookup(page, name);
-            Promise.all([itemReq, filmsReq, mtReq]).then(function (results) {
+            var configReq = ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).catch(function () { return null; });
+            Promise.all([itemReq, filmsReq, mtReq, configReq]).then(function (results) {
                 var item = results[0] && results[0].Items && results[0].Items[0] ? results[0].Items[0] : null;
                 var films = results[1] || {};
                 var detail = MetaTubeActorState.detail;
@@ -1389,6 +1407,7 @@ define([], function () {
                 detail.films = films.Items || [];
                 detail.filmTotal = films.TotalRecordCount || detail.films.length;
                 detail.meta = results[2];
+                detail.config = results[3];
                 if (MetaTubeActorState.view === "detail") {
                     metaTubeActorRenderDetail(page);
                 }
@@ -1424,12 +1443,40 @@ define([], function () {
                 else if (key === "血液型" || key === "血型") { parsedOverview.blood = value; }
                 else if (key === "デビュー" || key === "出道") { parsedOverview.debut = value; }
             });
+            var aliasState = { groups: [] };
+            try {
+                var parsedMapping = JSON.parse((detail.config && detail.config.ActorAliasMappings) || "{}");
+                if (parsedMapping && Array.isArray(parsedMapping.groups)) { aliasState = parsedMapping; }
+            } catch (e) { }
+            var normalizeName = function (value) { return String(value || "").trim().replace(/\s+/g, " ").toLowerCase(); };
+            var targetNorm = normalizeName(name);
+            var mappingGroup = null;
+            aliasState.groups.forEach(function (group) {
+                if (!group) { return; }
+                if (normalizeName(group.name) === targetNorm ||
+                    (group.aliases || []).some(function (alias) { return normalizeName(alias) === targetNorm; })) {
+                    mappingGroup = group;
+                }
+            });
             var aliases = [];
-            if (info.aliases && info.aliases.length) {
-                aliases = info.aliases.filter(function (alias) { return alias && alias !== name; });
-            } else if (parsedOverview.aliases) {
-                aliases = parsedOverview.aliases.filter(function (alias) { return alias && alias !== name; });
+            var addAlias = function (value) {
+                var text = String(value == null ? "" : value).trim();
+                if (!text || normalizeName(text) === targetNorm) { return; }
+                if (aliases.some(function (existing) { return normalizeName(existing) === normalizeName(text); })) { return; }
+                aliases.push(text);
+            };
+            if (mappingGroup) {
+                addAlias(mappingGroup.name);
+                (mappingGroup.aliases || []).forEach(addAlias);
             }
+            if (info.aliases && info.aliases.length) { info.aliases.forEach(addAlias); }
+            if (parsedOverview.aliases) { parsedOverview.aliases.forEach(addAlias); }
+            var bracketMatch = String(name || "").trim().match(/^(.*?)[（(【\[［](.*?)[）)】\]］]\s*$/);
+            if (bracketMatch) { addAlias(bracketMatch[1]); addAlias(bracketMatch[2]); }
+            detail.mapping = {
+                canonical: mappingGroup && mappingGroup.name ? mappingGroup.name : name,
+                aliases: aliases
+            };
             var formatDate = function (value) {
                 if (!value) { return ""; }
                 var m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -1476,13 +1523,17 @@ define([], function () {
                 return '<div class="metaTubeActorFilm" data-id="' + metaTubeSmartEsc(fid) + '" title="' + metaTubeSmartEsc(film.Name || "") + '">' + img +
                     '<div class="metaTubeActorFilmName">' + metaTubeSmartEsc(film.Name || "") + '</div></div>';
             }).join("");
+            var aliasChips = aliases.map(function (alias) {
+                return '<button type="button" class="metaTubeActorChip metaTubeActorAliasChip" data-alias="' + metaTubeSmartEsc(alias) + '" title="点击把演员改名为该别名">' + metaTubeSmartEsc(alias) + '</button>';
+            }).join("");
+            aliasChips += '<button type="button" class="metaTubeActorChip metaTubeActorAliasAdd" title="添加别名">＋ 添加别名</button>';
             var html = '<div class="metaTubeActorBack"><button type="button" class="metaTubeSmartAction metaTubeActorBackBtn">← 返回</button></div>' +
                 '<div class="metaTubeActorDetail">' +
                 '<div class="metaTubeActorDetailPhoto">' + avatar + '</div>' +
                 '<div class="metaTubeActorDetailMain">' +
                 '<div class="metaTubeActorDetailName">' + metaTubeSmartEsc(name) + '</div>' +
-                (aliases.length ? '<div class="metaTubeActorChips"><span class="metaTubeActorInfoLabel">别名：</span>' +
-                    aliases.map(function (alias) { return '<span class="metaTubeActorChip">' + metaTubeSmartEsc(alias) + '</span>'; }).join("") + '</div>' : '') +
+                '<div class="metaTubeActorChips"><span class="metaTubeActorInfoLabel">别名：</span>' + aliasChips +
+                '<span class="metaTubeActorAliasHint">点击别名可改名为该名；新刮削结果按映射后的名字归类</span></div>' +
                 (infoRows.length ? '<div class="metaTubeActorInfoGrid">' + infoRows.join("") + '</div>' : '') +
                 (providerChips.length ? '<div class="metaTubeActorChips"><span class="metaTubeActorInfoLabel">ProviderIds：</span>' + providerChips.join("") + '</div>' : '') +
                 (links.length ? '<div class="metaTubeActorLinks"><span class="metaTubeActorInfoLabel">外部链接：</span>' + links.join("") + '</div>' : '') +
@@ -1703,12 +1754,14 @@ define([], function () {
                 page: 0,
                 pageSize: 48,
                 query: "",
+                onlyMissingImage: false,
                 items: [],
                 total: 0,
                 loading: false,
                 detail: null,
                 dup: { scanned: false, scanning: false, all: [], groups: [], works: {}, filter: "" }
             };
+            $("#chkActorNoImage", page).prop("checked", false);
             metaTubeActorShowView(page, "list");
             metaTubeActorLoad(page);
         }
@@ -1725,9 +1778,69 @@ define([], function () {
             metaTubeActorShowView(page, from);
             if (from === "dup") {
                 metaTubeActorDupRender(page);
+            } else if (!MetaTubeActorState.items.length) {
+                metaTubeActorLoad(page);
             } else {
                 metaTubeActorRenderList(page);
             }
+        });
+
+        function metaTubeActorRename(page, personId, newName) {
+            return metaTubeActorApi("actors/rename", { method: "POST", body: { personId: personId, newName: newName } }).then(function (result) {
+                if (!result || !result.ok) {
+                    window.alert((result && result.message) || "改名失败");
+                    return;
+                }
+                MetaTubeActorState.items = [];
+                MetaTubeActorState.dup.scanned = false;
+                MetaTubeActorState.detail = { id: personId, name: result.name || newName };
+                metaTubeActorOpenDetail(page, personId, result.name || newName);
+            }).catch(function (error) {
+                window.alert("改名失败：" + (error && error.message ? error.message : String(error)));
+            });
+        }
+
+        $(document).on("click", ".metaTubeActorAliasChip", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var detail = MetaTubeActorState.detail;
+            if (!detail) { return; }
+            var alias = $(this).attr("data-alias");
+            if (!alias) { return; }
+            var current = (detail.item && detail.item.Name) || detail.name || "";
+            if (alias === current) { return; }
+            if (!window.confirm('将演员「' + current + '」改名为「' + alias + '」？\n会更新该演员名下影片的演员名，并记录别名映射（以后刮削到的旧名/别名会自动使用新名字）。')) { return; }
+            metaTubeActorRename(page, detail.id, alias);
+        });
+
+        $(document).on("click", ".metaTubeActorAliasAdd", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var detail = MetaTubeActorState.detail;
+            if (!detail) { return; }
+            var input = window.prompt("添加别名（多个用逗号或顿号分隔；以后刮削到这些名字时自动归到当前演员名）", "");
+            if (input === null) { return; }
+            var additions = String(input).split(/[,，、;；]/).map(function (item) { return item.trim(); }).filter(function (item) { return !!item; });
+            if (!additions.length) { return; }
+            var existing = ((detail.mapping && detail.mapping.aliases) || []).slice();
+            additions.forEach(function (alias) { existing.push(alias); });
+            var canonical = (detail.mapping && detail.mapping.canonical) || (detail.item && detail.item.Name) || detail.name;
+            metaTubeActorApi("actors/aliases", { method: "POST", body: { canonical: canonical, aliases: existing } }).then(function (result) {
+                if (!result || !result.ok) {
+                    window.alert((result && result.message) || "保存别名失败");
+                    return;
+                }
+                var name = (detail.item && detail.item.Name) || detail.name;
+                metaTubeActorOpenDetail(page, detail.id, name);
+            }).catch(function (error) {
+                window.alert("保存别名失败：" + (error && error.message ? error.message : String(error)));
+            });
+        });
+
+        $(document).on("change", "#chkActorNoImage", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            MetaTubeActorState.onlyMissingImage = $(this).prop("checked");
+            MetaTubeActorState.page = 0;
+            MetaTubeActorState.items = [];
+            metaTubeActorLoad(page);
         });
 
         $(document).on("click", ".metaTubeActorFilm", function () {

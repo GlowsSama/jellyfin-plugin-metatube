@@ -1,0 +1,472 @@
+#if __EMBY__
+using System.Globalization;
+using System.Text.Json;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Services;
+
+namespace Jellyfin.Plugin.MetaTube.ActorTools;
+
+[Route("/MetaTube/actors", "GET")]
+public class GetActorListRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public string Search { get; set; }
+    public bool OnlyMissingImage { get; set; }
+    public int StartIndex { get; set; }
+    public int Limit { get; set; } = 48;
+    public bool Refresh { get; set; }
+}
+
+[Route("/MetaTube/actors/rename", "POST")]
+public class RenameActorRequest : IReturn<object>
+{
+    public string PersonId { get; set; }
+    public string NewName { get; set; }
+}
+
+[Route("/MetaTube/actors/aliases", "POST")]
+public class UpdateActorAliasesRequest : IReturn<object>
+{
+    public string Canonical { get; set; }
+    public string[] Aliases { get; set; }
+}
+
+public class ActorApiService : IService, IRequiresRequest
+{
+    private static readonly object CacheLock = new();
+    private static readonly Dictionary<string, CacheEntry> IndexCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(90);
+
+    private sealed class CacheEntry
+    {
+        public DateTime CreatedAt;
+        public List<ActorEntry> Actors;
+    }
+
+    private sealed class ActorEntry
+    {
+        public long Id;
+        public string Name = string.Empty;
+        public int Count;
+        public bool HasImage;
+    }
+
+    public IRequest Request { get; set; }
+
+    public object Get(GetActorListRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            var userId = request?.UserId ?? string.Empty;
+            Guid userGuid;
+            var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+
+            List<ActorEntry> actors;
+            if (request != null && request.Refresh)
+            {
+                actors = BuildActorIndex(libraryManager, user);
+                StoreCache(userId, actors);
+            }
+            else
+            {
+                actors = LoadCache(userId);
+                if (actors == null)
+                {
+                    actors = BuildActorIndex(libraryManager, user);
+                    StoreCache(userId, actors);
+                }
+            }
+
+            IEnumerable<ActorEntry> filtered = actors;
+            if (!string.IsNullOrWhiteSpace(request?.Search))
+            {
+                var keyword = request.Search.Trim();
+                filtered = filtered.Where(a =>
+                    a.Name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+
+            if (request?.OnlyMissingImage == true)
+            {
+                filtered = filtered.Where(a => !a.HasImage);
+            }
+
+            var list = filtered
+                .OrderByDescending(a => a.Count)
+                .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var limit = request != null && request.Limit > 0 ? request.Limit : 48;
+            var start = request != null && request.StartIndex > 0 ? request.StartIndex : 0;
+            var page = list.Skip(start).Take(limit).Select(a => new
+            {
+                id = a.Id.ToString(CultureInfo.InvariantCulture),
+                name = a.Name,
+                count = a.Count,
+                hasImage = a.HasImage
+            }).ToList();
+
+            return new
+            {
+                total = list.Count,
+                totalAll = actors.Count,
+                startIndex = start,
+                items = page
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取演员列表失败: " + exception);
+            return new { error = exception.Message };
+        }
+    }
+
+    public object Post(RenameActorRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            if (libraryManager == null || request == null)
+            {
+                return new { ok = false, message = "请求无效" };
+            }
+
+            var newName = (request.NewName ?? string.Empty).Trim();
+            if (newName.Length == 0)
+            {
+                return new { ok = false, message = "名称不能为空" };
+            }
+
+            if (!long.TryParse(request.PersonId, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                    out var personInternalId))
+            {
+                return new { ok = false, message = "无效的演员 ID" };
+            }
+
+            var person = libraryManager.GetItemById(personInternalId) as Person;
+            if (person == null)
+            {
+                return new { ok = false, message = "未找到演员" };
+            }
+
+            var oldName = person.Name ?? string.Empty;
+            var updatedItems = 0;
+            if (!string.Equals(oldName, newName, StringComparison.Ordinal))
+            {
+                var items = libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    PersonIds = new[] { person.InternalId },
+                    Recursive = true
+                }) ?? Array.Empty<BaseItem>();
+
+                foreach (var item in items)
+                {
+                    try
+                    {
+                        var people = libraryManager.GetItemPeople(item);
+                        if (people == null || people.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        var changed = false;
+                        foreach (var entry in people)
+                        {
+                            if (entry.Id == person.InternalId || string.Equals(entry.Name, oldName,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (!string.Equals(entry.Name, newName, StringComparison.Ordinal))
+                                {
+                                    entry.Name = newName;
+                                    changed = true;
+                                }
+                            }
+                        }
+
+                        if (!changed)
+                        {
+                            continue;
+                        }
+
+                        libraryManager.UpdatePeople(item, people, false);
+                        libraryManager.UpdateItem(item, null, ItemUpdateType.MetadataEdit);
+                        updatedItems++;
+                    }
+                    catch (Exception exception)
+                    {
+                        ActorRuntime.WriteLog("更新演员名称失败 | " + item.Name + " | " + exception.Message);
+                    }
+                }
+
+                person.Name = newName;
+                libraryManager.UpdateItem(person, null, ItemUpdateType.MetadataEdit);
+            }
+
+            var configuration = Plugin.Instance?.Configuration;
+            var outcome = ActorNameMapping.Rename(configuration, oldName, newName);
+            SaveConfiguration();
+
+            ClearCache();
+            ActorRuntime.WriteLog($"演员改名 | {oldName} → {newName} | 更新影片={updatedItems}");
+
+            return new
+            {
+                ok = true,
+                name = newName,
+                oldName,
+                updatedItems,
+                aliases = outcome?.Group?.Aliases ?? new List<string>(),
+                canonical = outcome?.Group?.Name ?? newName
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("演员改名失败: " + exception);
+            return new { ok = false, message = exception.Message };
+        }
+    }
+
+    public object Post(UpdateActorAliasesRequest request)
+    {
+        try
+        {
+            var configuration = Plugin.Instance?.Configuration;
+            if (configuration == null || request == null || string.IsNullOrWhiteSpace(request.Canonical))
+            {
+                return new { ok = false, message = "请求无效" };
+            }
+
+            var state = ActorNameMapping.Parse(configuration.ActorAliasMappings);
+            var canonical = request.Canonical.Trim();
+            var group = ActorNameMapping.FindGroup(state, canonical);
+            if (group == null)
+            {
+                group = new ActorNameMapping.AliasGroup { Name = canonical };
+                state.Groups.Add(group);
+            }
+
+            group.Name = canonical;
+            group.Aliases = (request.Aliases ?? Array.Empty<string>())
+                .Select(alias => (alias ?? string.Empty).Trim())
+                .Where(alias => alias.Length > 0 && !ActorNameMapping.Matches(alias, canonical))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            configuration.ActorAliasMappings = ActorNameMapping.Serialize(state);
+            SaveConfiguration();
+            return new { ok = true, canonical = group.Name, aliases = group.Aliases };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("保存演员别名失败: " + exception);
+            return new { ok = false, message = exception.Message };
+        }
+    }
+
+    private static List<ActorEntry> BuildActorIndex(ILibraryManager libraryManager, User user)
+    {
+        var allowedFolders = GetVisibleLibraryFolders(libraryManager, user);
+        var allowedIds = new HashSet<long>(allowedFolders.Select(folder => folder.InternalId));
+        var actorMap = new Dictionary<string, ActorEntry>(StringComparer.OrdinalIgnoreCase);
+
+        var started = DateTime.UtcNow;
+        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            MediaTypes = new[] { MediaType.Video },
+            Recursive = true,
+            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        ActorRuntime.WriteLog("演员索引 | allItems=" + allItems.Count + " ms=" + (int)(DateTime.UtcNow - started).TotalMilliseconds);
+
+        var scanned = 0;
+        foreach (var item in allItems)
+        {
+            try
+            {
+                if (allowedIds.Count > 0)
+                {
+                    var folders = libraryManager.GetCollectionFolders(item);
+                    if (folders == null || !folders.Any(folder => allowedIds.Contains(folder.InternalId)))
+                    {
+                        continue;
+                    }
+                }
+
+                scanned++;
+                var people = libraryManager.GetItemPeople(item);
+                if (people == null || people.Count == 0)
+                {
+                    continue;
+                }
+
+                var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var person in people)
+                {
+                    var name = (person?.Name ?? string.Empty).Trim();
+                    if (name.Length == 0 || !seenNames.Add(name))
+                    {
+                        continue;
+                    }
+
+                    if (!actorMap.TryGetValue(name, out var entry))
+                    {
+                        entry = new ActorEntry { Name = name };
+                        actorMap[name] = entry;
+                    }
+
+                    entry.Count++;
+                }
+            }
+            catch (Exception exception)
+            {
+                if (actorMap.Count == 0)
+                {
+                    ActorRuntime.WriteLog("演员索引 | item error: " + exception.Message);
+                }
+            }
+        }
+
+        // 头像与 Person ID（Emby 4.8 影片 People 只按姓名关联 Person 实体）。
+        var personByName = new Dictionary<string, BaseItem>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var personItems = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "Person" },
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>();
+            foreach (var personItem in personItems)
+            {
+                var personName = (personItem.Name ?? string.Empty).Trim();
+                if (personName.Length > 0 && !personByName.ContainsKey(personName))
+                {
+                    personByName[personName] = personItem;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("读取演员头像信息失败: " + exception.Message);
+        }
+
+        var actors = new List<ActorEntry>();
+        foreach (var entry in actorMap.Values)
+        {
+            if (personByName.TryGetValue(entry.Name, out var personItem))
+            {
+                entry.Id = personItem.InternalId;
+                try
+                {
+                    entry.HasImage = personItem.HasImage(ImageType.Primary, 0);
+                }
+                catch
+                {
+                    entry.HasImage = false;
+                }
+            }
+
+            if (entry.Id > 0)
+            {
+                actors.Add(entry);
+            }
+        }
+
+        ActorRuntime.WriteLog("演员索引 | scanned=" + scanned + " actors=" + actors.Count +
+                              " ms=" + (int)(DateTime.UtcNow - started).TotalMilliseconds);
+        return actors;
+    }
+
+    private static List<BaseItem> GetVisibleLibraryFolders(ILibraryManager libraryManager, User user)
+    {
+        var root = libraryManager.GetUserRootFolder();
+        var folders = root.GetChildren(new InternalItemsQuery { IsFolder = true })?.ToList() ?? new List<BaseItem>();
+        ActorRuntime.WriteLog($"演员索引 | rootChildren={folders.Count} | user={user?.Name} | allFolders={user?.Policy?.EnableAllFolders} | enabled={(user?.Policy?.EnabledFolders == null ? 0 : user.Policy.EnabledFolders.Length)}");
+        if (folders.Count == 0)
+        {
+            var allFolders = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "CollectionFolder" },
+                Recursive = true
+            })?.ToList() ?? new List<BaseItem>();
+            ActorRuntime.WriteLog("演员索引 | fallback CollectionFolder=" + allFolders.Count + " [" + string.Join(", ", allFolders.Select(f => f.Name + ":" + f.Id.ToString("N") + ":" + f.InternalId)) + "]");
+            if (allFolders.Count > 0)
+            {
+                folders = allFolders;
+            }
+            else
+            {
+                return folders;
+            }
+        }
+
+        if (user == null || user.Policy == null || user.Policy.EnableAllFolders)
+        {
+            return folders;
+        }
+
+        var enabled = new HashSet<string>(
+            (user.Policy.EnabledFolders ?? Array.Empty<string>())
+            .Select(id => (id ?? string.Empty).Replace("-", string.Empty))
+            .Where(id => id.Length > 0),
+            StringComparer.OrdinalIgnoreCase);
+
+        return folders
+            .Where(folder => enabled.Contains(folder.Id.ToString("N")))
+            .ToList();
+    }
+
+    private static List<ActorEntry> LoadCache(string key)
+    {
+        lock (CacheLock)
+        {
+            if (IndexCache.TryGetValue(key ?? string.Empty, out var entry) &&
+                DateTime.UtcNow - entry.CreatedAt < CacheDuration)
+            {
+                return entry.Actors;
+            }
+        }
+
+        return null;
+    }
+
+    private static void StoreCache(string key, List<ActorEntry> actors)
+    {
+        lock (CacheLock)
+        {
+            IndexCache[key ?? string.Empty] = new CacheEntry { CreatedAt = DateTime.UtcNow, Actors = actors };
+        }
+    }
+
+    private static void ClearCache()
+    {
+        lock (CacheLock)
+        {
+            IndexCache.Clear();
+        }
+    }
+
+    private static void SaveConfiguration()
+    {
+        try
+        {
+            var plugin = Plugin.Instance;
+            if (plugin?.Configuration != null)
+            {
+                plugin.UpdateConfiguration(plugin.Configuration);
+            }
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("保存演员映射配置失败: " + exception.Message);
+        }
+    }
+}
+#endif
