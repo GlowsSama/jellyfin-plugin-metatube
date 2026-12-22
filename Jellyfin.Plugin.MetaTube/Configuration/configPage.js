@@ -2091,27 +2091,85 @@ define([], function () {
             metaTubeActorApplyAvatarUrl(page, detail.id, name, url, "");
         });
 
-        $(document).on("click", "#btnActorMappingRefresh", function () {
-            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            var url = $.trim($("#txtActorMappingUrl", page).val() || "");
-            var status = $("#actorMappingStatus", page);
+        var MetaTubeDefaultActorMappingUrl = "https://github.com/jzdxjk/Jav-Actors-Mapping/raw/refs/heads/main/actor-mapping.xml";
+
+        function metaTubeActorMappingCloseModal() {
+            $(".metaTubeMappingModalHost").remove();
+        }
+
+        function metaTubeActorMappingRefreshUrl(page, url, statusEl) {
+            var status = $(statusEl);
             status.text("正在更新映射表…");
-            metaTubeActorApi("actors/mapping/refresh", { method: "POST", body: { url: url } }).then(function (result) {
+            return metaTubeActorApi("actors/mapping/refresh", { method: "POST", body: { url: url } }).then(function (result) {
                 if (!result || !result.ok) {
                     status.text("更新失败：" + ((result && result.message) || "未知错误"));
-                    return;
+                    return false;
                 }
                 status.text("已更新（" + result.count + " 个名字）");
-                $("#txtActorMappingUrl", page).val(result.url || "");
+                MetaTubeActorState.mappingUrl = result.url || url || "";
+                $(".metaTubeMappingUrlInput").val(result.url || url || "");
                 return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
-                    config.ActorMappingUrl = result.url || "";
+                    config.ActorMappingUrl = result.url || url || "";
                     return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
                 }).then(function () {
                     MetaTubeActorState.dup.scanned = false;
                     metaTubeActorLoad(page);
-                }).catch(function () { });
+                    return true;
+                }).catch(function () { return true; });
             }).catch(function (error) {
                 status.text("更新失败：" + (error && error.message ? error.message : String(error)));
+                return false;
+            });
+        }
+
+        $(document).on("click", "#btnActorMappingOpen", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var currentUrl = MetaTubeActorState.mappingUrl || MetaTubeDefaultActorMappingUrl;
+            var theme = metaTubeReadThemeColors();
+            metaTubeActorMappingCloseModal();
+            var modalHtml = '<div class="metaTubeMappingModalOverlay">' +
+                '<div class="metaTubeMappingModal" style="background:' + theme.bg + ';color:' + theme.fg + ';">' +
+                '<div class="metaTubeMappingModalHeader">' +
+                '<div class="metaTubeMappingModalTitle">更新演员映射</div>' +
+                '<button type="button" class="metaTubeAvatarModalClose metaTubeMappingModalClose" title="关闭">×</button>' +
+                '</div>' +
+                '<div class="metaTubeMappingModalBody">' +
+                '<input type="text" class="metaTubeSmartInput metaTubeMappingUrlInput" value="' + metaTubeSmartEsc(currentUrl) + '" placeholder="' + metaTubeSmartEsc(MetaTubeDefaultActorMappingUrl) + '"/>' +
+                '<div class="metaTubeMappingModalStatus fieldDescription"></div>' +
+                '<div class="metaTubeMappingModalActions">' +
+                '<button type="button" class="metaTubeSmartAction metaTubeMappingDefaultBtn">默认</button>' +
+                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeMappingConfirmBtn">确认</button>' +
+                '</div></div></div></div>';
+            $('body').append('<div class="MetaTubeConfigurationPage metaTubeMappingModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '">' + modalHtml + '</div>');
+        });
+
+        $(document).on("click", ".metaTubeMappingModalClose", function () {
+            metaTubeActorMappingCloseModal();
+        });
+
+        $(document).on("click", ".metaTubeMappingModalOverlay", function (event) {
+            if (event.target === this) { metaTubeActorMappingCloseModal(); }
+        });
+
+        $(document).on("click", ".metaTubeMappingDefaultBtn", function () {
+            var page = $('.MetaTubeConfigurationPage').filter(function () { return !$(this).hasClass('metaTubeMappingModalHost'); })[0];
+            var host = $(this).closest('.metaTubeMappingModalHost');
+            $(".metaTubeMappingUrlInput", host).val(MetaTubeDefaultActorMappingUrl);
+            metaTubeActorMappingRefreshUrl(page, MetaTubeDefaultActorMappingUrl, $(".metaTubeMappingModalStatus", host)).then(function (ok) {
+                if (ok) { setTimeout(metaTubeActorMappingCloseModal, 900); }
+            });
+        });
+
+        $(document).on("click", ".metaTubeMappingConfirmBtn", function () {
+            var page = $('.MetaTubeConfigurationPage').filter(function () { return !$(this).hasClass('metaTubeMappingModalHost'); })[0];
+            var host = $(this).closest('.metaTubeMappingModalHost');
+            var url = $.trim($(".metaTubeMappingUrlInput", host).val() || "");
+            if (!/^https?:\/\//i.test(url)) {
+                $(".metaTubeMappingModalStatus", host).text("请输入有效的 http/https 地址");
+                return;
+            }
+            metaTubeActorMappingRefreshUrl(page, url, $(".metaTubeMappingModalStatus", host)).then(function (ok) {
+                if (ok) { setTimeout(metaTubeActorMappingCloseModal, 900); }
             });
         });
 
@@ -2285,8 +2343,8 @@ define([], function () {
                 loadGenreSection(page);
                 loadAboutInfo(page);
                 initSmartCollections(page, config);
-                $('#txtActorMappingUrl', page).val(config.ActorMappingUrl || '').change();
                 initActorSection(page);
+                MetaTubeActorState.mappingUrl = config.ActorMappingUrl || "";
             });
         };
 
@@ -2324,13 +2382,13 @@ define([], function () {
         });
 
         var MetaTubeGenreCategoryLabels = {
-            appearance: "外观",
-            position: "体位",
-            role: "角色",
-            story: "剧情",
-            scene: "场景",
-            relationship: "关系",
-            meta: "元数据"
+            meta: "影片属性",
+            relationship: "人物关系",
+            role: "角色设定",
+            appearance: "外貌身材",
+            scene: "情境场所",
+            story: "故事剧情",
+            position: "性交体位"
         };
 
         var MetaTubeGenreCategoryColors = {
@@ -2458,10 +2516,8 @@ define([], function () {
                     ' <span class="metaTubeGenreCount">' + groups[key].length + '</span></div>');
                 html.push('<div class="metaTubeGenreList">');
                 groups[key].forEach(function (tag) {
-                    var color = MetaTubeGenreCategoryColors[tag.category] || "#b9b9b9";
                     var label = MetaTubeGenreCategoryLabels[tag.category] || tag.category;
                     html.push('<div class="metaTubeGenreRow" title="' + metaTubeGenreEscape(label) + '">' +
-                        '<span class="metaTubeGenreDot" style="background:' + color + '"></span>' +
                         '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                         '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
                         '</div>');
@@ -2481,7 +2537,6 @@ define([], function () {
             });
             var customHtml = custom.map(function (tag) {
                 return '<div class="metaTubeGenreRow">' +
-                    '<span class="metaTubeGenreDot" style="background:#b9b9b9"></span>' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                     '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
                     '</div>';
@@ -2705,7 +2760,6 @@ define([], function () {
                 config.ActorRawSubstitutionTable = $('#txtActorRawSubstitutionTable', form).val();
                 config.EnableGenreSubstitution = $('#chkEnableGenreSubstitution', form).prop('checked');
                 config.GenreRawSubstitutionTable = $('#txtGenreRawSubstitutionTable', form).val();
-                config.ActorMappingUrl = $.trim($('#txtActorMappingUrl', form).val() || "");
                 var serverSmartState = metaTubeSmartParse(config.SmartCollections);
                 metaTubeSmartMergeRuntime(MetaTubeSmartState, serverSmartState);
                 config.SmartCollections = JSON.stringify(MetaTubeSmartState);
