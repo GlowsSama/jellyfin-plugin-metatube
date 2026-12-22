@@ -104,6 +104,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool GenreFollowDefault { get; set; } = true;
 
 #if __EMBY__
+    [DisplayName("缓存演员/流派/标签")]
+    [Description("自动缓存媒体库的演员、流派、标签数据，打开媒体库标签页时直接读取本地缓存。")]
+#endif
+    public bool EnableLibraryCache { get; set; } = true;
+
+#if __EMBY__
     [DisplayName("智能收藏")]
     [Description("收藏页保存的智能收藏定义与同步状态（JSON）。")]
     [Browsable(false)]

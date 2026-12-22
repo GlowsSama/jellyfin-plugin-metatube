@@ -48,8 +48,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         Web.WebAssetInstaller.Install(applicationPaths, message => logger.Info(message));
         ActorMappingStore.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.Info(message));
         ActorMappingStore.RefreshInBackground(null, false);
+        LibraryCacheService.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.Info(message));
+        LibraryCacheService.Start();
         ActorMergeService.Initialize(libraryManager, message => logger.Info(message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
+        libraryManager.ItemAdded += OnLibraryItemAdded;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
         libraryManager.ItemRemoved += OnLibraryItemChanged;
     }
@@ -152,6 +155,15 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         catch
         {
         }
+#if __EMBY__
+        try
+        {
+            LibraryCacheService.OnConfigurationUpdated();
+        }
+        catch
+        {
+        }
+#endif
     }
 
     private static void OnLibraryItemChanged(object sender, ItemChangeEventArgs args)
@@ -167,6 +179,22 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
         }
     }
+
+#if __EMBY__
+    private static void OnLibraryItemAdded(object sender, ItemChangeEventArgs args)
+    {
+        try
+        {
+            if (args?.Item is Video)
+            {
+                LibraryCacheService.OnItemAdded();
+            }
+        }
+        catch
+        {
+        }
+    }
+#endif
 
     public static Plugin Instance { get; private set; }
 

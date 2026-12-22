@@ -38,6 +38,17 @@ public class GetLibraryTagListRequest : IReturn<object>
     public bool Refresh { get; set; }
 }
 
+[Route("/MetaTube/library/cache/status", "GET")]
+public class GetLibraryCacheStatusRequest : IReturn<object>
+{
+}
+
+[Route("/MetaTube/library/cache/refresh", "POST")]
+public class RefreshLibraryCacheRequest : IReturn<object>
+{
+    public bool Sync { get; set; }
+}
+
 [Route("/MetaTube/persons", "GET")]
 public class GetPersonListRequest : IReturn<object>
 {
@@ -72,6 +83,23 @@ public class UpdateActorAliasesRequest : IReturn<object>
     public string[] Aliases { get; set; }
 }
 
+internal sealed class ActorEntry
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Count { get; set; }
+    public int Plays { get; set; }
+    public bool HasImage { get; set; }
+    public string ImageTag { get; set; } = string.Empty;
+}
+
+internal sealed class GenreEntry
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Count { get; set; }
+}
+
 public class ActorApiService : IService, IRequiresRequest
 {
     private static readonly object CacheLock = new();
@@ -92,23 +120,6 @@ public class ActorApiService : IService, IRequiresRequest
     {
         public DateTime CreatedAt;
         public List<GenreEntry> Genres;
-    }
-
-    private sealed class ActorEntry
-    {
-        public long Id;
-        public string Name = string.Empty;
-        public int Count;
-        public int Plays;
-        public bool HasImage;
-        public string ImageTag = string.Empty;
-    }
-
-    private sealed class GenreEntry
-    {
-        public long Id;
-        public string Name = string.Empty;
-        public int Count;
     }
 
     public IRequest Request { get; set; }
@@ -145,12 +156,21 @@ public class ActorApiService : IService, IRequiresRequest
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
 
             var parentId = request?.ParentId ?? string.Empty;
-            var cacheKey = userId + "|" + parentId;
+            var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
             List<ActorEntry> actors;
             if (request != null && request.Refresh)
             {
                 actors = BuildActorIndex(libraryManager, user, parentId);
                 StoreCache(cacheKey, actors);
+                if (LibraryCacheService.IsEnabled)
+                {
+                    LibraryCacheService.StoreActors(cacheKey, actors);
+                }
+            }
+            else if (LibraryCacheService.IsEnabled &&
+                     LibraryCacheService.TryGetActors(cacheKey, out var cachedActors))
+            {
+                actors = cachedActors;
             }
             else
             {
@@ -159,6 +179,10 @@ public class ActorApiService : IService, IRequiresRequest
                 {
                     actors = BuildActorIndex(libraryManager, user, parentId);
                     StoreCache(cacheKey, actors);
+                    if (LibraryCacheService.IsEnabled)
+                    {
+                        LibraryCacheService.StoreActors(cacheKey, actors);
+                    }
                 }
             }
 
@@ -489,6 +513,7 @@ public class ActorApiService : IService, IRequiresRequest
             SaveConfiguration();
 
             ClearCache();
+            LibraryCacheService.ScheduleRefresh(TimeSpan.FromSeconds(1));
             ActorRuntime.WriteLog($"演员改名 | {oldName} → {newName} | 更新影片={updatedItems}");
 
             return new
@@ -691,21 +716,33 @@ public class ActorApiService : IService, IRequiresRequest
             Guid userGuid;
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
             var parentId = request?.ParentId ?? string.Empty;
-            var cacheKey = userId + "|" + parentId;
+            var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
 
             List<GenreEntry> genres;
-            lock (GenreCacheLock)
+            if (request?.Refresh != true && LibraryCacheService.IsEnabled &&
+                LibraryCacheService.TryGetGenres(cacheKey, out var cachedGenres))
             {
-                GenreCacheEntry cached;
-                if (request?.Refresh != true && GenreCache.TryGetValue(cacheKey, out cached) &&
-                    DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+                genres = cachedGenres;
+            }
+            else
+            {
+                lock (GenreCacheLock)
                 {
-                    genres = cached.Genres;
-                }
-                else
-                {
-                    genres = BuildGenreIndex(libraryManager, user, parentId);
-                    GenreCache[cacheKey] = new GenreCacheEntry { CreatedAt = DateTime.UtcNow, Genres = genres };
+                    GenreCacheEntry cached;
+                    if (request?.Refresh != true && GenreCache.TryGetValue(cacheKey, out cached) &&
+                        DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+                    {
+                        genres = cached.Genres;
+                    }
+                    else
+                    {
+                        genres = BuildGenreIndex(libraryManager, user, parentId);
+                        GenreCache[cacheKey] = new GenreCacheEntry { CreatedAt = DateTime.UtcNow, Genres = genres };
+                        if (LibraryCacheService.IsEnabled)
+                        {
+                            LibraryCacheService.StoreGenres(cacheKey, genres);
+                        }
+                    }
                 }
             }
 
@@ -805,21 +842,33 @@ public class ActorApiService : IService, IRequiresRequest
             Guid userGuid;
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
             var parentId = request?.ParentId ?? string.Empty;
-            var cacheKey = userId + "|" + parentId;
+            var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
 
             List<GenreEntry> tags;
-            lock (GenreCacheLock)
+            if (request?.Refresh != true && LibraryCacheService.IsEnabled &&
+                LibraryCacheService.TryGetTags(cacheKey, out var cachedTags))
             {
-                GenreCacheEntry cached;
-                if (request?.Refresh != true && TagCache.TryGetValue(cacheKey, out cached) &&
-                    DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+                tags = cachedTags;
+            }
+            else
+            {
+                lock (GenreCacheLock)
                 {
-                    tags = cached.Genres;
-                }
-                else
-                {
-                    tags = BuildTagIndex(libraryManager, user, parentId);
-                    TagCache[cacheKey] = new GenreCacheEntry { CreatedAt = DateTime.UtcNow, Genres = tags };
+                    GenreCacheEntry cached;
+                    if (request?.Refresh != true && TagCache.TryGetValue(cacheKey, out cached) &&
+                        DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+                    {
+                        tags = cached.Genres;
+                    }
+                    else
+                    {
+                        tags = BuildTagIndex(libraryManager, user, parentId);
+                        TagCache[cacheKey] = new GenreCacheEntry { CreatedAt = DateTime.UtcNow, Genres = tags };
+                        if (LibraryCacheService.IsEnabled)
+                        {
+                            LibraryCacheService.StoreTags(cacheKey, tags);
+                        }
+                    }
                 }
             }
 
@@ -945,7 +994,7 @@ public class ActorApiService : IService, IRequiresRequest
         return result;
     }
 
-    private static List<BaseItem> GetVisibleLibraryFolders(ILibraryManager libraryManager, User user)
+    internal static List<BaseItem> GetVisibleLibraryFolders(ILibraryManager libraryManager, User user)
     {
         var root = libraryManager.GetUserRootFolder();
         var folders = root.GetChildren(new InternalItemsQuery { IsFolder = true })?.ToList() ?? new List<BaseItem>();
@@ -1011,6 +1060,39 @@ public class ActorApiService : IService, IRequiresRequest
         lock (CacheLock)
         {
             IndexCache.Clear();
+        }
+    }
+
+    public object Get(GetLibraryCacheStatusRequest request)
+    {
+        try
+        {
+            return LibraryCacheService.GetStatus();
+        }
+        catch (Exception exception)
+        {
+            return new { error = exception.Message };
+        }
+    }
+
+    public object Post(RefreshLibraryCacheRequest request)
+    {
+        try
+        {
+            if (request?.Sync == true)
+            {
+                LibraryCacheService.RequestRefresh();
+            }
+            else
+            {
+                LibraryCacheService.RequestRefresh();
+            }
+
+            return LibraryCacheService.GetStatus();
+        }
+        catch (Exception exception)
+        {
+            return new { error = exception.Message };
         }
     }
 
