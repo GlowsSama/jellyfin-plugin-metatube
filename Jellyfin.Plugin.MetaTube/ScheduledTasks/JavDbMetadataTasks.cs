@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.MetaTube.ScheduledTasks;
 
-public abstract class JavDbMetadataTaskBase : IScheduledTask
+public abstract class JavDbMetadataTaskBase
 {
     private const string JavDbProvider = "JavDB";
     private const int StateSaveBatchSize = 25;

@@ -300,7 +300,7 @@ public class PluginConfiguration : BasePluginConfiguration
 #if __EMBY__
     [DisplayName("启用媒体库自定义刮削源")]
     [Description(
-        "启用后，匹配媒体库使用对应来源；媒体库名称匹配会忽略空格和标点。只要填写了有效规则，“补充其他元数据”和“删除其它元数据”也只处理这些媒体库；未填写规则时保持全库范围。")]
+        "启用后，匹配媒体库使用对应来源；媒体库名称匹配会忽略空格和标点。未填写规则时保持全库范围。")]
 #endif
     public bool EnableLibraryProviderFilter { get; set; } = false;
 

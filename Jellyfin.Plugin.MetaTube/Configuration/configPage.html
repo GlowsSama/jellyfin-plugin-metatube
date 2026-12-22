@@ -1083,7 +1083,7 @@
                             <input id="chkEnableLibraryProviderFilter" is="emby-checkbox" name="chkEnableLibraryProviderFilter" type="checkbox"/>
                             <span>启用优先数据来源</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">匹配媒体库使用对应来源；未匹配的媒体库继续使用全局来源过滤。只要填写了有效规则，“补充其他元数据”和“删除其它元数据”也只处理这些媒体库；未填写规则时保持全库范围。</div>
+                        <div class="fieldDescription checkboxFieldDescription">匹配媒体库使用对应来源；未匹配的媒体库继续使用全局来源过滤；未填写规则时保持全库范围。</div>
                     </div>
 
                     -->
@@ -1237,7 +1237,7 @@
                         <div class="fieldDescription" id="txtJavDbMetadataLastMode">尚未运行</div>
                     </div>
 
-                    <div class="fieldDescription">事件队列自动处理新入库；遗漏或失败影片可通过计划任务“补充其他元数据”补查。JAVDB 请求间隔至少 10 秒，其他刮削源不受影响。</div>
+                    <div class="fieldDescription">事件队列自动处理新入库；JAVDB 请求间隔至少 10 秒，其他刮削源不受影响。</div>
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="txtJavDbMetadataFailureTasks">JAVDB 失败任务：</label>
