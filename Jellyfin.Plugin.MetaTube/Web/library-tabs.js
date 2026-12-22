@@ -37,7 +37,8 @@
         actor: null,
         genre: null,
         tag: null,
-        taxonomyPromise: null
+        taxonomyPromise: null,
+        taxonomyData: null
     };
 
     function getToken() {
@@ -80,23 +81,63 @@
     });
 
     function buildCanonicalGenres(embyGenres) {
+        var tax = state.taxonomyData || { categories: {}, decisions: {}, customTags: [] };
         var map = {};
+        function ensureTag(tag, category) {
+            if (!tag) {
+                return null;
+            }
+            if (!map[tag]) {
+                map[tag] = {
+                    id: "",
+                    name: tag,
+                    count: 0,
+                    category: category || TAXONOMY_TAGS[tag] || "",
+                    embyIds: []
+                };
+            } else if (category) {
+                map[tag].category = category;
+            }
+            return map[tag];
+        }
         Object.keys(TAXONOMY_TAGS).forEach(function (tag) {
-            map[tag] = {
-                id: "",
-                name: tag,
-                count: 0,
-                category: TAXONOMY_TAGS[tag],
-                embyIds: []
-            };
+            ensureTag(tag, TAXONOMY_TAGS[tag]);
         });
+        (tax.customTags || []).forEach(function (tag) {
+            if (tag && tag.name) {
+                ensureTag(String(tag.name), tag.category || "");
+            }
+        });
+        var remoteCategories = tax.categories || {};
+        Object.keys(map).forEach(function (tag) {
+            var lower = tag.toLowerCase();
+            if (Object.prototype.hasOwnProperty.call(remoteCategories, lower) && remoteCategories[lower]) {
+                map[tag].category = remoteCategories[lower];
+            }
+        });
+        var dynamicNormalized = {};
+        Object.keys(map).forEach(function (tag) {
+            dynamicNormalized[normalizeGenreKey(tag)] = tag;
+        });
+        var decisions = tax.decisions || {};
         (embyGenres || []).forEach(function (genre) {
             var key = normalizeGenreKey(genre && genre.name);
-            var canonical = TAXONOMY_ALIASES[key] || TAXONOMY_NORMALIZED[key];
-            if (!canonical || !map[canonical]) {
+            var canonical;
+            if (Object.prototype.hasOwnProperty.call(decisions, key)) {
+                canonical = decisions[key];
+                if (!canonical) {
+                    return;
+                }
+            } else {
+                canonical = TAXONOMY_ALIASES[key] || TAXONOMY_NORMALIZED[key] || dynamicNormalized[key];
+            }
+            if (!canonical) {
                 return;
             }
-            var entry = map[canonical];
+            var entry = map[canonical] || ensureTag(canonical, remoteCategories[String(canonical).toLowerCase()] || "");
+            if (!entry) {
+                return;
+            }
             entry.count += Number(genre.count) || 0;
             if (Number(genre.id) > 0 && entry.embyIds.indexOf(String(genre.id)) < 0) {
                 entry.embyIds.push(String(genre.id));
@@ -104,7 +145,7 @@
         });
         return Object.keys(map).map(function (tag) {
             var entry = map[tag];
-            entry.id = entry.embyIds.length ? entry.embyIds[0] : "";
+            entry.id = entry.embyIds.length ? entry.embyIds.join(",") : "";
             return entry;
         });
     }
@@ -170,7 +211,7 @@
                 server = "http://" + server;
             }
             if (!server || typeof fetch !== "function") {
-                return {};
+                return { categories: {}, customTags: [], decisions: {} };
             }
             var headers = { Accept: "application/json" };
             if (config && config.Token) {
@@ -186,10 +227,26 @@
                         map[String(tag.name).toLowerCase()] = tag.category || "";
                     }
                 });
-                return map;
+                var customTags = [];
+                ((data && data.custom_tags) || []).forEach(function (tag) {
+                    if (tag && tag.name) {
+                        customTags.push(tag);
+                        var customKey = String(tag.name).toLowerCase();
+                        if (!map[customKey]) {
+                            map[customKey] = tag.category || "";
+                        }
+                    }
+                });
+                var decisions = {};
+                ((data && data.decisions) || []).forEach(function (row) {
+                    if (row && row.source_genre) {
+                        decisions[normalizeGenreKey(row.source_genre)] = row.tag || "";
+                    }
+                });
+                return { categories: map, customTags: customTags, decisions: decisions };
             });
         }).catch(function () {
-            return {};
+            return { categories: {}, customTags: [], decisions: {} };
         });
         return state.taxonomyPromise;
     }
@@ -559,14 +616,20 @@
         if (list && !st.items.length) {
             list.innerHTML = '<div class="mtLibEmpty">加载中…</div>';
         }
-        apiGet("library/genres", { userId: getUserId(), parentId: parentId }).then(function (data) {
+        loadTaxonomy().then(function (tax) {
             if (state.genre !== st || state.page !== page || state.parentId !== parentId) {
+                return null;
+            }
+            state.taxonomyData = tax || { categories: {}, customTags: [], decisions: {} };
+            return apiGet("library/genres", { userId: getUserId(), parentId: parentId });
+        }).then(function (data) {
+            if (!data || state.genre !== st || state.page !== page || state.parentId !== parentId) {
                 return;
             }
-            if (data && data.error) {
+            if (data.error) {
                 throw new Error(data.error);
             }
-            st.items = buildCanonicalGenres((data && data.items) || []);
+            st.items = buildCanonicalGenres(data.items || []);
             st.loading = false;
             st.loadedFor = parentId;
             renderGenres();
@@ -582,6 +645,14 @@
     }
 
     function genreCategoryOf(st, name) {
+        var key = String(name || "").toLowerCase();
+        if (state.taxonomyData && state.taxonomyData.categories &&
+            Object.prototype.hasOwnProperty.call(state.taxonomyData.categories, key)) {
+            var remote = state.taxonomyData.categories[key];
+            if (remote) {
+                return remote;
+            }
+        }
         return TAXONOMY_TAGS[name] || "";
     }
 
@@ -674,7 +745,7 @@
                     var categoryKey = genreCategoryOf(st, item.name);
                     var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
                     var label = CATEGORY_LABELS[categoryKey] || "";
-                    var clickable = Number(item.id) > 0;
+                    var clickable = !!item.id;
                     return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
                         (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
                         ' title="' + escapeHtml(label) + '" style="border-color:' + hexToRgba(color, 0.5) + ';background:' + hexToRgba(color, 0.13) + ';">' +
@@ -693,7 +764,7 @@
                     var categoryKey = genreCategoryOf(st, item.name);
                     var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
                     var label = CATEGORY_LABELS[categoryKey] || "";
-                    var clickable = Number(item.id) > 0;
+                    var clickable = !!item.id;
                     html.push('<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
                         (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
                         ' title="' + escapeHtml(label) + '">' +
@@ -1231,7 +1302,7 @@
                 var server = state.serverId || "";
                 var gpath = "/videos?serverId=" + encodeURIComponent(server) +
                     "&parentId=" + encodeURIComponent(state.parentId) +
-                    "&genreId=" + encodeURIComponent(genreId);
+                    "&genreId=" + encodeURIComponent(genreId).replace(/%2C/gi, ",");
                 if (window.Emby && Emby.Page && Emby.Page.show) {
                     Emby.Page.show(gpath);
                 } else {

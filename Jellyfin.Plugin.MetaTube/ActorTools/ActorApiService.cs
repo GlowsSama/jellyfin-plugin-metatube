@@ -683,6 +683,12 @@ public class ActorApiService : IService, IRequiresRequest
                 try
                 {
                     entry.HasImage = personItem.HasImage(ImageType.Primary, 0);
+                    var imageInfo = personItem.GetImageInfo(ImageType.Primary, 0);
+                    if (imageInfo != null)
+                    {
+                        entry.ImageTag = imageInfo.DateModified.ToUnixTimeSeconds()
+                            .ToString(CultureInfo.InvariantCulture);
+                    }
                 }
                 catch
                 {
@@ -1070,7 +1076,7 @@ public class ActorApiService : IService, IRequiresRequest
         }
     }
 
-    private static void ClearCache()
+    internal static void ClearCache()
     {
         lock (CacheLock)
         {

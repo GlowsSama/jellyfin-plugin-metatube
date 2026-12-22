@@ -173,10 +173,13 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             if (args?.Item is Video)
             {
                 SmartCollectionEngine.OnLibraryChanged();
-#if __EMBY__
-                LibraryCacheService.OnItemAdded();
-#endif
             }
+#if __EMBY__
+            if (args?.Item is Video || args?.Item is Person)
+            {
+                LibraryCacheService.OnItemAdded();
+            }
+#endif
         }
         catch
         {

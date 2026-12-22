@@ -1779,6 +1779,9 @@ define([], function () {
                     }
                     messages.push(result.message || (result.ok ? "合并成功" : "合并失败"));
                     if (result.ok) {
+                        MetaTubeActorState.items = [];
+                        MetaTubeActorState.total = 0;
+                        MetaTubeActorState.dup.scanned = false;
                         dup.groups.forEach(function (group) {
                             if (group.persons.some(function (p) { return p.id === removePerson.id; })) {
                                 group.persons = group.persons.filter(function (p) { return p.id !== removePerson.id; });
