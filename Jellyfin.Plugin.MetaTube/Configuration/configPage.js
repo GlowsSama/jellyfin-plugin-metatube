@@ -2281,7 +2281,6 @@ define([], function () {
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
-                metaTubeSetChecked(page, '#chkEnableLibraryCache', config.EnableLibraryCache !== false);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -2752,9 +2751,6 @@ define([], function () {
                 config.Server = serverValue;
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
-                if ($('#chkEnableLibraryCache', form).length) {
-                    config.EnableLibraryCache = $('#chkEnableLibraryCache', form).prop('checked');
-                }
                 if ($('#chkEnableCollections', form).length) {
                     config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
                 }

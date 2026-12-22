@@ -1047,14 +1047,6 @@
                         <div class="fieldDescription">FlareSolverr API 地址，例如 http://flaresolverr:8191/v1；留空表示禁用。</div>
                     </div>
 
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableLibraryCache" is="emby-checkbox" name="chkEnableLibraryCache" type="checkbox"/>
-                            <span>缓存演员 / 流派 / 标签</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">自动在启动、每 6 小时及媒体新增时更新本地缓存，打开媒体库标签页时直接读取缓存。</div>
-                    </div>
-
                     <!--
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -3797,7 +3789,6 @@
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
-                metaTubeSetChecked(page, '#chkEnableLibraryCache', config.EnableLibraryCache !== false);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -4268,9 +4259,6 @@
                 config.Server = serverValue;
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
-                if ($('#chkEnableLibraryCache', form).length) {
-                    config.EnableLibraryCache = $('#chkEnableLibraryCache', form).prop('checked');
-                }
                 if ($('#chkEnableCollections', form).length) {
                     config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
                 }
