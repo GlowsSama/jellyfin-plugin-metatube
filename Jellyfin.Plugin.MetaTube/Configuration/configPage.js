@@ -797,34 +797,20 @@ define([], function () {
                 return;
             }
             var html = items.map(function (item) {
-                var summary = metaTubeSmartDescribe(item.rules) || "（无条件，匹配全部影片）";
                 var color = metaTubeSmartColor(item);
-                var badge = item.enabled ? (item.lastStatus ? (item.lastStatus.indexOf("失败") >= 0 ? "同步失败" : (item.lastCount > 0 ? "已同步" : "无匹配")) : "待同步") : "已停用";
-                var statusParts = [];
-                if (item.enabled && item.lastCount) { statusParts.push("共 " + item.lastCount + " 部"); }
-                if (item.shufflePeriod && item.shufflePeriod !== "none") {
-                    var shuffleLabels = { daily: "每日随机", weekly: "每周随机", monthly: "每月随机" };
-                    statusParts.push(shuffleLabels[item.shufflePeriod] || item.shufflePeriod);
-                }
-                var detailText = [];
-                if (item.lastStatus) { detailText.push(item.lastStatus); }
-                if (item.lastSyncAt && item.enabled) { detailText.push("同步于 " + metaTubeSmartFormatTime(item.lastSyncAt)); }
+                var count = item.enabled ? (Number(item.lastCount) || 0) + " 部" : "已停用";
                 return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '" style="--smart-color:' + color + ';--smart-bg:' + metaTubeSmartRgba(color, 0.16) + ';">' +
                     '<div class="metaTubeSmartCardHeader">' +
                     '<span class="metaTubeSmartCardName">' + metaTubeSmartEsc(item.name || "（未命名）") + '</span>' +
-                    '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/> 启用</label>' +
+                    '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/></label>' +
                     '</div>' +
                     '<div class="metaTubeSmartCardMeta">' +
-                    '<span class="metaTubeSmartCardCount">' + (item.enabled && item.lastCount ? item.lastCount + " 部" : (item.enabled ? "0 部" : "-")) + '</span>' +
-                    '<span class="metaTubeSmartCardBadge">' + metaTubeSmartEsc(badge) + '</span>' +
-                    (statusParts.length > 1 ? '<span class="metaTubeSmartCardBadge">' + metaTubeSmartEsc(statusParts.slice(1).join(" · ")) + '</span>' : '') +
+                    '<span class="metaTubeSmartCardCount">' + metaTubeSmartEsc(count) + '</span>' +
                     '</div>' +
-                    '<div class="metaTubeSmartCardRules">' + metaTubeSmartEsc(summary) + '</div>' +
-                    '<div class="metaTubeSmartCardStatus">' + metaTubeSmartEsc(detailText.join(" · ") || "尚未同步") + '</div>' +
                     '<div class="metaTubeSmartCardActions">' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
-                    '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">立即同步</button>' +
-                    (item.collectionId ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开合集</button>' : '') +
+                    '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">同步</button>' +
+                    (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
                     '</div></div>';
