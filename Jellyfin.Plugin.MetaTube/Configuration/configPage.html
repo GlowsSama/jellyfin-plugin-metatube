@@ -306,15 +306,6 @@
         }.MetaTubeConfigurationPage .metaTubeGenreCount {
             opacity: 0.7;
             font-variant-numeric: tabular-nums;
-        }.MetaTubeConfigurationPage .metaTubeGenreStar {
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-size: 1em;
-            opacity: 0.45;
-            padding: 0 0.2em;
-        }.MetaTubeConfigurationPage .metaTubeGenreStar.isFavorite {
-            opacity: 1;
         }.MetaTubeConfigurationPage .metaTubeGenreUnmappedRow {
             align-items: center;
             display: flex;
@@ -1468,14 +1459,6 @@
 
         var MetaTubeGenreState = { tags: [], customTags: [], unmapped: [], decisions: [], loaded: false };
 
-        function metaTubeGenreFavorites() {
-            try {
-                return JSON.parse(localStorage.getItem("metatube.genre.favorites") || "{}") || {};
-            } catch (e) {
-                return {};
-            }
-        }
-
         function metaTubeGenreRequest(page, method, path, body) {
             var server = ($('#txtServer', page).val() || "").trim().replace(/\/+$/, "");
             if (server && !/^https?:\/\//i.test(server)) {
@@ -1540,7 +1523,6 @@
 
         function renderGenreSection(page) {
             var list = $('#genreList', page);
-            var favorites = metaTubeGenreFavorites();
             var query = ($('#txtGenreSearch', page).val() || "").trim().toLowerCase();
             var category = $('#selectGenreCategory', page).val() || "all";
             var sort = $('#selectGenreSort', page).val() || "name";
@@ -1590,16 +1572,12 @@
                     ' <span class="metaTubeGenreCount">' + groups[key].length + '</span></div>');
                 html.push('<div class="metaTubeGenreList">');
                 groups[key].forEach(function (tag) {
-                    var favorite = favorites[tag.name] === true;
                     var color = MetaTubeGenreCategoryColors[tag.category] || "#b9b9b9";
                     var label = MetaTubeGenreCategoryLabels[tag.category] || tag.category;
                     html.push('<div class="metaTubeGenreRow" title="' + metaTubeGenreEscape(label) + '">' +
                         '<span class="metaTubeGenreDot" style="background:' + color + '"></span>' +
                         '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                         '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
-                        '<button class="metaTubeGenreStar' + (favorite ? ' isFavorite' : '') +
-                        '" type="button" data-tag="' + metaTubeGenreEscape(tag.name) + '">' +
-                        (favorite ? '★' : '☆') + '</button>' +
                         '</div>');
                 });
                 html.push('</div>');
@@ -1616,14 +1594,10 @@
                 return metaTubeGenreSortCompare(a.name, b.name);
             });
             var customHtml = custom.map(function (tag) {
-                var favorite = favorites[tag.name] === true;
                 return '<div class="metaTubeGenreRow">' +
                     '<span class="metaTubeGenreDot" style="background:#b9b9b9"></span>' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                     '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
-                    '<button class="metaTubeGenreStar' + (favorite ? ' isFavorite' : '') +
-                    '" type="button" data-tag="' + metaTubeGenreEscape(tag.name) + '">' +
-                    (favorite ? '★' : '☆') + '</button>' +
                     '</div>';
             });
             $('#genreCustomList', page).html(customHtml.length
@@ -1725,18 +1699,6 @@
         $(document).on("input change", "#txtGenreSearch", function () {
             renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
         }).on("change", "#selectGenreCategory, #selectGenreSort", function () {
-            renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
-        });
-
-        $(document).on("click", ".metaTubeGenreStar", function () {
-            var favorites = metaTubeGenreFavorites();
-            var tag = $(this).attr("data-tag");
-            if (favorites[tag]) {
-                delete favorites[tag];
-            } else {
-                favorites[tag] = true;
-            }
-            localStorage.setItem("metatube.genre.favorites", JSON.stringify(favorites));
             renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
