@@ -312,6 +312,29 @@
         };
     }
 
+    function libraryTabStorageKey() {
+        return "metatube.library.tab." + (state.serverId || "") + "|" + (state.parentId || "");
+    }
+
+    function readStoredLibraryTab() {
+        try {
+            return sessionStorage.getItem(libraryTabStorageKey()) || "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function storeLibraryTab(kind) {
+        try {
+            if (kind === "actors" || kind === "genres" || kind === "tags") {
+                sessionStorage.setItem(libraryTabStorageKey(), kind);
+            } else {
+                sessionStorage.removeItem(libraryTabStorageKey());
+            }
+        } catch (e) {
+        }
+    }
+
     function findTabButton(slider, text) {
         if (!slider) {
             return null;
@@ -961,6 +984,12 @@
             });
         }
         syncActiveFromEmby();
+        if (!params.genreId) {
+            var storedTab = readStoredLibraryTab();
+            if (storedTab && !state.page.querySelector(".metaTubeLibPanel.is-active")) {
+                activateCustomTab(storedTab);
+            }
+        }
     }
 
     document.addEventListener("click", function (event) {
@@ -975,6 +1004,7 @@
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
+            storeLibraryTab("actors");
             activateCustomTab("actors");
             return;
         }
@@ -982,6 +1012,7 @@
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
+            storeLibraryTab("genres");
             activateCustomTab("genres");
             return;
         }
@@ -989,9 +1020,11 @@
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
+            storeLibraryTab("tags");
             activateCustomTab("tags");
             return;
         }
+        storeLibraryTab("");
         setTimeout(function () {
             if (state.page) {
                 Array.prototype.forEach.call(state.page.querySelectorAll(".metaTubeLibPanel"), function (panel) {
