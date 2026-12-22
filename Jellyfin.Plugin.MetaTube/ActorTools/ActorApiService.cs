@@ -30,6 +30,14 @@ public class GetLibraryGenreListRequest : IReturn<object>
     public bool Refresh { get; set; }
 }
 
+[Route("/MetaTube/library/tags", "GET")]
+public class GetLibraryTagListRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public string ParentId { get; set; }
+    public bool Refresh { get; set; }
+}
+
 [Route("/MetaTube/persons", "GET")]
 public class GetPersonListRequest : IReturn<object>
 {
@@ -72,6 +80,7 @@ public class ActorApiService : IService, IRequiresRequest
 
     private static readonly object GenreCacheLock = new();
     private static readonly Dictionary<string, GenreCacheEntry> GenreCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, GenreCacheEntry> TagCache = new(StringComparer.OrdinalIgnoreCase);
 
     private sealed class CacheEntry
     {
@@ -767,6 +776,120 @@ public class ActorApiService : IService, IRequiresRequest
                     if (genreIds.TryGetValue(name, out genreId))
                     {
                         entry.Id = genreId;
+                    }
+                    map[name] = entry;
+                }
+
+                entry.Count++;
+            }
+        }
+
+        return map.Values
+            .OrderByDescending(g => g.Count)
+            .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public object Get(GetLibraryTagListRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            var userId = request?.UserId ?? string.Empty;
+            Guid userGuid;
+            var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+            var parentId = request?.ParentId ?? string.Empty;
+            var cacheKey = userId + "|" + parentId;
+
+            List<GenreEntry> tags;
+            lock (GenreCacheLock)
+            {
+                GenreCacheEntry cached;
+                if (request?.Refresh != true && TagCache.TryGetValue(cacheKey, out cached) &&
+                    DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+                {
+                    tags = cached.Genres;
+                }
+                else
+                {
+                    tags = BuildTagIndex(libraryManager, user, parentId);
+                    TagCache[cacheKey] = new GenreCacheEntry { CreatedAt = DateTime.UtcNow, Genres = tags };
+                }
+            }
+
+            return new
+            {
+                total = tags.Count,
+                items = tags.Select(g => new
+                {
+                    id = g.Id.ToString(CultureInfo.InvariantCulture),
+                    name = g.Name,
+                    count = g.Count
+                }).ToList()
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取标签列表失败: " + exception);
+            return new { error = exception.Message };
+        }
+    }
+
+    private static List<GenreEntry> BuildTagIndex(ILibraryManager libraryManager, User user, string parentId)
+    {
+        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            MediaTypes = new[] { MediaType.Video },
+            Recursive = true,
+            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var scopedItems = FilterScopedItems(libraryManager, user, parentId, allItems);
+
+        var tagItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { "Tag" },
+            Recursive = true
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var tagIds = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tagItem in tagItems)
+        {
+            var tagName = (tagItem.Name ?? string.Empty).Trim();
+            if (tagName.Length > 0 && !tagIds.ContainsKey(tagName))
+            {
+                tagIds[tagName] = tagItem.InternalId;
+            }
+        }
+
+        var map = new Dictionary<string, GenreEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in scopedItems)
+        {
+            if (item.Tags == null)
+            {
+                continue;
+            }
+
+            foreach (var rawTag in item.Tags)
+            {
+                var name = (rawTag ?? string.Empty).Trim();
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                GenreEntry entry;
+                if (!map.TryGetValue(name, out entry))
+                {
+                    entry = new GenreEntry { Name = name };
+                    long tagId;
+                    if (tagIds.TryGetValue(name, out tagId))
+                    {
+                        entry.Id = tagId;
                     }
                     map[name] = entry;
                 }
