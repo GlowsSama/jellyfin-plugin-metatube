@@ -131,6 +131,10 @@ define([], function () {
 
         function updateGenreMergeProviderState() {
             var selected = getSelectedGenreMergeProviders();
+            var follow = $('#chkGenreFollowDefault');
+            if (follow.length) {
+                follow.prop("checked", selected.length === 0);
+            }
             $('#genreMergeProviderCount').text("已选择 " + selected.length + " / 5 个");
         }
 
@@ -148,6 +152,19 @@ define([], function () {
             MetaTubeMovieProviders.forEach(add);
             (remoteProviders || []).forEach(add);
             options.empty();
+
+            var followLabel = document.createElement("label");
+            followLabel.className = "metaTubeProviderFilterOption metaTubeProviderSelectAll emby-checkbox-label";
+            followLabel.title = "只从默认元数据获取流派，不合并额外来源";
+            var followInput = document.createElement("input", { is: "emby-checkbox" });
+            followInput.id = "chkGenreFollowDefault";
+            followInput.type = "checkbox";
+            followLabel.appendChild(followInput);
+            var followText = document.createElement("span");
+            followText.textContent = "跟随默认元数据";
+            followLabel.appendChild(followText);
+            options[0].appendChild(followLabel);
+
             ordered.forEach(function (provider) {
                 var label = document.createElement("label");
                 label.className = "metaTubeProviderFilterOption emby-checkbox-label";
@@ -170,6 +187,12 @@ define([], function () {
                 .on("change.metaTubeGenreMerge", ".metaTubeGenreMergeOption", function () {
                     if (getSelectedGenreMergeProviders().length > 5) {
                         this.checked = false;
+                    }
+                    updateGenreMergeProviderState();
+                })
+                .on("change.metaTubeGenreMerge", "#chkGenreFollowDefault", function () {
+                    if (this.checked) {
+                        $('.metaTubeGenreMergeOption').prop("checked", false);
                     }
                     updateGenreMergeProviderState();
                 });
@@ -1803,27 +1826,51 @@ define([], function () {
             metaTubeActorRename(page, detail.id, alias);
         });
 
+        function metaTubeParseColor(color) {
+            var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/i.exec(String(color || ""));
+            if (!m) { return null; }
+            var alpha = m[4] === undefined ? 1 : parseFloat(m[4]);
+            if (!alpha) { return null; }
+            return { r: parseInt(m[1], 10), g: parseInt(m[2], 10), b: parseInt(m[3], 10) };
+        }
+
         function metaTubeReadThemeColors() {
             var bg = "";
             var fg = "";
             try {
-                var cur = document.querySelector('.MetaTubeConfigurationPage');
-                while (cur && cur !== document.documentElement) {
-                    var cs = getComputedStyle(cur);
-                    if (!bg && cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') { bg = cs.backgroundColor; }
-                    if (!fg && cs.color) { fg = cs.color; }
-                    cur = cur.parentElement;
+                var candidates = [document.querySelector('.MetaTubeConfigurationPage'), document.querySelector('.backgroundContainer'), document.documentElement, document.body];
+                for (var i = 0; i < candidates.length && !bg; i++) {
+                    var el = candidates[i];
+                    if (!el) { continue; }
+                    var cs = getComputedStyle(el);
+                    var parsed = metaTubeParseColor(cs.backgroundColor);
+                    if (parsed) {
+                        bg = cs.backgroundColor;
+                        fg = cs.color || "";
+                    }
                 }
-                if (!bg) {
-                    var bodyBg = getComputedStyle(document.body).backgroundColor;
-                    bg = bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' ? bodyBg : '#1e1e24';
+                var rgb = metaTubeParseColor(bg);
+                if (!rgb) {
+                    bg = "#ffffff";
+                    rgb = { r: 255, g: 255, b: 255 };
                 }
-                if (!fg) { fg = getComputedStyle(document.body).color || '#e5e5e5'; }
+                var dark = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) < 128;
+                if (!fg || metaTubeParseColor(fg) === null) {
+                    fg = dark ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.87)";
+                }
+                return { bg: bg, fg: fg, dark: dark };
             } catch (e) {
-                bg = "#1e1e24";
-                fg = "#e5e5e5";
+                return { bg: "#ffffff", fg: "rgba(0, 0, 0, 0.87)", dark: false };
             }
-            return { bg: bg, fg: fg };
+        }
+
+        function metaTubeApplyThemeAttr(page) {
+            try {
+                var theme = metaTubeReadThemeColors();
+                var target = $(page || '.MetaTubeConfigurationPage');
+                if (theme.dark) { target.attr('data-mt-theme', 'dark'); } else { target.removeAttr('data-mt-theme'); }
+            } catch (e) {
+            }
         }
 
         function metaTubeAvatarCloseModal() {
@@ -1879,7 +1926,7 @@ define([], function () {
                 '</div></div>' +
                 '<div class="metaTubeAvatarModalBody"><div class="fieldDescription">正在加载头像候选…</div></div>' +
                 '</div></div>';
-            $('body').append('<div class="MetaTubeConfigurationPage metaTubeAvatarModalHost">' + modalHtml + '</div>');
+            $('body').append('<div class="MetaTubeConfigurationPage metaTubeAvatarModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '">' + modalHtml + '</div>');
             page = $(".metaTubeAvatarModalHost")[0];
             var body = $(".metaTubeAvatarModalBody", page);
             var remoteReq = metaTubeEmbyGet("Items/" + encodeURIComponent(personId) + "/RemoteImages?Type=Primary&Limit=200&StartIndex=0")
@@ -2171,8 +2218,7 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
-                var useTaxonomyGenres = config.UseTaxonomyGenres === true;
-                page.querySelector('#chkGenreFromTaxonomy').checked = useTaxonomyGenres;
+                metaTubeApplyThemeAttr(page);
                 
                 renderJavDbReplacementFilter(config);
                 $('#txtJavDbMetadataSuccessCount', page).text(config.JavDbMetadataSuccessCount);
@@ -2593,9 +2639,8 @@ define([], function () {
                     config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
                 }
                 var selectedJavDbReplacementFields = getSelectedJavDbReplacementFields();
-                var useTaxonomyGenres = $('#chkGenreFromTaxonomy', form).prop('checked');
-                config.UseTaxonomyGenres = useTaxonomyGenres;
-                config.ReplaceJavDbGenres = !useTaxonomyGenres;
+                config.UseTaxonomyGenres = true;
+                config.ReplaceJavDbGenres = false;
                 config.GenreMergeProviders = getSelectedGenreMergeProviders().join(",");
                 config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
                 config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
