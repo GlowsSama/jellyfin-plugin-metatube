@@ -17,9 +17,11 @@ public sealed class ActorMappingEntry
 
 public static class ActorMappingStore
 {
-    private const string MappingUrl =
-        "https://raw.githubusercontent.com/li-peifeng/Jav-Actors-Mapping/main/actor-mapping.xml";
+    public const string DefaultMappingUrl =
+        "https://github.com/jzdxjk/Jav-Actors-Mapping/raw/refs/heads/main/actor-mapping.xml";
+
     private const string MappingFileName = "metatube-actor-mapping.xml";
+    private const string UrlSidecarName = "metatube-actor-mapping.url";
 
     private static readonly object Gate = new();
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
@@ -28,6 +30,8 @@ public static class ActorMappingStore
     private static string _filePath = string.Empty;
     private static Action<string> _log;
     private static int _refreshing;
+    private static string _configuredUrl = DefaultMappingUrl;
+    private static string _loadedUrl = string.Empty;
 
     public static bool IsLoaded
     {
@@ -66,16 +70,44 @@ public static class ActorMappingStore
         }
     }
 
-    public static void RefreshInBackground(bool force)
+    private static string UrlSidecarPath
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_filePath))
+            {
+                return string.Empty;
+            }
+
+            var dir = Path.GetDirectoryName(_filePath) ?? string.Empty;
+            return Path.Combine(dir, UrlSidecarName);
+        }
+    }
+
+    private static string NormalizeUrl(string url)
+    {
+        return string.IsNullOrWhiteSpace(url) ? DefaultMappingUrl : url.Trim();
+    }
+
+    public static void RefreshInBackground(string url, bool force)
     {
         if (string.IsNullOrWhiteSpace(_filePath))
         {
             return;
         }
 
-        if (!force && File.Exists(_filePath) && DateTime.UtcNow - File.GetLastWriteTimeUtc(_filePath) < TimeSpan.FromHours(24))
+        url = NormalizeUrl(url);
+        _configuredUrl = url;
+
+        if (!force && File.Exists(_filePath))
         {
-            return;
+            var sidecar = ReadSidecarUrl();
+            var freshFile = DateTime.UtcNow - File.GetLastWriteTimeUtc(_filePath) < TimeSpan.FromHours(24);
+            var sameUrl = !string.IsNullOrEmpty(sidecar) && string.Equals(sidecar, url, StringComparison.OrdinalIgnoreCase);
+            if (freshFile && sameUrl)
+            {
+                return;
+            }
         }
 
         if (Interlocked.Exchange(ref _refreshing, 1) == 1)
@@ -83,11 +115,12 @@ public static class ActorMappingStore
             return;
         }
 
+        var targetUrl = url;
         Task.Run(async () =>
         {
             try
             {
-                await DownloadAndReloadAsync().ConfigureAwait(false);
+                await DownloadAndReloadAsync(targetUrl).ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -100,10 +133,36 @@ public static class ActorMappingStore
         });
     }
 
+    public static void SetConfiguredUrl(string url)
+    {
+        _configuredUrl = NormalizeUrl(url);
+    }
+
+    public static void OnConfigurationUpdated(string url)
+    {
+        url = NormalizeUrl(url);
+        if (string.Equals(url, _configuredUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _configuredUrl = url;
+        RefreshInBackground(url, true);
+    }
+
     public static void EnsureLoaded()
     {
         try
         {
+            var url = _configuredUrl;
+            var sidecar = ReadSidecarUrl();
+            if (!string.IsNullOrWhiteSpace(sidecar) && !string.Equals(sidecar, url, StringComparison.OrdinalIgnoreCase))
+            {
+                // 配置里的地址已经变了，尝试用新地址加载。
+                DownloadAndReload(url).GetAwaiter().GetResult();
+                return;
+            }
+
             if (!string.IsNullOrWhiteSpace(_filePath) && File.Exists(_filePath))
             {
                 var writeTime = File.GetLastWriteTimeUtc(_filePath);
@@ -120,7 +179,7 @@ public static class ActorMappingStore
 
             if (!string.IsNullOrWhiteSpace(_filePath))
             {
-                DownloadAndReloadAsync().GetAwaiter().GetResult();
+                DownloadAndReload(url).GetAwaiter().GetResult();
             }
         }
         catch (Exception exception)
@@ -129,9 +188,35 @@ public static class ActorMappingStore
         }
     }
 
-    private static async Task DownloadAndReloadAsync()
+    public static (bool Ok, int Count, string Url, string Message) RefreshSync(string url)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, MappingUrl);
+        url = NormalizeUrl(url);
+        _configuredUrl = url;
+        try
+        {
+            DownloadAndReload(url).GetAwaiter().GetResult();
+            return (true, Count, url, "已更新");
+        }
+        catch (Exception exception)
+        {
+            WriteLog("更新演员映射表失败: " + exception.Message);
+            return (false, Count, url, exception.Message);
+        }
+    }
+
+    private static async Task DownloadAndReloadAsync(string url)
+    {
+        await DownloadAndReload(url).ConfigureAwait(false);
+    }
+
+    private static async Task DownloadAndReload(string url)
+    {
+        if (string.IsNullOrWhiteSpace(_filePath))
+        {
+            return;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("User-Agent", "MetaTube-Plugin");
         using var response = await Http.SendAsync(request).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -159,8 +244,38 @@ public static class ActorMappingStore
             try { File.Delete(tempPath); } catch { }
         }
 
+        try
+        {
+            var sidecar = UrlSidecarPath;
+            if (!string.IsNullOrEmpty(sidecar))
+            {
+                File.WriteAllText(sidecar, url);
+            }
+        }
+        catch
+        {
+        }
+
+        _loadedUrl = url;
         LoadFile(_filePath);
-        WriteLog("演员映射表已更新 | 条目=" + Count);
+        WriteLog("演员映射表已更新 | 条目=" + Count + " | 地址=" + url);
+    }
+
+    private static string ReadSidecarUrl()
+    {
+        try
+        {
+            var sidecar = UrlSidecarPath;
+            if (!string.IsNullOrEmpty(sidecar) && File.Exists(sidecar))
+            {
+                return File.ReadAllText(sidecar).Trim();
+            }
+        }
+        catch
+        {
+        }
+
+        return string.Empty;
     }
 
     private static void LoadFile(string path)
@@ -266,7 +381,6 @@ public static class ActorMappingStore
             return entry;
         }
 
-        // 括号别名：如「河北彩花（河北彩伽）」拆成 base / inner 再查。
         var match = System.Text.RegularExpressions.Regex.Match(name,
             @"^(?<base>.*?)[（(【\[［](?<inner>.*?)[）)】\]］]\s*$");
         if (match.Success)
