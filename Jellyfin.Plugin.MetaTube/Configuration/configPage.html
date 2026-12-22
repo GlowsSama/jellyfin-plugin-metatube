@@ -15,6 +15,7 @@
             font-size: 15px;
             line-height: 1.5;
             padding: 4px 0 32px;
+            z-index: 0;
         }
 
         .MetaTubeConfigurationPage *,
@@ -174,7 +175,7 @@
         .MetaTubeConfigurationPage .metaTubeLogo {
             display: block;
             height: auto;
-            margin: 34px auto 44px;
+            margin: 56px auto 64px;
             max-width: 320px;
             width: 100%;
         }
@@ -1615,11 +1616,14 @@
                 return metaTubeGenreSortCompare(a.name, b.name);
             });
             var customHtml = custom.map(function (tag) {
+                var favorite = favorites[tag.name] === true;
                 return '<div class="metaTubeGenreRow">' +
+                    '<span class="metaTubeGenreDot" style="background:#b9b9b9"></span>' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                     '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
-                    '<button class="metaTubeGenreDeleteCustom" type="button" title="删除自定义标签" data-tag="' +
-                    metaTubeGenreEscape(tag.name) + '">🗑</button>' +
+                    '<button class="metaTubeGenreStar' + (favorite ? ' isFavorite' : '') +
+                    '" type="button" data-tag="' + metaTubeGenreEscape(tag.name) + '">' +
+                    (favorite ? '★' : '☆') + '</button>' +
                     '</div>';
             });
             $('#genreCustomList', page).html(customHtml.length
@@ -1628,7 +1632,7 @@
 
             var unmappedHtml = [];
             (MetaTubeGenreState.unmapped || []).forEach(function (item) {
-                var options = ['<option value="">（选择规范标签）</option>',
+                var options = ['<option value=""></option>',
                     '<option value="__custom__">自定义</option>'];
                 MetaTubeGenreState.tags.forEach(function (tag) {
                     options.push('<option value="' + metaTubeGenreEscape(tag.name) + '">' +
@@ -1763,22 +1767,6 @@
             metaTubeGenreRequest(page, "PUT", "/v1/genres/decisions",
                 { source: row.attr("data-source"), tag: tag })
                 .then(function () { return loadGenreSection(page); });
-        });
-
-        $(document).on("click", ".metaTubeGenreDeleteCustom", function () {
-            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            var name = $(this).attr("data-tag");
-            var sources = (MetaTubeGenreState.decisions || []).filter(function (item) {
-                return item.tag === name;
-            });
-            var chain = Promise.resolve();
-            sources.forEach(function (item) {
-                chain = chain.then(function () {
-                    return metaTubeGenreRequest(page, "DELETE",
-                        "/v1/genres/decisions?source=" + encodeURIComponent(item.source_genre));
-                });
-            });
-            chain.then(function () { return loadGenreSection(page); });
         });
 
         $(document).on("click", ".metaTubeGenreExclude", function () {
