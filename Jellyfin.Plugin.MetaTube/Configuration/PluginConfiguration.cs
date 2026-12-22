@@ -97,6 +97,13 @@ public class PluginConfiguration : BasePluginConfiguration
 #endif
     public string GenreMergeProviders { get; set; } = string.Empty;
 
+#if __EMBY__
+    [DisplayName("智能收藏")]
+    [Description("收藏页保存的智能收藏定义与同步状态（JSON）。")]
+    [Browsable(false)]
+#endif
+    public string SmartCollections { get; set; } = string.Empty;
+
     public List<string> GetGenreMergeProviders()
     {
         return (GenreMergeProviders ?? string.Empty)
