@@ -14,9 +14,24 @@ public class GetActorListRequest : IReturn<object>
     public string UserId { get; set; }
     public string Search { get; set; }
     public bool OnlyMissingImage { get; set; }
+    public bool ActressOnly { get; set; }
     public int StartIndex { get; set; }
     public int Limit { get; set; } = 48;
     public bool Refresh { get; set; }
+}
+
+[Route("/MetaTube/persons", "GET")]
+public class GetPersonListRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public bool ActressOnly { get; set; }
+    public bool Refresh { get; set; }
+}
+
+[Route("/MetaTube/actors/mapping", "GET")]
+public class GetActorMappingRequest : IReturn<object>
+{
+    public string Name { get; set; }
 }
 
 [Route("/MetaTube/actors/rename", "POST")]
@@ -87,6 +102,15 @@ public class ActorApiService : IService, IRequiresRequest
             }
 
             IEnumerable<ActorEntry> filtered = actors;
+            if (request?.ActressOnly == true)
+            {
+                ActorMappingStore.EnsureLoaded();
+                if (ActorMappingStore.IsLoaded)
+                {
+                    filtered = filtered.Where(a => ActorMappingStore.IsActress(a.Name));
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(request?.Search))
             {
                 var keyword = request.Search.Trim();
@@ -126,6 +150,133 @@ public class ActorApiService : IService, IRequiresRequest
         {
             ActorRuntime.WriteLog("获取演员列表失败: " + exception);
             return new { error = exception.Message };
+        }
+    }
+
+    public object Get(GetPersonListRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            var userId = request?.UserId ?? string.Empty;
+            Guid userGuid;
+            var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+
+            List<ActorEntry> actors;
+            if (request?.Refresh == true)
+            {
+                actors = BuildActorIndex(libraryManager, user);
+                StoreCache(userId, actors);
+            }
+            else
+            {
+                actors = LoadCache(userId) ?? BuildActorIndex(libraryManager, user);
+                StoreCache(userId, actors);
+            }
+
+            var scopedNames = new HashSet<string>(actors.Select(a => a.Name), StringComparer.OrdinalIgnoreCase);
+            var countByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var actor in actors)
+            {
+                countByName[actor.Name] = actor.Count;
+            }
+
+            var actressOnly = request?.ActressOnly == true;
+            if (actressOnly)
+            {
+                ActorMappingStore.EnsureLoaded();
+            }
+
+            var mappingEnabled = actressOnly && ActorMappingStore.IsLoaded;
+            var persons = (libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "Person" },
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>()).ToList();
+
+            var result = new List<object>();
+            foreach (var personItem in persons)
+            {
+                var name = (personItem.Name ?? string.Empty).Trim();
+                if (name.Length == 0 || !scopedNames.Contains(name))
+                {
+                    continue;
+                }
+
+                var mappingEntry = mappingEnabled ? ActorMappingStore.Find(name) : null;
+                if (mappingEnabled && mappingEntry == null)
+                {
+                    continue;
+                }
+
+                countByName.TryGetValue(name, out var works);
+                var hasImage = false;
+                try
+                {
+                    hasImage = personItem.HasImage(ImageType.Primary, 0);
+                }
+                catch
+                {
+                }
+
+                result.Add(new
+                {
+                    id = personItem.InternalId.ToString(CultureInfo.InvariantCulture),
+                    name,
+                    count = works,
+                    hasImage,
+                    mappingName = mappingEntry?.Canonical ?? string.Empty,
+                    mappingJp = mappingEntry?.Jp ?? string.Empty
+                });
+            }
+
+            return new
+            {
+                total = result.Count,
+                items = result
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取演员条目失败: " + exception);
+            return new { error = exception.Message };
+        }
+    }
+
+    public object Get(GetActorMappingRequest request)
+    {
+        try
+        {
+            var name = request?.Name ?? string.Empty;
+            var entry = ActorMappingStore.Find(name);
+            if (entry == null)
+            {
+                return new { found = false };
+            }
+
+            return new
+            {
+                found = true,
+                zhCn = entry.ZhCn,
+                zhTw = entry.ZhTw,
+                jp = entry.Jp,
+                canonical = entry.Canonical,
+                names = entry.Names,
+                bio = entry.Bio,
+                tmdbId = entry.TmdbId,
+                pageId = entry.PageId
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("查询演员映射失败: " + exception.Message);
+            return new { found = false, error = exception.Message };
         }
     }
 
@@ -211,7 +362,20 @@ public class ActorApiService : IService, IRequiresRequest
             }
 
             var configuration = Plugin.Instance?.Configuration;
-            var outcome = ActorNameMapping.Rename(configuration, oldName, newName);
+            var extraAliases = new List<string>();
+            try
+            {
+                var mappingEntry = ActorMappingStore.Find(oldName) ?? ActorMappingStore.Find(newName);
+                if (mappingEntry?.Names != null)
+                {
+                    extraAliases.AddRange(mappingEntry.Names);
+                }
+            }
+            catch
+            {
+            }
+
+            var outcome = ActorNameMapping.Rename(configuration, oldName, newName, extraAliases);
             SaveConfiguration();
 
             ClearCache();
@@ -310,6 +474,16 @@ public class ActorApiService : IService, IRequiresRequest
                 var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var person in people)
                 {
+                    if (person == null)
+                    {
+                        continue;
+                    }
+
+                    if (person.Type != PersonType.Actor && person.Type != PersonType.GuestStar)
+                    {
+                        continue;
+                    }
+
                     var name = (person?.Name ?? string.Empty).Trim();
                     if (name.Length == 0 || !seenNames.Add(name))
                     {
