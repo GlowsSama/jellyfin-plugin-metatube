@@ -436,19 +436,62 @@ define([], function () {
 
         var MetaTubeSmartFields = [
             { value: "name", label: "标题", kind: "string" },
+            { value: "movieName", label: "电影标题", kind: "string" },
+            { value: "episodeName", label: "单集标题", kind: "string" },
+            { value: "series", label: "剧集（系列）", kind: "string" },
             { value: "overview", label: "简介", kind: "string" },
             { value: "path", label: "路径/文件名", kind: "string" },
+            { value: "officialRating", label: "官方分级", kind: "string" },
+            { value: "customRating", label: "自定义分级", kind: "string" },
+            { value: "mediaType", label: "媒体类型", kind: "string" },
+            { value: "album", label: "专辑", kind: "string" },
             { value: "genres", label: "流派", kind: "list" },
             { value: "tags", label: "标签", kind: "list" },
             { value: "actors", label: "演员", kind: "list" },
             { value: "directors", label: "导演", kind: "list" },
             { value: "studios", label: "片商/工作室", kind: "list" },
+            { value: "country", label: "国家/地区", kind: "list" },
             { value: "year", label: "年份", kind: "number" },
             { value: "releaseDate", label: "发行日期", kind: "date" },
-            { value: "rating", label: "评分", kind: "number" },
+            { value: "dateCreated", label: "添加日期", kind: "date" },
+            { value: "dateModified", label: "修改日期", kind: "date" },
+            { value: "lastPlayed", label: "上次播放", kind: "date" },
+            { value: "rating", label: "评分（社区）", kind: "number" },
+            { value: "criticRating", label: "评分（影评人）", kind: "number" },
+            { value: "userRating", label: "用户评分", kind: "number" },
             { value: "runtime", label: "时长（分钟）", kind: "number" },
-            { value: "dateCreated", label: "添加日期", kind: "date" }
+            { value: "resolutionWidth", label: "分辨率宽", kind: "number" },
+            { value: "resolutionHeight", label: "分辨率高", kind: "number" },
+            { value: "bitrate", label: "码率（kbps）", kind: "number" },
+            { value: "season", label: "季", kind: "number" },
+            { value: "episode", label: "集数", kind: "number" },
+            { value: "playCount", label: "播放次数", kind: "number" },
+            { value: "played", label: "已看", kind: "bool" },
+            { value: "favorite", label: "收藏（标记）", kind: "bool" }
         ];
+
+        var MetaTubeSmartColors = ["#7357c8", "#e5a3c8", "#f0b27a", "#9ecb8f", "#9db7e8", "#7ecfc0",
+            "#c3a6e0", "#e2b93b", "#eb6f92", "#56a8c2", "#d98b5f", "#8fbf6f"];
+
+        function metaTubeSmartColor(item) {
+            var key = String(item && (item.id || item.name) || "");
+            var hash = 0;
+            for (var i = 0; i < key.length; i++) {
+                hash = (hash * 31 + key.charCodeAt(i)) | 0;
+            }
+            return MetaTubeSmartColors[Math.abs(hash) % MetaTubeSmartColors.length];
+        }
+
+        function metaTubeSmartRgba(hex, alpha) {
+            var value = String(hex || "#7357c8").replace("#", "");
+            if (value.length === 3) {
+                value = value[0] + value[0] + value[1] + value[1] + value[2] + value[2];
+            }
+            var num = parseInt(value, 16);
+            if (isNaN(num)) { return "rgba(115,87,200," + alpha + ")"; }
+            var r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+            return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+        }
 
         var MetaTubeSmartOps = {
             string: [
@@ -467,6 +510,9 @@ define([], function () {
             ],
             date: [
                 ["before", "早于"], ["after", "晚于"], ["equals", "等于"], ["notequals", "不等于"], ["between", "介于"]
+            ],
+            bool: [
+                ["istrue", "是"], ["isfalse", "否"]
             ]
         };
 
@@ -474,9 +520,18 @@ define([], function () {
             ["releaseDateDesc", "发行日期（新→旧）"],
             ["releaseDateAsc", "发行日期（旧→新）"],
             ["dateCreatedDesc", "添加时间（新→旧）"],
+            ["dateCreated", "添加时间（旧→新）"],
             ["name", "标题（A→Z）"],
+            ["nameDesc", "标题（Z→A）"],
             ["ratingDesc", "评分（高→低）"],
             ["random", "随机"]
+        ];
+
+        var MetaTubeSmartShuffles = [
+            ["none", "关闭"],
+            ["daily", "每日随机"],
+            ["weekly", "每周随机"],
+            ["monthly", "每月随机"]
         ];
 
         function metaTubeSmartEsc(value) {
@@ -540,23 +595,31 @@ define([], function () {
             if (!state || typeof state !== "object") { state = {}; }
             state.version = 1;
             state.requestId = typeof state.requestId === "string" ? state.requestId : "";
+            state.importRequestId = typeof state.importRequestId === "string" ? state.importRequestId : "";
             state.items = Array.isArray(state.items) ? state.items : [];
             state.items = state.items.filter(function (item) { return item && typeof item === "object"; });
-            state.items.forEach(function (item) {
-                if (!item.id) { item.id = metaTubeSmartNewId(); }
-                item.name = typeof item.name === "string" ? item.name : "";
-                item.enabled = item.enabled !== false;
-                item.rules = metaTubeSmartNormalizeNode(item.rules);
-                item.hasLimit = item.hasLimit === true;
-                item.maxItems = Number(item.maxItems) || 0;
-                item.orderBy = item.orderBy || "releaseDateDesc";
-                item.collectionId = item.collectionId || "";
-                item.itemIds = Array.isArray(item.itemIds) ? item.itemIds : [];
-                item.lastCount = Number(item.lastCount) || 0;
-                item.lastSyncAt = item.lastSyncAt || "";
-                item.lastStatus = item.lastStatus || "";
-            });
+            state.items = state.items.map(metaTubeSmartParseItem);
             return state;
+        }
+
+        function metaTubeSmartParseItem(item) {
+            if (!item) { return item; }
+            if (!item.id) { item.id = metaTubeSmartNewId(); }
+            item.name = typeof item.name === "string" ? item.name : "";
+            item.enabled = item.enabled !== false;
+            item.rules = metaTubeSmartNormalizeNode(item.rules);
+            item.hasLimit = item.hasLimit === true;
+            item.maxItems = Number(item.maxItems) || 0;
+            item.orderBy = item.orderBy || "releaseDateDesc";
+            item.shufflePeriod = item.shufflePeriod || "none";
+            item.userId = item.userId || "";
+            item.lastShuffleAt = item.lastShuffleAt || "";
+            item.collectionId = item.collectionId || "";
+            item.itemIds = Array.isArray(item.itemIds) ? item.itemIds : [];
+            item.lastCount = Number(item.lastCount) || 0;
+            item.lastSyncAt = item.lastSyncAt || "";
+            item.lastStatus = item.lastStatus || "";
+            return item;
         }
 
         function metaTubeSmartMergeRuntime(target, server) {
@@ -571,6 +634,7 @@ define([], function () {
                 item.lastCount = Number(remote.lastCount) || 0;
                 item.lastSyncAt = remote.lastSyncAt || "";
                 item.lastStatus = remote.lastStatus || "";
+                item.lastShuffleAt = remote.lastShuffleAt || "";
             });
         }
 
@@ -600,7 +664,7 @@ define([], function () {
             var field = metaTubeSmartFieldDef(node.field);
             var opLabel = metaTubeSmartOpLabel(field.kind, node.op);
             var op = node.op || "";
-            if (op === "isempty" || op === "isnotempty") {
+            if (field.kind === "bool" || op === "isempty" || op === "isnotempty") {
                 return field.label + " " + opLabel;
             }
             var value = node.value || "";
@@ -662,8 +726,8 @@ define([], function () {
             var op = node.op || ops[0][0];
             var known = ops.some(function (item) { return item[0] === op; });
             if (!known) { op = ops[0][0]; }
-            var valueless = op === "isempty" || op === "isnotempty";
-            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : "文本"));
+            var valueless = field.kind === "bool" || op === "isempty" || op === "isnotempty";
+            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : (field.value === "mediaType" ? "Movie / Episode / Video" : "文本")));
             var fieldOptions = MetaTubeSmartFields.map(function (item) {
                 return '<option value="' + metaTubeSmartEsc(item.value) + '"' + (item.value === field.value ? ' selected' : '') + '>' + metaTubeSmartEsc(item.label) + '</option>';
             }).join("");
@@ -694,6 +758,9 @@ define([], function () {
             var orderOptions = MetaTubeSmartOrders.map(function (item) {
                 return '<option value="' + metaTubeSmartEsc(item[0]) + '"' + (item[0] === draft.orderBy ? ' selected' : '') + '>' + metaTubeSmartEsc(item[1]) + '</option>';
             }).join("");
+            var shuffleOptions = MetaTubeSmartShuffles.map(function (item) {
+                return '<option value="' + metaTubeSmartEsc(item[0]) + '"' + (item[0] === (draft.shufflePeriod || "none") ? ' selected' : '') + '>' + metaTubeSmartEsc(item[1]) + '</option>';
+            }).join("");
             var html = '<div class="metaTubeSmartEditor">' +
                 '<div class="metaTubeSmartEditorTitle">' + (draft.existing ? '编辑智能收藏' : '新建智能收藏') + '</div>' +
                 '<div class="metaTubeSmartEditorRow">' +
@@ -705,9 +772,12 @@ define([], function () {
                 '<div class="metaTubeSmartEditorRow">' +
                 '<label>排序</label>' +
                 '<select class="metaTubeSmartInput metaTubeSmartOrder">' + orderOptions + '</select>' +
+                '<label>随机</label>' +
+                '<select class="metaTubeSmartInput metaTubeSmartShuffle">' + shuffleOptions + '</select>' +
                 '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartHasLimit"' + (draft.hasLimit ? ' checked' : '') + '/> 限制数量</label>' +
                 '<input type="number" min="1" class="metaTubeSmartInput metaTubeSmartMaxItems" style="width:6em" value="' + metaTubeSmartEsc(draft.maxItems || "") + '"' + (draft.hasLimit ? '' : ' disabled') + '/>' +
                 '</div>' +
+                '<div class="fieldDescription">「随机」开启时按所选周期重新随机排序与抽取（配合「限制数量」可实现每日随机推荐）；「已看 / 收藏 / 播放次数 / 用户评分 / 上次播放」按当前用户统计。</div>' +
                 '<div class="metaTubeSmartEditorActions">' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartSave">保存</button>' +
                 '<button type="button" class="metaTubeSmartAction metaTubeSmartCancel">取消</button>' +
@@ -728,44 +798,68 @@ define([], function () {
             }
             var html = items.map(function (item) {
                 var summary = metaTubeSmartDescribe(item.rules) || "（无条件，匹配全部影片）";
-                var status = [];
-                if (item.lastSyncAt) { status.push("上次同步 " + metaTubeSmartFormatTime(item.lastSyncAt)); }
-                if (item.lastStatus) { status.push(item.lastStatus); }
-                if (item.enabled && item.lastCount) { status.push("共 " + item.lastCount + " 部"); }
-                return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '">' +
+                var color = metaTubeSmartColor(item);
+                var badge = item.enabled ? (item.lastStatus ? (item.lastStatus.indexOf("失败") >= 0 ? "同步失败" : (item.lastCount > 0 ? "已同步" : "无匹配")) : "待同步") : "已停用";
+                var statusParts = [];
+                if (item.enabled && item.lastCount) { statusParts.push("共 " + item.lastCount + " 部"); }
+                if (item.shufflePeriod && item.shufflePeriod !== "none") {
+                    var shuffleLabels = { daily: "每日随机", weekly: "每周随机", monthly: "每月随机" };
+                    statusParts.push(shuffleLabels[item.shufflePeriod] || item.shufflePeriod);
+                }
+                var detailText = [];
+                if (item.lastStatus) { detailText.push(item.lastStatus); }
+                if (item.lastSyncAt && item.enabled) { detailText.push("同步于 " + metaTubeSmartFormatTime(item.lastSyncAt)); }
+                return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '" style="--smart-color:' + color + ';--smart-bg:' + metaTubeSmartRgba(color, 0.16) + ';">' +
                     '<div class="metaTubeSmartCardHeader">' +
                     '<span class="metaTubeSmartCardName">' + metaTubeSmartEsc(item.name || "（未命名）") + '</span>' +
                     '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/> 启用</label>' +
-                    '<span class="metaTubeSmartCardStatus">' + metaTubeSmartEsc(status.join(" · ")) + '</span>' +
+                    '</div>' +
+                    '<div class="metaTubeSmartCardMeta">' +
+                    '<span class="metaTubeSmartCardCount">' + (item.enabled && item.lastCount ? item.lastCount + " 部" : (item.enabled ? "0 部" : "-")) + '</span>' +
+                    '<span class="metaTubeSmartCardBadge">' + metaTubeSmartEsc(badge) + '</span>' +
+                    (statusParts.length > 1 ? '<span class="metaTubeSmartCardBadge">' + metaTubeSmartEsc(statusParts.slice(1).join(" · ")) + '</span>' : '') +
                     '</div>' +
                     '<div class="metaTubeSmartCardRules">' + metaTubeSmartEsc(summary) + '</div>' +
+                    '<div class="metaTubeSmartCardStatus">' + metaTubeSmartEsc(detailText.join(" · ") || "尚未同步") + '</div>' +
                     '<div class="metaTubeSmartCardActions">' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">立即同步</button>' +
                     (item.collectionId ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开合集</button>' : '') +
+                    '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
                     '</div></div>';
             }).join("");
-            list.html(html);
+            list.html('<div class="metaTubeSmartGrid">' + html + '</div>');
             $('#txtSmartCollections', page).val(JSON.stringify(MetaTubeSmartState));
         }
 
         function applyServerSmartCollections(serverState) {
             if (!serverState) { return false; }
             var changed = false;
+            var serverList = (serverState.items || []).map(function (item) {
+                return metaTubeSmartParseItem(item);
+            });
             var serverById = {};
-            (serverState.items || []).forEach(function (item) { if (item.id) { serverById[item.id] = item; } });
-            (MetaTubeSmartState.items || []).forEach(function (item) {
-                var remote = serverById[item.id];
-                if (!remote) { return; }
+            serverList.forEach(function (item) { if (item.id) { serverById[item.id] = item; } });
+            var localById = {};
+            (MetaTubeSmartState.items || []).forEach(function (item) { localById[item.id] = item; });
+            serverList.forEach(function (remote) {
+                var item = localById[remote.id];
+                if (!item) {
+                    MetaTubeSmartState.items.push(remote);
+                    changed = true;
+                    return;
+                }
                 if ((remote.lastSyncAt || "") !== (item.lastSyncAt || "") ||
                     (remote.lastStatus || "") !== (item.lastStatus || "") ||
                     (remote.collectionId || "") !== (item.collectionId || "") ||
-                    (Number(remote.lastCount) || 0) !== (Number(item.lastCount) || 0)) {
+                    (Number(remote.lastCount) || 0) !== (Number(item.lastCount) || 0) ||
+                    (remote.lastShuffleAt || "") !== (item.lastShuffleAt || "")) {
                     item.lastSyncAt = remote.lastSyncAt || "";
                     item.lastStatus = remote.lastStatus || "";
                     item.collectionId = remote.collectionId || "";
                     item.lastCount = Number(remote.lastCount) || 0;
+                    item.lastShuffleAt = remote.lastShuffleAt || "";
                     item.itemIds = Array.isArray(remote.itemIds) ? remote.itemIds : [];
                     changed = true;
                 }
@@ -833,6 +927,16 @@ define([], function () {
             return MetaTubeSmartState.items.filter(function (item) { return item.id === id; })[0] || null;
         }
 
+        function metaTubeSmartCurrentUserId() {
+            try {
+                if (window.ApiClient && ApiClient.getCurrentUserId) {
+                    return ApiClient.getCurrentUserId() || "";
+                }
+            } catch (e) {
+            }
+            return "";
+        }
+
         function metaTubeSmartOpenEditor(page, id) {
             var item = id ? MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0] : null;
             if (item) {
@@ -844,7 +948,9 @@ define([], function () {
                     rules: JSON.parse(JSON.stringify(item.rules || { match: "all", children: [] })),
                     hasLimit: item.hasLimit === true,
                     maxItems: item.maxItems || 10,
-                    orderBy: item.orderBy || "releaseDateDesc"
+                    orderBy: item.orderBy || "releaseDateDesc",
+                    shufflePeriod: item.shufflePeriod || "none",
+                    userId: item.userId || ""
                 };
             } else {
                 MetaTubeSmartDraft = {
@@ -855,7 +961,9 @@ define([], function () {
                     rules: { match: "all", children: [{ field: "name", op: "contains", value: "" }] },
                     hasLimit: false,
                     maxItems: 10,
-                    orderBy: "releaseDateDesc"
+                    orderBy: "releaseDateDesc",
+                    shufflePeriod: "none",
+                    userId: metaTubeSmartCurrentUserId()
                 };
             }
             metaTubeSmartRenderEditor(page);
@@ -887,6 +995,35 @@ define([], function () {
             var item = metaTubeSmartFindItem(page, $(this).closest('.metaTubeSmartCard').attr('data-id'));
             if (!item || !item.collectionId) { return; }
             window.open('index.html#!/item?id=' + encodeURIComponent(item.collectionId) + '&serverId=' + encodeURIComponent(ApiClient.serverId()), item.name || '_blank');
+        });
+
+        $(document).on("click", ".metaTubeSmartDuplicate", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
+            var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
+            if (!item) { return; }
+            var copy = JSON.parse(JSON.stringify(item));
+            copy.id = metaTubeSmartNewId();
+            copy.name = (item.name || "未命名") + " 副本";
+            copy.collectionId = "";
+            copy.itemIds = [];
+            copy.lastCount = 0;
+            copy.lastSyncAt = "";
+            copy.lastStatus = "";
+            copy.lastShuffleAt = "";
+            MetaTubeSmartState.items.push(copy);
+            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            renderSmartCollections(page);
+            saveSmartCollections(page);
+        });
+
+        $(document).on("click", "#btnSmartCollectionImport", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            if (!window.confirm('从 Smart Playlist 插件的数据目录导入现有规则（同名规则会跳过），继续？')) { return; }
+            MetaTubeSmartState.importRequestId = String(Date.now());
+            saveSmartCollections(page).then(function () {
+                return metaTubeSmartPollStatus(page, 10);
+            });
         });
 
         $(document).on("click", ".metaTubeSmartDelete", function () {
@@ -999,6 +1136,10 @@ define([], function () {
             if (MetaTubeSmartDraft) { MetaTubeSmartDraft.orderBy = $(this).val(); }
         });
 
+        $(document).on("change", ".metaTubeSmartShuffle", function () {
+            if (MetaTubeSmartDraft) { MetaTubeSmartDraft.shufflePeriod = $(this).val(); }
+        });
+
         $(document).on("change", ".metaTubeSmartHasLimit", function () {
             if (!MetaTubeSmartDraft) { return; }
             MetaTubeSmartDraft.hasLimit = $(this).prop('checked');
@@ -1035,6 +1176,8 @@ define([], function () {
                     existing.hasLimit = draft.hasLimit === true;
                     existing.maxItems = draft.maxItems > 0 ? draft.maxItems : 0;
                     existing.orderBy = draft.orderBy || "releaseDateDesc";
+                    existing.shufflePeriod = draft.shufflePeriod || "none";
+                    existing.userId = draft.userId || existing.userId || metaTubeSmartCurrentUserId();
                     existing.enabled = draft.enabled !== false;
                 }
             } else {
@@ -1046,11 +1189,14 @@ define([], function () {
                     hasLimit: draft.hasLimit === true,
                     maxItems: draft.maxItems > 0 ? draft.maxItems : 0,
                     orderBy: draft.orderBy || "releaseDateDesc",
+                    shufflePeriod: draft.shufflePeriod || "none",
+                    userId: draft.userId || metaTubeSmartCurrentUserId(),
                     collectionId: "",
                     itemIds: [],
                     lastCount: 0,
                     lastSyncAt: "",
-                    lastStatus: ""
+                    lastStatus: "",
+                    lastShuffleAt: ""
                 });
             }
             MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);

@@ -8,6 +8,8 @@ public sealed class SmartCollectionsState
 
     public string RequestId { get; set; } = string.Empty;
 
+    public string ImportRequestId { get; set; } = string.Empty;
+
     public List<SmartCollectionDefinition> Items { get; set; } = new();
 }
 
@@ -27,6 +29,10 @@ public sealed class SmartCollectionDefinition
 
     public string OrderBy { get; set; } = "releaseDateDesc";
 
+    public string ShufflePeriod { get; set; } = "none";
+
+    public string UserId { get; set; } = string.Empty;
+
     // 下面这些字段由服务端同步后回写，供设置页显示状态。
     public string CollectionId { get; set; } = string.Empty;
 
@@ -37,6 +43,8 @@ public sealed class SmartCollectionDefinition
     public string LastSyncAt { get; set; } = string.Empty;
 
     public string LastStatus { get; set; } = string.Empty;
+
+    public string LastShuffleAt { get; set; } = string.Empty;
 }
 
 public sealed class SmartRuleNode
