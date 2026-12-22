@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.MetaTube.ActorTools;
 using Jellyfin.Plugin.MetaTube.Configuration;
 using Jellyfin.Plugin.MetaTube.Extensions;
 using Jellyfin.Plugin.MetaTube.SmartCollections;
@@ -43,6 +44,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         var logger = logManager.CreateLogger<Plugin>();
         SmartCollectionEngine.Initialize(libraryManager, collectionManager, userManager, userDataManager,
             applicationPaths.DataPath, message => logger.Info(message));
+        ActorMergeService.Initialize(libraryManager, message => logger.Info(message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
         libraryManager.ItemRemoved += OnLibraryItemChanged;
@@ -109,6 +111,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
         SmartCollectionEngine.Initialize(libraryManager, collectionManager, userManager, userDataManager,
             applicationPaths.DataPath, message => logger.LogInformation("{Message}", message));
+        ActorMergeService.Initialize(libraryManager, message => logger.LogInformation("{Message}", message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
         libraryManager.ItemRemoved += OnLibraryItemChanged;
@@ -134,6 +137,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     {
         base.UpdateConfiguration(configuration);
         SmartCollectionEngine.OnConfigurationUpdated();
+        ActorMergeService.OnConfigurationUpdated();
     }
 
     private static void OnLibraryItemChanged(object sender, ItemChangeEventArgs args)
