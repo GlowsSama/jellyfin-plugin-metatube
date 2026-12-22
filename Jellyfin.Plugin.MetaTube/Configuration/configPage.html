@@ -208,6 +208,11 @@
             opacity: 0.75;
         }
 
+        .MetaTubeConfigurationPage .metaTubeAboutRow > :not(.metaTubeAboutLabel) {
+            flex: 1 1 auto;
+            text-align: right;
+        }
+
         .MetaTubeConfigurationPage .metaTubeDockWrap {
             margin: 14px 0 22px;
             text-align: center;
@@ -282,14 +287,21 @@
             display: flex;
             flex-wrap: wrap;
             gap: 0.5em;
+            justify-content: space-between;
             margin: 0.5em 0;
+        }.MetaTubeConfigurationPage .metaTubeGenreToolbarLeft,
+        .MetaTubeConfigurationPage .metaTubeGenreToolbarRight {
+            align-items: center;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5em;
+        }.MetaTubeConfigurationPage .metaTubeGenreToolbarRight {
+            margin-left: auto;
         }.MetaTubeConfigurationPage .metaTubeGenreToolbar input {
             max-width: 16em;
             min-width: 10em;
             width: auto;
-        }
-
-.MetaTubeConfigurationPage .metaTubeGenreToolbar select {
+        }.MetaTubeConfigurationPage .metaTubeGenreToolbar select {
             max-width: 16em;
             min-width: 8em;
             width: auto;
@@ -617,6 +629,13 @@
             align-items: center;
             display: inline-flex;
             gap: 0.4em;
+        }.MetaTubeConfigurationPage .metaTubeActorToolbarActions {
+            align-items: center;
+            display: flex;
+            gap: 0.5em;
+            margin-left: auto;
+        }.MetaTubeConfigurationPage .metaTubeActorPagerRow {
+            margin-top: -0.4em;
         }.MetaTubeConfigurationPage .metaTubeActorGrid {
             display: grid;
             gap: 0.7em;
@@ -787,6 +806,42 @@
             right: 0;
             text-overflow: ellipsis;
             white-space: nowrap;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalOverlay {
+            align-items: center;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            inset: 0;
+            justify-content: center;
+            position: fixed;
+            z-index: 3000;
+        }.MetaTubeConfigurationPage .metaTubeMappingModal {
+            border-radius: 12px;
+            box-shadow: 0 12px 44px rgba(0, 0, 0, 0.45);
+            max-width: 34em;
+            overflow: hidden;
+            width: 92vw;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalHeader {
+            align-items: center;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+            display: flex;
+            gap: 1em;
+            justify-content: space-between;
+            padding: 0.9em 1.1em 0.75em;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalTitle {
+            font-size: 1.05em;
+            font-weight: 600;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalBody {
+            padding: 0.9em 1.1em 1em;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalBody input {
+            width: 100%;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalStatus {
+            min-height: 1.4em;
+            margin: 0.45em 0 0.2em;
+        }.MetaTubeConfigurationPage .metaTubeMappingModalActions {
+            display: flex;
+            gap: 0.5em;
+            justify-content: flex-end;
+            margin-top: 0.5em;
         }.MetaTubeConfigurationPage .metaTubeDupGroup {
             border: 1px solid rgba(128, 128, 128, 0.35);
             border-radius: 10px;
@@ -1178,18 +1233,17 @@
                             <button type="button" class="metaTubeSmartAction isPrimary" id="btnActorSearch">搜索</button>
                             <label class="metaTubeSmartToggle" title="按演员映射表只显示女演员"><input type="checkbox" id="chkActorActress"/> 只看女演员</label>
                             <label class="metaTubeSmartToggle"><input type="checkbox" id="chkActorNoImage"/> 只看无头像</label>
+                            <span class="metaTubeActorToolbarActions">
+                                <button type="button" class="metaTubeSmartAction" id="btnActorDupManager">重名演员管理</button>
+                                <button type="button" class="metaTubeSmartAction" id="btnActorMappingOpen">更新演员映射</button>
+                            </span>
+                        </div>
+                        <div class="metaTubeActorToolbar metaTubeActorPagerRow">
                             <span class="metaTubeActorPager">
                                 <button type="button" class="metaTubeSmartAction" id="btnActorPrev">上一页</button>
                                 <span id="actorPageInfo" class="fieldDescription"></span>
                                 <button type="button" class="metaTubeSmartAction" id="btnActorNext">下一页</button>
                             </span>
-                            <button type="button" class="metaTubeSmartAction" id="btnActorDupManager" style="margin-left:auto">重名演员管理</button>
-                        </div>
-                        <div class="metaTubeActorMappingRow">
-                            <label class="metaTubeActorInfoLabel" for="txtActorMappingUrl">演员映射表：</label>
-                            <input id="txtActorMappingUrl" type="text" class="metaTubeSmartInput metaTubeActorMappingUrl" placeholder="https://.../actor-mapping.xml"/>
-                            <button type="button" class="metaTubeSmartAction" id="btnActorMappingRefresh">更新映射表</button>
-                            <span id="actorMappingStatus" class="fieldDescription"></span>
                         </div>
                         <div id="actorListGrid" class="metaTubeActorGrid"></div>
                     </div>
@@ -1214,13 +1268,17 @@
                     </div>
 
                     <div class="metaTubeGenreToolbar">
-                        <input id="txtGenreSearch" is="emby-input" type="text" placeholder="查找"/>
-                        <select id="selectGenreCategory" is="emby-select"></select>
-                        <select id="selectGenreSort" is="emby-select">
-                            <option value="name">字母序</option>
-                            <option value="count">数量</option>
-                        </select>
-                        <span id="genreSummary" class="fieldDescription"></span>
+                        <div class="metaTubeGenreToolbarLeft">
+                            <input id="txtGenreSearch" is="emby-input" type="text" placeholder="查找"/>
+                            <span id="genreSummary" class="fieldDescription"></span>
+                        </div>
+                        <div class="metaTubeGenreToolbarRight">
+                            <select id="selectGenreCategory" is="emby-select"></select>
+                            <select id="selectGenreSort" is="emby-select">
+                                <option value="name">字母排序</option>
+                                <option value="count">数量排序</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div id="genreList"></div>
@@ -3515,27 +3573,85 @@
             metaTubeActorApplyAvatarUrl(page, detail.id, name, url, "");
         });
 
-        $(document).on("click", "#btnActorMappingRefresh", function () {
-            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            var url = $.trim($("#txtActorMappingUrl", page).val() || "");
-            var status = $("#actorMappingStatus", page);
+        var MetaTubeDefaultActorMappingUrl = "https://github.com/jzdxjk/Jav-Actors-Mapping/raw/refs/heads/main/actor-mapping.xml";
+
+        function metaTubeActorMappingCloseModal() {
+            $(".metaTubeMappingModalHost").remove();
+        }
+
+        function metaTubeActorMappingRefreshUrl(page, url, statusEl) {
+            var status = $(statusEl);
             status.text("正在更新映射表…");
-            metaTubeActorApi("actors/mapping/refresh", { method: "POST", body: { url: url } }).then(function (result) {
+            return metaTubeActorApi("actors/mapping/refresh", { method: "POST", body: { url: url } }).then(function (result) {
                 if (!result || !result.ok) {
                     status.text("更新失败：" + ((result && result.message) || "未知错误"));
-                    return;
+                    return false;
                 }
                 status.text("已更新（" + result.count + " 个名字）");
-                $("#txtActorMappingUrl", page).val(result.url || "");
+                MetaTubeActorState.mappingUrl = result.url || url || "";
+                $(".metaTubeMappingUrlInput").val(result.url || url || "");
                 return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
-                    config.ActorMappingUrl = result.url || "";
+                    config.ActorMappingUrl = result.url || url || "";
                     return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
                 }).then(function () {
                     MetaTubeActorState.dup.scanned = false;
                     metaTubeActorLoad(page);
-                }).catch(function () { });
+                    return true;
+                }).catch(function () { return true; });
             }).catch(function (error) {
                 status.text("更新失败：" + (error && error.message ? error.message : String(error)));
+                return false;
+            });
+        }
+
+        $(document).on("click", "#btnActorMappingOpen", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var currentUrl = MetaTubeActorState.mappingUrl || MetaTubeDefaultActorMappingUrl;
+            var theme = metaTubeReadThemeColors();
+            metaTubeActorMappingCloseModal();
+            var modalHtml = '<div class="metaTubeMappingModalOverlay">' +
+                '<div class="metaTubeMappingModal" style="background:' + theme.bg + ';color:' + theme.fg + ';">' +
+                '<div class="metaTubeMappingModalHeader">' +
+                '<div class="metaTubeMappingModalTitle">更新演员映射</div>' +
+                '<button type="button" class="metaTubeAvatarModalClose metaTubeMappingModalClose" title="关闭">×</button>' +
+                '</div>' +
+                '<div class="metaTubeMappingModalBody">' +
+                '<input type="text" class="metaTubeSmartInput metaTubeMappingUrlInput" value="' + metaTubeSmartEsc(currentUrl) + '" placeholder="' + metaTubeSmartEsc(MetaTubeDefaultActorMappingUrl) + '"/>' +
+                '<div class="metaTubeMappingModalStatus fieldDescription"></div>' +
+                '<div class="metaTubeMappingModalActions">' +
+                '<button type="button" class="metaTubeSmartAction metaTubeMappingDefaultBtn">默认</button>' +
+                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeMappingConfirmBtn">确认</button>' +
+                '</div></div></div></div>';
+            $('body').append('<div class="MetaTubeConfigurationPage metaTubeMappingModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '">' + modalHtml + '</div>');
+        });
+
+        $(document).on("click", ".metaTubeMappingModalClose", function () {
+            metaTubeActorMappingCloseModal();
+        });
+
+        $(document).on("click", ".metaTubeMappingModalOverlay", function (event) {
+            if (event.target === this) { metaTubeActorMappingCloseModal(); }
+        });
+
+        $(document).on("click", ".metaTubeMappingDefaultBtn", function () {
+            var page = $('.MetaTubeConfigurationPage').filter(function () { return !$(this).hasClass('metaTubeMappingModalHost'); })[0];
+            var host = $(this).closest('.metaTubeMappingModalHost');
+            $(".metaTubeMappingUrlInput", host).val(MetaTubeDefaultActorMappingUrl);
+            metaTubeActorMappingRefreshUrl(page, MetaTubeDefaultActorMappingUrl, $(".metaTubeMappingModalStatus", host)).then(function (ok) {
+                if (ok) { setTimeout(metaTubeActorMappingCloseModal, 900); }
+            });
+        });
+
+        $(document).on("click", ".metaTubeMappingConfirmBtn", function () {
+            var page = $('.MetaTubeConfigurationPage').filter(function () { return !$(this).hasClass('metaTubeMappingModalHost'); })[0];
+            var host = $(this).closest('.metaTubeMappingModalHost');
+            var url = $.trim($(".metaTubeMappingUrlInput", host).val() || "");
+            if (!/^https?:\/\//i.test(url)) {
+                $(".metaTubeMappingModalStatus", host).text("请输入有效的 http/https 地址");
+                return;
+            }
+            metaTubeActorMappingRefreshUrl(page, url, $(".metaTubeMappingModalStatus", host)).then(function (ok) {
+                if (ok) { setTimeout(metaTubeActorMappingCloseModal, 900); }
             });
         });
 
@@ -3709,8 +3825,8 @@
                 loadGenreSection(page);
                 loadAboutInfo(page);
                 initSmartCollections(page, config);
-                $('#txtActorMappingUrl', page).val(config.ActorMappingUrl || '').change();
                 initActorSection(page);
+                MetaTubeActorState.mappingUrl = config.ActorMappingUrl || "";
             });
         };
 
@@ -3748,13 +3864,13 @@
         });
 
         var MetaTubeGenreCategoryLabels = {
-            appearance: "外观",
-            position: "体位",
-            role: "角色",
-            story: "剧情",
-            scene: "场景",
-            relationship: "关系",
-            meta: "元数据"
+            meta: "影片属性",
+            relationship: "人物关系",
+            role: "角色设定",
+            appearance: "外貌身材",
+            scene: "情境场所",
+            story: "故事剧情",
+            position: "性交体位"
         };
 
         var MetaTubeGenreCategoryColors = {
@@ -3882,10 +3998,8 @@
                     ' <span class="metaTubeGenreCount">' + groups[key].length + '</span></div>');
                 html.push('<div class="metaTubeGenreList">');
                 groups[key].forEach(function (tag) {
-                    var color = MetaTubeGenreCategoryColors[tag.category] || "#b9b9b9";
                     var label = MetaTubeGenreCategoryLabels[tag.category] || tag.category;
                     html.push('<div class="metaTubeGenreRow" title="' + metaTubeGenreEscape(label) + '">' +
-                        '<span class="metaTubeGenreDot" style="background:' + color + '"></span>' +
                         '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                         '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
                         '</div>');
@@ -3905,7 +4019,6 @@
             });
             var customHtml = custom.map(function (tag) {
                 return '<div class="metaTubeGenreRow">' +
-                    '<span class="metaTubeGenreDot" style="background:#b9b9b9"></span>' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                     '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
                     '</div>';
@@ -4129,7 +4242,6 @@
                 config.ActorRawSubstitutionTable = $('#txtActorRawSubstitutionTable', form).val();
                 config.EnableGenreSubstitution = $('#chkEnableGenreSubstitution', form).prop('checked');
                 config.GenreRawSubstitutionTable = $('#txtGenreRawSubstitutionTable', form).val();
-                config.ActorMappingUrl = $.trim($('#txtActorMappingUrl', form).val() || "");
                 var serverSmartState = metaTubeSmartParse(config.SmartCollections);
                 metaTubeSmartMergeRuntime(MetaTubeSmartState, serverSmartState);
                 config.SmartCollections = JSON.stringify(MetaTubeSmartState);
