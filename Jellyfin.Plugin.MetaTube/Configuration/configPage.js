@@ -2516,8 +2516,10 @@ define([], function () {
                     ' <span class="metaTubeGenreCount">' + groups[key].length + '</span></div>');
                 html.push('<div class="metaTubeGenreList">');
                 groups[key].forEach(function (tag) {
+                    var color = MetaTubeGenreCategoryColors[tag.category] || "#b9b9b9";
                     var label = MetaTubeGenreCategoryLabels[tag.category] || tag.category;
                     html.push('<div class="metaTubeGenreRow" title="' + metaTubeGenreEscape(label) + '">' +
+                        '<span class="metaTubeGenreDot" style="background:' + color + '"></span>' +
                         '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                         '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
                         '</div>');
@@ -2537,6 +2539,7 @@ define([], function () {
             });
             var customHtml = custom.map(function (tag) {
                 return '<div class="metaTubeGenreRow">' +
+                    '<span class="metaTubeGenreDot" style="background:#b9b9b9"></span>' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
                     '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
                     '</div>';
