@@ -554,7 +554,7 @@ define([], function () {
             meta: "#b9b9b9"
         };
 
-        var MetaTubeGenreState = { tags: [], unmapped: [], decisions: [], loaded: false };
+        var MetaTubeGenreState = { tags: [], customTags: [], unmapped: [], decisions: [], loaded: false };
 
         function metaTubeGenreFavorites() {
             try {
@@ -595,7 +595,7 @@ define([], function () {
         }
 
         function metaTubeGenreFirstChar(name) {
-            return "流派";
+            return "内置流派";
         }
 
         function metaTubeGenreSortCompare(a, b) {
@@ -700,6 +700,21 @@ define([], function () {
             var used = MetaTubeGenreState.tags.filter(function (tag) { return tag.count > 0; }).length;
             $('#genreSummary', page).text(used + " 个使用中 / " + MetaTubeGenreState.tags.length + " 个标签");
 
+            var custom = (MetaTubeGenreState.customTags || []).slice().sort(function (a, b) {
+                return metaTubeGenreSortCompare(a.name, b.name);
+            });
+            var customHtml = custom.map(function (tag) {
+                return '<div class="metaTubeGenreRow">' +
+                    '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
+                    '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
+                    '<button class="metaTubeGenreDeleteCustom" type="button" title="删除自定义标签" data-tag="' +
+                    metaTubeGenreEscape(tag.name) + '">🗑</button>' +
+                    '</div>';
+            });
+            $('#genreCustomList', page).html(customHtml.length
+                ? '<div class="metaTubeGenreList">' + customHtml.join("") + '</div>'
+                : '<div class="fieldDescription">暂无自定义流派</div>');
+
             var unmappedHtml = [];
             (MetaTubeGenreState.unmapped || []).forEach(function (item) {
                 var options = ['<option value="">（选择规范标签）</option>'];
@@ -707,11 +722,13 @@ define([], function () {
                     options.push('<option value="' + metaTubeGenreEscape(tag.name) + '">' +
                         metaTubeGenreEscape(tag.name) + '</option>');
                 });
+                options.push('<option value="__custom__">自定义标签…</option>');
                 unmappedHtml.push('<div class="metaTubeGenreUnmappedRow" data-source="' +
                     metaTubeGenreEscape(item.raw_genre) + '">' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + '</span>' +
                     '<span class="metaTubeGenreCount">×' + item.count + '</span>' +
                     '<select class="metaTubeGenreDecisionTag" is="emby-select">' + options.join("") + '</select>' +
+                    '<input class="metaTubeGenreCustomTag" is="emby-input" type="text" placeholder="输入自定义标签" style="display:none"/>' +
                     '<button class="raised button-submit metaTubeGenreDecide" type="button">合并</button>' +
                     '<button class="raised button-submit metaTubeGenreExclude" type="button">抛弃</button>' +
                     '</div>');
@@ -776,6 +793,7 @@ define([], function () {
         function loadGenreSection(page) {
             return metaTubeGenreRequest(page, "GET", "/v1/genres").then(function (data) {
                 MetaTubeGenreState.tags = data.tags || [];
+                MetaTubeGenreState.customTags = data.custom_tags || [];
                 MetaTubeGenreState.unmapped = data.unmapped || [];
                 MetaTubeGenreState.decisions = data.decisions || [];
                 MetaTubeGenreState.loaded = true;
@@ -785,6 +803,7 @@ define([], function () {
                     metaTubeGenreEscape(error.message || String(error)) + '</div>');
                 $('#genreUnmappedList', page).html("");
                 $('#genreDecisionsList', page).html("");
+                $('#genreCustomList', page).html("");
             });
         }
 
@@ -806,16 +825,49 @@ define([], function () {
             renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
+        $(document).on("change", ".metaTubeGenreDecisionTag", function () {
+            var row = $(this).closest('.metaTubeGenreUnmappedRow');
+            var isCustom = $(this).val() === "__custom__";
+            row.find(".metaTubeGenreCustomTag").toggle(isCustom);
+            if (isCustom) {
+                row.find(".metaTubeGenreCustomTag").trigger("focus");
+            }
+        });
+
         $(document).on("click", ".metaTubeGenreDecide", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             var row = $(this).closest('.metaTubeGenreUnmappedRow');
-            var tag = row.find(".metaTubeGenreDecisionTag").val();
+            var selected = row.find(".metaTubeGenreDecisionTag").val();
+            var tag = selected;
+            if (selected === "__custom__") {
+                tag = ($.trim(row.find(".metaTubeGenreCustomTag").val()) || "");
+                if (!tag) {
+                    row.find(".metaTubeGenreCustomTag").trigger("focus");
+                    return;
+                }
+            }
             if (!tag) {
                 return;
             }
             metaTubeGenreRequest(page, "PUT", "/v1/genres/decisions",
                 { source: row.attr("data-source"), tag: tag })
                 .then(function () { return loadGenreSection(page); });
+        });
+
+        $(document).on("click", ".metaTubeGenreDeleteCustom", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var name = $(this).attr("data-tag");
+            var sources = (MetaTubeGenreState.decisions || []).filter(function (item) {
+                return item.tag === name;
+            });
+            var chain = Promise.resolve();
+            sources.forEach(function (item) {
+                chain = chain.then(function () {
+                    return metaTubeGenreRequest(page, "DELETE",
+                        "/v1/genres/decisions?source=" + encodeURIComponent(item.source_genre));
+                });
+            });
+            chain.then(function () { return loadGenreSection(page); });
         });
 
         $(document).on("click", ".metaTubeGenreExclude", function () {
