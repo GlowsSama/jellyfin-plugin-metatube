@@ -256,7 +256,7 @@
             return;
         }
         var css = [
-            ".metaTubeLibPanel{--mt-card-bg:rgba(0,0,0,.035);--mt-card-bg-hover:rgba(0,0,0,.075);--mt-card-border:rgba(0,0,0,.1);--mt-avatar-bg:rgba(0,0,0,.07);box-sizing:border-box;display:none;inset:0;overflow-y:auto;padding:9em 3.3% 2.5em;position:absolute;color:inherit;}",
+            ".metaTubeLibPanel{--mt-card-bg:rgba(0,0,0,.035);--mt-card-bg-hover:rgba(0,0,0,.075);--mt-card-border:rgba(0,0,0,.1);--mt-avatar-bg:rgba(0,0,0,.07);box-sizing:border-box;display:none;inset:0;overflow-y:auto;padding:9em 10% 2.5em;padding-left:clamp(10%,calc(10% + (100vw - 1200px) * 0.27),20%);padding-right:clamp(10%,calc(10% + (100vw - 1200px) * 0.27),20%);position:absolute;color:inherit;}",
             "html.theme-dark .metaTubeLibPanel{--mt-card-bg:rgba(255,255,255,.055);--mt-card-bg-hover:rgba(255,255,255,.1);--mt-card-border:rgba(255,255,255,.13);--mt-avatar-bg:rgba(255,255,255,.11);}",
             ".metaTubeLibPanel.is-active{display:block;}",
             ".metaTubeLibPanel *{box-sizing:border-box;}",
@@ -273,7 +273,7 @@
             ".mtLibToggle{align-items:center;display:inline-flex;font-size:.95em;gap:.4em;opacity:.9;}",
             ".mtLibPagerRow{align-items:center;display:flex;flex-wrap:wrap;gap:.55em;margin:0 0 1em;}",
             ".mtLibPagerInfo{font-size:.85em;opacity:.65;}",
-            ".mtLibActorGrid{display:grid;gap:1.3em;grid-template-columns:repeat(auto-fill,minmax(14.1em,1fr));}",
+            ".mtLibActorGrid{display:grid;gap:1.3em;grid-template-columns:repeat(6,minmax(0,1fr));}",
             ".mtLibActorCard{align-items:center;background:var(--mt-card-bg);border:1px solid var(--mt-card-border);border-radius:21px;cursor:pointer;display:flex;flex-direction:column;gap:.68em;padding:1.35em .75em 1.13em;text-align:center;transition:background-color .15s ease,border-color .15s ease;}",
             ".mtLibActorCard:hover{background:var(--mt-card-bg-hover);border-color:rgba(115,87,200,.55);}",
             ".mtLibActorAvatar{background:var(--mt-avatar-bg);border-radius:50%;height:9.3em;object-fit:cover;object-position:50% 25%;width:9.3em;}",
@@ -316,7 +316,7 @@
         }
         return {
             page: 0,
-            pageSize: 48,
+            pageSize: 60,
             query: "",
             sort: "count",
             actressOnly: actressOnly,
