@@ -834,18 +834,12 @@ define([], function () {
                     '<label class="metaTubeSmartToggle" title="启用"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/></label>' +
                     '</div>' +
                     '<div class="metaTubeSmartCardMeta">' + metaHtml + '</div>' +
-                    '<div class="metaTubeSmartCardFooter">' +
                     '<div class="metaTubeSmartCardActions">' +
+                    (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">同步</button>' +
-                    (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
-                    '</div>' +
-                    '<button type="button" class="metaTubeSmartMenuToggle" title="操作" aria-label="操作">' +
-                    '<svg class="metaTubeSmartMenuDots" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' +
-                    '<svg class="metaTubeSmartMenuClose" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>' +
-                    '</button>' +
                     '</div></div>';
             }).join("");
             list.html('<div class="metaTubeSmartGrid">' + html + '</div>');
@@ -1011,23 +1005,6 @@ define([], function () {
         $(document).on("click", "#btnSmartCollectionAdd", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             metaTubeSmartOpenEditor(page, "");
-        });
-
-        $(document).on("click", ".metaTubeSmartMenuToggle", function (event) {
-            event.stopPropagation();
-            var card = $(this).closest('.metaTubeSmartCard');
-            var open = card.hasClass('isMenuOpen');
-            card.closest('.MetaTubeConfigurationPage').find('.metaTubeSmartCard.isMenuOpen').removeClass('isMenuOpen');
-            if (!open) { card.addClass('isMenuOpen'); }
-        });
-
-        $(document).on("click", ".metaTubeSmartCardActions button", function () {
-            $(this).closest('.metaTubeSmartCard').removeClass('isMenuOpen');
-        });
-
-        $(document).on("click", function (event) {
-            if ($(event.target).closest('.metaTubeSmartCardFooter').length) { return; }
-            $(event.target).closest('.MetaTubeConfigurationPage').find('.metaTubeSmartCard.isMenuOpen').removeClass('isMenuOpen');
         });
 
         $(document).on("click", ".metaTubeSmartEdit", function () {

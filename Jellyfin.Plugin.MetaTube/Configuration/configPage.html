@@ -488,19 +488,21 @@
         }.MetaTubeConfigurationPage .metaTubeSmartCardRuleCount {
             font-size: 0.8em;
             opacity: 0.7;
-        }.MetaTubeConfigurationPage .metaTubeSmartCardFooter {
+        }.MetaTubeConfigurationPage .metaTubeSmartCardActions {
             align-items: center;
             display: flex;
-            gap: 0.35em;
-            justify-content: flex-end;
-            margin-top: auto;
-            padding-top: 0.55em;
-        }.MetaTubeConfigurationPage .metaTubeSmartCardActions {
-            display: none;
             flex-wrap: nowrap;
             gap: 0.3em;
-        }.MetaTubeConfigurationPage .metaTubeSmartCard.isMenuOpen .metaTubeSmartCardActions {
-            display: flex;
+            justify-content: flex-end;
+            margin-top: auto;
+            opacity: 0;
+            padding-top: 0.55em;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }.MetaTubeConfigurationPage .metaTubeSmartCard:hover .metaTubeSmartCardActions,
+        .MetaTubeConfigurationPage .metaTubeSmartCard:focus-within .metaTubeSmartCardActions {
+            opacity: 1;
+            pointer-events: auto;
         }.MetaTubeConfigurationPage .metaTubeSmartCardActions .metaTubeSmartAction {
             align-items: center;
             display: inline-flex;
@@ -508,33 +510,6 @@
             height: 2.2em;
             padding: 0 0.45em;
             white-space: nowrap;
-        }.MetaTubeConfigurationPage .metaTubeSmartMenuToggle {
-            align-items: center;
-            background: transparent;
-            border: 1px solid rgba(128, 128, 128, 0.55);
-            border-radius: 6px;
-            color: inherit;
-            cursor: pointer;
-            display: inline-flex;
-            flex: 0 0 auto;
-            height: 1.72em;
-            justify-content: center;
-            line-height: 1;
-            min-width: 2.5em;
-            opacity: 0.85;
-            padding: 0 0.3em;
-        }.MetaTubeConfigurationPage .metaTubeSmartMenuToggle:hover {
-            background: rgba(128, 128, 128, 0.15);
-            opacity: 1;
-        }.MetaTubeConfigurationPage .metaTubeSmartMenuToggle svg {
-            display: block;
-            fill: currentColor;
-        }.MetaTubeConfigurationPage .metaTubeSmartMenuToggle .metaTubeSmartMenuClose {
-            display: none;
-        }.MetaTubeConfigurationPage .metaTubeSmartCard.isMenuOpen .metaTubeSmartMenuToggle .metaTubeSmartMenuDots {
-            display: none;
-        }.MetaTubeConfigurationPage .metaTubeSmartCard.isMenuOpen .metaTubeSmartMenuToggle .metaTubeSmartMenuClose {
-            display: block;
         }.MetaTubeConfigurationPage .metaTubeSmartAction {
             background: transparent;
             border: 1px solid rgba(128, 128, 128, 0.45);
@@ -1937,18 +1912,12 @@
                     '<label class="metaTubeSmartToggle" title="启用"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/></label>' +
                     '</div>' +
                     '<div class="metaTubeSmartCardMeta">' + metaHtml + '</div>' +
-                    '<div class="metaTubeSmartCardFooter">' +
                     '<div class="metaTubeSmartCardActions">' +
+                    (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">同步</button>' +
-                    (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
-                    '</div>' +
-                    '<button type="button" class="metaTubeSmartMenuToggle" title="操作" aria-label="操作">' +
-                    '<svg class="metaTubeSmartMenuDots" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' +
-                    '<svg class="metaTubeSmartMenuClose" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>' +
-                    '</button>' +
                     '</div></div>';
             }).join("");
             list.html('<div class="metaTubeSmartGrid">' + html + '</div>');
@@ -2114,23 +2083,6 @@
         $(document).on("click", "#btnSmartCollectionAdd", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             metaTubeSmartOpenEditor(page, "");
-        });
-
-        $(document).on("click", ".metaTubeSmartMenuToggle", function (event) {
-            event.stopPropagation();
-            var card = $(this).closest('.metaTubeSmartCard');
-            var open = card.hasClass('isMenuOpen');
-            card.closest('.MetaTubeConfigurationPage').find('.metaTubeSmartCard.isMenuOpen').removeClass('isMenuOpen');
-            if (!open) { card.addClass('isMenuOpen'); }
-        });
-
-        $(document).on("click", ".metaTubeSmartCardActions button", function () {
-            $(this).closest('.metaTubeSmartCard').removeClass('isMenuOpen');
-        });
-
-        $(document).on("click", function (event) {
-            if ($(event.target).closest('.metaTubeSmartCardFooter').length) { return; }
-            $(event.target).closest('.MetaTubeConfigurationPage').find('.metaTubeSmartCard.isMenuOpen').removeClass('isMenuOpen');
         });
 
         $(document).on("click", ".metaTubeSmartEdit", function () {
