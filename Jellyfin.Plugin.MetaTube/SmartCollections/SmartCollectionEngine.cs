@@ -28,6 +28,7 @@ public static class SmartCollectionEngine
     };
 
     private static readonly SemaphoreSlim SyncGate = new(1, 1);
+    private static readonly object TimerLock = new();
 
     private static ILibraryManager _libraryManager;
     private static ICollectionManager _collectionManager;
@@ -163,13 +164,16 @@ public static class SmartCollectionEngine
             return;
         }
 
-        if (_timer == null)
+        lock (TimerLock)
         {
-            _timer = new Timer(_ => _ = Task.Run(() => SyncAllAsync(CancellationToken.None)),
-                null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        }
+            if (_timer == null)
+            {
+                _timer = new Timer(_ => _ = Task.Run(() => SyncAllAsync(CancellationToken.None)),
+                    null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            }
 
-        _timer.Change(delay, Timeout.InfiniteTimeSpan);
+            _timer.Change(delay, Timeout.InfiniteTimeSpan);
+        }
     }
 
     public static async Task SyncAllAsync(CancellationToken cancellationToken)
@@ -590,7 +594,23 @@ public static class SmartCollectionEngine
 #endif
         }
 
+#if __EMBY__
+        HashSet<string> previous = null;
+        try
+        {
+            var existingChildren = collection.GetChildren(new InternalItemsQuery()) ?? Array.Empty<BaseItem>();
+            previous = new HashSet<string>(
+                existingChildren.Where(child => child != null).Select(GetItemKey),
+                StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+        }
+
+        previous ??= new HashSet<string>(definition.ItemIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+#else
         var previous = new HashSet<string>(definition.ItemIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+#endif
         var current = new HashSet<string>(targetKeys, StringComparer.OrdinalIgnoreCase);
         var added = matched.Where(candidate => !previous.Contains(candidate.Key)).ToList();
         var removedKeys = previous.Where(key => !current.Contains(key)).ToList();

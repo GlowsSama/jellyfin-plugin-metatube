@@ -108,7 +108,11 @@ public class PluginConfiguration : BasePluginConfiguration
     [Description("自动缓存媒体库的演员、流派、标签数据，打开媒体库标签页时直接读取本地缓存。")]
     [Browsable(false)]
 #endif
-    public bool EnableLibraryCache { get; set; } = true;
+    public bool EnableLibraryCache
+    {
+        get => true;
+        set { }
+    }
 
 #if __EMBY__
     [DisplayName("智能收藏")]

@@ -52,9 +52,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         LibraryCacheService.Start();
         ActorMergeService.Initialize(libraryManager, message => logger.Info(message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
-        libraryManager.ItemAdded += OnLibraryItemAdded;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
         libraryManager.ItemRemoved += OnLibraryItemChanged;
+        userDataManager.UserDataSaved += OnUserDataSaved;
     }
 
     // 旧版本用 BasePluginSimpleUI 把配置存在 MetaTube.json；换成 BasePlugin<T> 后是 XML 文件，
@@ -173,6 +173,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             if (args?.Item is Video)
             {
                 SmartCollectionEngine.OnLibraryChanged();
+#if __EMBY__
+                LibraryCacheService.OnItemAdded();
+#endif
             }
         }
         catch
@@ -181,7 +184,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     }
 
 #if __EMBY__
-    private static void OnLibraryItemAdded(object sender, ItemChangeEventArgs args)
+    private static void OnUserDataSaved(object sender, UserDataSaveEventArgs args)
     {
         try
         {

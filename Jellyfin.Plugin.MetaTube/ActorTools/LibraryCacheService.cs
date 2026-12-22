@@ -632,7 +632,7 @@ internal static class LibraryCacheService
                         allowedIds = new HashSet<long>();
                     }
 
-                    var visible = allowedIds.Count == 0 || folderIds.Any(id => allowedIds.Contains(id));
+                    var visible = allowedIds.Count > 0 && folderIds.Any(id => allowedIds.Contains(id));
                     if (!visible || !allAccByUser.TryGetValue(uid, out var allAcc))
                     {
                         continue;
@@ -670,7 +670,7 @@ internal static class LibraryCacheService
                 snapshot.Tags[key] = BuildGenres(acc.TagCounts, tagIds);
             }
 
-            if (allAccByUser.TryGetValue(uid, out var allAcc))
+            if (folders.Count > 0 && allAccByUser.TryGetValue(uid, out var allAcc))
             {
                 var allKey = CacheKey(uid, string.Empty);
                 snapshot.Actors[allKey] = BuildActors(allAcc, uid, personByName);

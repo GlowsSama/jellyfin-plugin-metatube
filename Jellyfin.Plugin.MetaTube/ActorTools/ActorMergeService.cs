@@ -106,12 +106,23 @@ public static class ActorMergeService
                 };
                 Log("演员合并异常: " + exception);
             }
+
+            try
+            {
+                SaveResult(result);
+            }
             finally
             {
                 Interlocked.Exchange(ref _busy, 0);
             }
 
-            SaveResult(result);
+            try
+            {
+                OnConfigurationUpdated();
+            }
+            catch
+            {
+            }
         });
     }
 
@@ -174,6 +185,7 @@ public static class ActorMergeService
         }) ?? Array.Empty<BaseItem>();
 
         var updatedCount = 0;
+        var failedCount = 0;
         foreach (var item in items)
         {
             try
@@ -215,8 +227,18 @@ public static class ActorMergeService
             }
             catch (Exception exception)
             {
+                failedCount++;
                 Log("更新影片演员失败 | " + item.Name + " | " + exception.Message);
             }
+        }
+
+        if (failedCount > 0)
+        {
+            result.Ok = false;
+            result.UpdatedItems = updatedCount;
+            result.Message = $"有 {failedCount} 部影片更新失败，已保留源演员「{remove.Name}」";
+            Log("演员合并中止 | " + result.Message);
+            return Task.FromResult(result);
         }
 
         try

@@ -956,7 +956,17 @@ public class ActorApiService : IService, IRequiresRequest
     private static List<BaseItem> FilterScopedItems(ILibraryManager libraryManager, User user, string parentId,
         List<BaseItem> allItems)
     {
+        if (user == null)
+        {
+            return new List<BaseItem>();
+        }
+
         var allowedFolders = GetVisibleLibraryFolders(libraryManager, user);
+        if (allowedFolders == null || allowedFolders.Count == 0)
+        {
+            return new List<BaseItem>();
+        }
+
         var allowedIds = new HashSet<long>(allowedFolders.Select(folder => folder.InternalId));
         long libraryId = 0;
         if (!string.IsNullOrWhiteSpace(parentId))
@@ -996,6 +1006,11 @@ public class ActorApiService : IService, IRequiresRequest
 
     internal static List<BaseItem> GetVisibleLibraryFolders(ILibraryManager libraryManager, User user)
     {
+        if (user == null || user.Policy == null)
+        {
+            return new List<BaseItem>();
+        }
+
         var root = libraryManager.GetUserRootFolder();
         var folders = root.GetChildren(new InternalItemsQuery { IsFolder = true })?.ToList() ?? new List<BaseItem>();
         ActorRuntime.WriteLog($"演员索引 | rootChildren={folders.Count} | user={user?.Name} | allFolders={user?.Policy?.EnableAllFolders} | enabled={(user?.Policy?.EnabledFolders == null ? 0 : user.Policy.EnabledFolders.Length)}");
@@ -1017,7 +1032,7 @@ public class ActorApiService : IService, IRequiresRequest
             }
         }
 
-        if (user == null || user.Policy == null || user.Policy.EnableAllFolders)
+        if (user.Policy.EnableAllFolders)
         {
             return folders;
         }

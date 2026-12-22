@@ -89,10 +89,16 @@ public static class ActorNameMapping
         IEnumerable<string> extraAliases = null)
     {
         var state = Parse(configuration?.ActorAliasMappings);
-        var group = FindGroup(state, newName) ?? FindGroup(state, oldName);
+        var targetName = (newName ?? string.Empty).Trim();
+        var matchedGroups = state.Groups.Where(candidate =>
+            Matches(candidate.Name, newName) ||
+            (candidate.Aliases ?? new List<string>()).Any(alias => Matches(alias, newName)) ||
+            Matches(candidate.Name, oldName) ||
+            (candidate.Aliases ?? new List<string>()).Any(alias => Matches(alias, oldName))).ToList();
+        var group = matchedGroups.FirstOrDefault();
         if (group == null)
         {
-            group = new AliasGroup { Name = newName };
+            group = new AliasGroup { Name = targetName };
             state.Groups.Add(group);
         }
 
@@ -105,7 +111,7 @@ public static class ActorNameMapping
             }
 
             var trimmed = alias.Trim();
-            if (Matches(trimmed, newName))
+            if (Matches(trimmed, targetName))
             {
                 return;
             }
@@ -116,14 +122,18 @@ public static class ActorNameMapping
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(group.Name))
+        foreach (var matched in matchedGroups)
         {
-            AddAlias(group.Name);
-        }
+            AddAlias(matched.Name);
+            foreach (var alias in matched.Aliases ?? new List<string>())
+            {
+                AddAlias(alias);
+            }
 
-        foreach (var alias in group.Aliases ?? new List<string>())
-        {
-            AddAlias(alias);
+            if (!ReferenceEquals(matched, group))
+            {
+                state.Groups.Remove(matched);
+            }
         }
 
         AddAlias(oldName);
@@ -135,7 +145,7 @@ public static class ActorNameMapping
             }
         }
 
-        group.Name = newName.Trim();
+        group.Name = targetName;
         group.Aliases = aliases;
 
         if (configuration != null)

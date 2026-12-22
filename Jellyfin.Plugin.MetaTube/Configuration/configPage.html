@@ -2609,6 +2609,30 @@
             saveSmartCollections(page);
         });
 
+        $(document).on("click", ".metaTubeSmartDeleteDraft", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            if (!draft.existing) {
+                MetaTubeSmartDraft = null;
+                metaTubeSmartRenderEditor(page);
+                return;
+            }
+            var item = MetaTubeSmartState.items.filter(function (x) { return x.id === draft.id; })[0];
+            if (!item) {
+                MetaTubeSmartDraft = null;
+                metaTubeSmartRenderEditor(page);
+                return;
+            }
+            if (!window.confirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。')) { return; }
+            MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== draft.id; });
+            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            MetaTubeSmartDraft = null;
+            metaTubeSmartRenderEditor(page);
+            renderSmartCollections(page);
+            saveSmartCollections(page);
+        });
+
         $(document).on("change", ".metaTubeSmartEnabled", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
