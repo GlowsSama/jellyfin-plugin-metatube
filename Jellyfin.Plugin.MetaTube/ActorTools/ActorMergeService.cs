@@ -313,6 +313,19 @@ public static class ActorMergeService
             {
                 Interlocked.Exchange(ref _writingState, 0);
             }
+#if __EMBY__
+            if (result?.Ok == true)
+            {
+                try
+                {
+                    ActorApiService.ClearCache();
+                    LibraryCacheService.ScheduleRefresh(TimeSpan.FromSeconds(1));
+                }
+                catch
+                {
+                }
+            }
+#endif
         }
         catch (Exception exception)
         {

@@ -773,9 +773,16 @@ internal static class LibraryCacheService
             }
 
             var hasImage = false;
+            var imageTag = string.Empty;
             try
             {
                 hasImage = personItem.HasImage(ImageType.Primary, 0);
+                var imageInfo = personItem.GetImageInfo(ImageType.Primary, 0);
+                if (imageInfo != null)
+                {
+                    imageTag = imageInfo.DateModified.ToUnixTimeSeconds()
+                        .ToString(CultureInfo.InvariantCulture);
+                }
             }
             catch
             {
@@ -793,7 +800,8 @@ internal static class LibraryCacheService
                 Name = pair.Key,
                 Count = pair.Value,
                 Plays = plays,
-                HasImage = hasImage
+                HasImage = hasImage,
+                ImageTag = imageTag
             });
         }
 
