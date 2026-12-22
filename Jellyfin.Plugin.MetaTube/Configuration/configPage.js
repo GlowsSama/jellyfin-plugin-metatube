@@ -803,7 +803,7 @@ define([], function () {
         function renderSmartCollections(page) {
             var list = $('#smartCollectionList', page);
             if (!list.length) { return; }
-            var items = MetaTubeSmartState.items || [];
+            var items = metaTubeSmartVisibleItems();
             $('#smartCollectionSummary', page).text(items.length ? ("共 " + items.length + " 个智能收藏") : "");
             if (!items.length) {
                 list.html('<div class="fieldDescription">还没有智能收藏，点击「新建智能收藏」创建规则。</div>');
@@ -950,6 +950,10 @@ define([], function () {
             return MetaTubeSmartState.items.filter(function (item) { return item.id === id; })[0] || null;
         }
 
+        function metaTubeSmartNormalizeUserId(value) {
+            return String(value || "").replace(/[^0-9a-fA-F]/g, "").toLowerCase();
+        }
+
         function metaTubeSmartCurrentUserId() {
             try {
                 if (window.ApiClient && ApiClient.getCurrentUserId) {
@@ -958,6 +962,14 @@ define([], function () {
             } catch (e) {
             }
             return "";
+        }
+
+        function metaTubeSmartVisibleItems() {
+            var current = metaTubeSmartNormalizeUserId(metaTubeSmartCurrentUserId());
+            return (MetaTubeSmartState.items || []).filter(function (item) {
+                var owner = metaTubeSmartNormalizeUserId(item.userId);
+                return !owner || !current || owner === current;
+            });
         }
 
         function metaTubeSmartOpenEditor(page, id) {

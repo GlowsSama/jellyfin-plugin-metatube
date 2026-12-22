@@ -502,25 +502,27 @@
         }.MetaTubeConfigurationPage .metaTubeSmartCard.isMenuOpen .metaTubeSmartCardActions {
             display: flex;
         }.MetaTubeConfigurationPage .metaTubeSmartCardActions .metaTubeSmartAction {
+            align-items: center;
+            display: inline-flex;
             font-size: 0.78em;
-            padding: 0.22em 0.45em;
+            height: 2.2em;
+            padding: 0 0.45em;
             white-space: nowrap;
         }.MetaTubeConfigurationPage .metaTubeSmartMenuToggle {
             align-items: center;
             background: transparent;
             border: 1px solid rgba(128, 128, 128, 0.55);
-            border-radius: 50%;
+            border-radius: 6px;
             color: inherit;
             cursor: pointer;
             display: inline-flex;
             flex: 0 0 auto;
-            font-size: 1em;
-            height: 2em;
+            height: 1.72em;
             justify-content: center;
             line-height: 1;
+            min-width: 2.5em;
             opacity: 0.85;
-            padding: 0;
-            width: 2em;
+            padding: 0 0.3em;
         }.MetaTubeConfigurationPage .metaTubeSmartMenuToggle:hover {
             background: rgba(128, 128, 128, 0.15);
             opacity: 1;
@@ -1904,7 +1906,7 @@
         function renderSmartCollections(page) {
             var list = $('#smartCollectionList', page);
             if (!list.length) { return; }
-            var items = MetaTubeSmartState.items || [];
+            var items = metaTubeSmartVisibleItems();
             $('#smartCollectionSummary', page).text(items.length ? ("共 " + items.length + " 个智能收藏") : "");
             if (!items.length) {
                 list.html('<div class="fieldDescription">还没有智能收藏，点击「新建智能收藏」创建规则。</div>');
@@ -2051,6 +2053,10 @@
             return MetaTubeSmartState.items.filter(function (item) { return item.id === id; })[0] || null;
         }
 
+        function metaTubeSmartNormalizeUserId(value) {
+            return String(value || "").replace(/[^0-9a-fA-F]/g, "").toLowerCase();
+        }
+
         function metaTubeSmartCurrentUserId() {
             try {
                 if (window.ApiClient && ApiClient.getCurrentUserId) {
@@ -2059,6 +2065,14 @@
             } catch (e) {
             }
             return "";
+        }
+
+        function metaTubeSmartVisibleItems() {
+            var current = metaTubeSmartNormalizeUserId(metaTubeSmartCurrentUserId());
+            return (MetaTubeSmartState.items || []).filter(function (item) {
+                var owner = metaTubeSmartNormalizeUserId(item.userId);
+                return !owner || !current || owner === current;
+            });
         }
 
         function metaTubeSmartOpenEditor(page, id) {
