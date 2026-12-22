@@ -216,25 +216,25 @@
             ".mtLibToggle{align-items:center;display:inline-flex;font-size:.95em;gap:.4em;opacity:.9;}",
             ".mtLibPagerRow{align-items:center;display:flex;flex-wrap:wrap;gap:.55em;margin:0 0 1em;}",
             ".mtLibPagerInfo{font-size:.85em;opacity:.65;}",
-            ".mtLibActorGrid{display:grid;gap:.85em;grid-template-columns:repeat(auto-fill,minmax(9.4em,1fr));}",
-            ".mtLibActorCard{align-items:center;background:var(--mt-card-bg);border:1px solid var(--mt-card-border);border-radius:14px;cursor:pointer;display:flex;flex-direction:column;gap:.45em;padding:.9em .5em .75em;text-align:center;transition:background-color .15s ease,border-color .15s ease;}",
+            ".mtLibActorGrid{display:grid;gap:1.3em;grid-template-columns:repeat(auto-fill,minmax(14.1em,1fr));}",
+            ".mtLibActorCard{align-items:center;background:var(--mt-card-bg);border:1px solid var(--mt-card-border);border-radius:21px;cursor:pointer;display:flex;flex-direction:column;gap:.68em;padding:1.35em .75em 1.13em;text-align:center;transition:background-color .15s ease,border-color .15s ease;}",
             ".mtLibActorCard:hover{background:var(--mt-card-bg-hover);border-color:rgba(115,87,200,.55);}",
-            ".mtLibActorAvatar{background:var(--mt-avatar-bg);border-radius:50%;height:6.2em;object-fit:cover;object-position:50% 25%;width:6.2em;}",
-            ".mtLibActorAvatarPlaceholder{align-items:center;background:var(--mt-avatar-bg);border-radius:50%;display:flex;font-size:2em;height:3.1em;justify-content:center;opacity:.7;width:3.1em;}",
-            ".mtLibActorName{-webkit-box-orient:vertical;-webkit-line-clamp:2;display:-webkit-box;font-size:.95em;font-weight:500;line-height:1.35;overflow:hidden;overflow-wrap:anywhere;}",
-            ".mtLibActorMeta{font-size:.78em;margin-top:auto;opacity:.55;}",
-            ".mtLibGenreSummary{font-size:.85em;opacity:.65;}",
-            ".mtLibGenreChips{display:flex;flex-wrap:wrap;gap:.48em;margin:.55em 0;}",
-            ".mtLibGenreChip{align-items:center;border:1px solid rgba(128,128,128,.42);border-radius:10px;display:inline-flex;font-size:.94em;gap:.5em;line-height:1.45;padding:.42em .8em;}",
+            ".mtLibActorAvatar{background:var(--mt-avatar-bg);border-radius:50%;height:9.3em;object-fit:cover;object-position:50% 25%;width:9.3em;}",
+            ".mtLibActorAvatarPlaceholder{align-items:center;background:var(--mt-avatar-bg);border-radius:50%;display:flex;font-size:3em;height:3.1em;justify-content:center;opacity:.7;width:3.1em;}",
+            ".mtLibActorName{-webkit-box-orient:vertical;-webkit-line-clamp:2;display:-webkit-box;font-size:1.43em;font-weight:500;line-height:1.35;overflow:hidden;overflow-wrap:anywhere;}",
+            ".mtLibActorMeta{font-size:1.17em;margin-top:auto;opacity:.55;}",
+            ".mtLibGenreSummary{font-size:1.1em;opacity:.65;}",
+            ".mtLibGenreChips{display:flex;flex-wrap:wrap;gap:.62em;margin:.72em 0;}",
+            ".mtLibGenreChip{align-items:center;border:1px solid rgba(128,128,128,.42);border-radius:13px;display:inline-flex;font-size:1.22em;gap:.65em;line-height:1.45;padding:.55em 1.04em;}",
             ".mtLibGenreChip.isClickable,.mtLibGenreRow.isClickable{cursor:pointer;}",
             ".mtLibGenreChip.isClickable:hover{filter:brightness(1.15);}",
             ".mtLibGenreChip .mtLibGenreName{flex:0 0 auto;}",
             ".mtLibGenreChip .mtLibGenreCount{font-size:.9em;opacity:.65;}",
-            ".mtLibGenreGroupTitle{font-size:1.02em;font-weight:600;margin:.8em 0 .3em;opacity:.85;}",
-            ".mtLibGenreList{display:grid;gap:.15em 1.35em;grid-template-columns:repeat(auto-fill,minmax(18.5em,1fr));}",
-            ".mtLibGenreRow{align-items:center;border-radius:8px;display:flex;gap:.5em;min-height:2.35em;padding:.35em .5em;}",
+            ".mtLibGenreGroupTitle{font-size:1.33em;font-weight:600;margin:1.04em 0 .39em;opacity:.85;}",
+            ".mtLibGenreList{display:grid;gap:.2em 1.75em;grid-template-columns:repeat(auto-fill,minmax(24em,1fr));}",
+            ".mtLibGenreRow{align-items:center;border-radius:10px;display:flex;gap:.65em;min-height:3.05em;padding:.46em .65em;}",
             ".mtLibGenreRow.isClickable:hover{background:rgba(128,128,128,.14);}",
-            ".mtLibGenreDot{border-radius:50%;flex:0 0 auto;height:.55em;width:.55em;}",
+            ".mtLibGenreDot{border-radius:50%;flex:0 0 auto;height:.72em;width:.72em;}",
             ".mtLibGenreName{flex:1;min-width:0;overflow-wrap:anywhere;}",
             ".mtLibGenreCount{font-variant-numeric:tabular-nums;opacity:.7;}",
             ".mtLibEmpty{opacity:.65;padding:.8em 0;}",
@@ -1105,9 +1105,17 @@
             var actorId = actorCard.getAttribute("data-id");
             if (actorId) {
                 var serverId = state.serverId || "";
-                var hash = "#!/item?id=" + encodeURIComponent(actorId) + (serverId ? "&serverId=" + encodeURIComponent(serverId) : "");
-                window.location.hash = hash;
-                window.location.reload();
+                if (window.Emby && Emby.Page && Emby.Page.showItem) {
+                    Emby.Page.showItem({
+                        Id: actorId,
+                        ServerId: serverId,
+                        Type: "Person",
+                        Name: actorCard.getAttribute("data-name") || ""
+                    });
+                } else {
+                    var hash = "#!/item?id=" + encodeURIComponent(actorId) + (serverId ? "&serverId=" + encodeURIComponent(serverId) : "");
+                    window.location.hash = hash;
+                }
             }
             return;
         }
@@ -1116,11 +1124,14 @@
             var genreId = genreEl.getAttribute("data-genre-id");
             if (genreId && state.parentId) {
                 var server = state.serverId || "";
-                var ghash = "#!/videos?serverId=" + encodeURIComponent(server) +
+                var gpath = "/videos?serverId=" + encodeURIComponent(server) +
                     "&parentId=" + encodeURIComponent(state.parentId) +
                     "&genreId=" + encodeURIComponent(genreId);
-                window.location.hash = ghash;
-                window.location.reload();
+                if (window.Emby && Emby.Page && Emby.Page.show) {
+                    Emby.Page.show(gpath);
+                } else {
+                    window.location.hash = "#!" + gpath;
+                }
             }
             return;
         }
@@ -1129,9 +1140,12 @@
             var tagId = tagEl.getAttribute("data-tag-id");
             if (tagId) {
                 var tserver = state.serverId || "";
-                var thash = "#!/item?id=" + encodeURIComponent(tagId) + (tserver ? "&serverId=" + encodeURIComponent(tserver) : "");
-                window.location.hash = thash;
-                window.location.reload();
+                if (window.Emby && Emby.Page && Emby.Page.showItem) {
+                    Emby.Page.showItem({ Id: tagId, ServerId: tserver, Type: "Tag" });
+                } else {
+                    var thash = "#!/item?id=" + encodeURIComponent(tagId) + (tserver ? "&serverId=" + encodeURIComponent(tserver) : "");
+                    window.location.hash = thash;
+                }
             }
         }
     });
