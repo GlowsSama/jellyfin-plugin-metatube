@@ -220,7 +220,7 @@ public static class ActorMappingStore
         request.Headers.TryAddWithoutValidation("User-Agent", "MetaTube-Plugin");
         using var response = await Http.SendAsync(request).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var tempPath = _filePath + ".tmp";
+        var tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
         using (var file = File.Create(tempPath))
         {
@@ -285,6 +285,12 @@ public static class ActorMappingStore
         var actorElement = doc.Root?.Element("actor");
         if (actorElement == null)
         {
+            lock (Gate)
+            {
+                _byName = map;
+                _loadedFileWriteTime = File.GetLastWriteTimeUtc(path);
+            }
+
             return;
         }
 

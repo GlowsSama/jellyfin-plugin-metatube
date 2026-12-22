@@ -238,7 +238,9 @@
             ".mtLibGenreName{flex:1;min-width:0;overflow-wrap:anywhere;}",
             ".mtLibGenreCount{font-variant-numeric:tabular-nums;opacity:.7;}",
             ".mtLibEmpty{opacity:.65;padding:.8em 0;}",
-            ".metaTubeActorTabButton{white-space:nowrap;}"
+            ".metaTubeActorTabButton{background:0 0;border:0;border-radius:100em;box-shadow:none;color:inherit;cursor:pointer;display:inline-block;flex-shrink:0;font-family:inherit;font-size:inherit;font-weight:600;line-height:normal;margin:0;max-width:40ch;overflow:hidden;padding:.25em 1.76ch;position:relative;text-align:center;user-select:none;vertical-align:middle;white-space:nowrap;}",
+            ".metaTubeActorTabButton.emby-tab-button-active{background:hsla(var(--button-background-hue),var(--button-background-saturation),calc(var(--button-background-lightness) + 50%),.5);--theme-text-color-lightness:100%;--theme-text-color-alpha:1;color:hsla(var(--theme-text-color-hue),var(--theme-text-color-saturation),var(--theme-text-color-lightness),var(--theme-text-color-alpha));}",
+            ".tabs-viewmenubar:focus-within .metaTubeActorTabButton.emby-tab-button-active:not(:focus){background:0 0;}"
         ].join("");
         var style = document.createElement("style");
         style.id = "metatube-library-tabs-style";
@@ -447,10 +449,12 @@
             return;
         }
         var st = state.actor;
+        var page = state.page;
+        var parentId = state.parentId;
         st.seq++;
         var seq = st.seq;
         st.loading = true;
-        var grid = state.page.querySelector(".mtLibActorGrid");
+        var grid = page.querySelector(".mtLibActorGrid");
         if (grid && !st.items.length) {
             grid.innerHTML = '<div class="mtLibEmpty">加载中…</div>';
         }
@@ -463,7 +467,7 @@
             startIndex: st.page * st.pageSize,
             limit: st.pageSize
         }).then(function (data) {
-            if (seq !== st.seq) {
+            if (seq !== st.seq || state.actor !== st || state.page !== page || state.parentId !== parentId) {
                 return;
             }
             if (data && data.error) {
@@ -472,10 +476,10 @@
             st.loading = false;
             st.items = (data && data.items) || [];
             st.total = data && typeof data.total === "number" ? data.total : 0;
-            st.loadedFor = state.parentId;
+            st.loadedFor = parentId;
             renderActors();
         }).catch(function (error) {
-            if (seq !== st.seq) {
+            if (seq !== st.seq || state.actor !== st || state.page !== page || state.parentId !== parentId) {
                 return;
             }
             st.loading = false;
@@ -548,20 +552,28 @@
             return;
         }
         var st = state.genre;
+        var page = state.page;
+        var parentId = state.parentId;
         st.loading = true;
-        var list = state.page.querySelector(".metaTubeLibGenrePanel .mtLibGenreContent");
+        var list = page.querySelector(".metaTubeLibGenrePanel .mtLibGenreContent");
         if (list && !st.items.length) {
             list.innerHTML = '<div class="mtLibEmpty">加载中…</div>';
         }
-        apiGet("library/genres", { userId: getUserId(), parentId: state.parentId }).then(function (data) {
+        apiGet("library/genres", { userId: getUserId(), parentId: parentId }).then(function (data) {
+            if (state.genre !== st || state.page !== page || state.parentId !== parentId) {
+                return;
+            }
             if (data && data.error) {
                 throw new Error(data.error);
             }
             st.items = buildCanonicalGenres((data && data.items) || []);
             st.loading = false;
-            st.loadedFor = state.parentId;
+            st.loadedFor = parentId;
             renderGenres();
         }).catch(function (error) {
+            if (state.genre !== st || state.page !== page || state.parentId !== parentId) {
+                return;
+            }
             st.loading = false;
             if (list) {
                 list.innerHTML = '<div class="mtLibEmpty">读取流派失败：' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
@@ -709,20 +721,28 @@
             return;
         }
         var st = state.tag;
+        var page = state.page;
+        var parentId = state.parentId;
         st.loading = true;
-        var list = state.page.querySelector(".metaTubeLibTagPanel .mtLibTagContent");
+        var list = page.querySelector(".metaTubeLibTagPanel .mtLibTagContent");
         if (list && !st.items.length) {
             list.innerHTML = '<div class="mtLibEmpty">加载中…</div>';
         }
-        apiGet("library/tags", { userId: getUserId(), parentId: state.parentId }).then(function (data) {
+        apiGet("library/tags", { userId: getUserId(), parentId: parentId }).then(function (data) {
+            if (state.tag !== st || state.page !== page || state.parentId !== parentId) {
+                return;
+            }
             if (data && data.error) {
                 throw new Error(data.error);
             }
             st.items = (data && data.items) || [];
             st.loading = false;
-            st.loadedFor = state.parentId;
+            st.loadedFor = parentId;
             renderTags();
         }).catch(function (error) {
+            if (state.tag !== st || state.page !== page || state.parentId !== parentId) {
+                return;
+            }
             st.loading = false;
             if (list) {
                 list.innerHTML = '<div class="mtLibEmpty">读取标签失败：' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
@@ -832,6 +852,9 @@
     function activateCustomTab(kind) {
         if (!state.page) {
             return;
+        }
+        if (kind === "actors" || kind === "genres" || kind === "tags") {
+            storeLibraryTab(kind);
         }
         var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
         if (!slider) {
@@ -963,7 +986,7 @@
         if (!slider.querySelector(".metaTubeActorTabButton")) {
             var actorBtn = document.createElement("button");
             actorBtn.type = "button";
-            actorBtn.className = "emby-button secondaryText emby-tab-button main-tab-button metaTubeActorTabButton";
+            actorBtn.className = "emby-button secondaryText main-tab-button metaTubeActorTabButton";
             actorBtn.textContent = "演员";
             genreBtn.insertAdjacentElement("beforebegin", actorBtn);
         }
@@ -1025,13 +1048,11 @@
             return;
         }
         storeLibraryTab("");
-        setTimeout(function () {
-            if (state.page) {
-                Array.prototype.forEach.call(state.page.querySelectorAll(".metaTubeLibPanel"), function (panel) {
-                    panel.classList.remove("is-active");
-                });
-            }
-        }, 0);
+        if (state.page) {
+            Array.prototype.forEach.call(state.page.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+                panel.classList.remove("is-active");
+            });
+        }
     }, true);
 
     document.addEventListener("keydown", function (event) {
