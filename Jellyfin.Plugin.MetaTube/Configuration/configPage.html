@@ -174,7 +174,7 @@
         .MetaTubeConfigurationPage .metaTubeLogo {
             display: block;
             height: auto;
-            margin: 0 auto 22px;
+            margin: 34px auto 44px;
             max-width: 320px;
             width: 100%;
         }
@@ -185,13 +185,13 @@
         }
 
         .MetaTubeConfigurationPage .metaTubeAboutRow {
-            margin: 10px 0;
+            display: flex;
             font-size: 0.92em;
+            margin: 10px 0;
         }
 
         .MetaTubeConfigurationPage .metaTubeAboutLabel {
-            display: inline-block;
-            min-width: 14em;
+            flex: 0 0 21em;
             opacity: 0.75;
         }
 
@@ -434,7 +434,7 @@
     <div data-role="content">
         <div class="content-primary">
 
-            <form class="MetaTubeConfigurationForm">
+            <form class="MetaTubeConfigurationForm" novalidate>
                 <div class="metaTubeDockWrap">
                     <nav class="metaTubeDock" role="tablist">
                         <button type="button" class="metaTubeDockTab isActive" data-tab="service">服务</button>
@@ -452,7 +452,7 @@
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="txtServer">MetaTube 服务地址：</label>
-                        <input id="txtServer" is="emby-input" name="txtServer" pattern="^https?://.+$" required
+                        <input id="txtServer" is="emby-input" name="txtServer"
                                type="text"/>
                         <div class="fieldDescription">MetaTube 服务端的完整地址，建议使用 HTTPS。</div>
                     </div>
@@ -512,11 +512,11 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtLibraryProviderFilterRules">自定义优先数据来源：</label>
                         <textarea class="emby-input" id="txtLibraryProviderFilterRules" is="emby-input" name="txtLibraryProviderFilterRules" rows="8"></textarea>
-                        <div class="fieldDescription" style="white-space: pre-line;">格式：媒体库名称:来源1,来源2（每行一个，支持空格和符号）。
-设置了自定义优先数据来源的媒体库优先使用对应来源，未命中优先来源时由默认数据来源兜底；留空为全库。
-示例：
-有码:FANZA,MGS
-无码:Caribbeancom, 1Pondo, HEYZO
+                        <div class="fieldDescription">设置了自定义优先数据来源的媒体库优先使用对应来源，未命中优先来源时由默认数据来源兜底；留空为全库。<br/>
+格式：媒体库名称:来源1,来源2（每行一个，支持空格和符号）。<br/>
+示例：<br/>
+有码:FANZA,MGS<br/>
+无码:Caribbeancom, 1Pondo, HEYZO<br/>
 东京热: TOKYO-HOT,JAVBUS</div>
                     </div>
 
@@ -690,7 +690,6 @@
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">流派映射来源：</label>
                         <details class="metaTubeProviderFilter" id="genreMergeProviders" open>
                             <summary>
                                 <span class="metaTubeProviderFilterSummaryText">
@@ -1298,7 +1297,7 @@
                 }
             });
 
-        $('.selectTranslationMode').on('change', function (_) {
+        $(document).on('change', '.selectTranslationMode', function (_) {
             if (this.value === "Disabled") {
                 $('.selectTranslationModeEnabled').css('display', 'none');
             } else {
@@ -1306,7 +1305,7 @@
             }
         });
 
-        $('.selectTranslationEngine').on('change', function (_) {
+        $(document).on('change', '.selectTranslationEngine', function (_) {
             if (this.value === "Baidu") {
                 $('.selectTranslationEngineBaidu').css('display', 'inherit');
                 $('.selectTranslationEngineGoogle').css('display', 'none');
@@ -1629,12 +1628,12 @@
 
             var unmappedHtml = [];
             (MetaTubeGenreState.unmapped || []).forEach(function (item) {
-                var options = ['<option value="">（选择规范标签）</option>'];
+                var options = ['<option value="">（选择规范标签）</option>',
+                    '<option value="__custom__">自定义</option>'];
                 MetaTubeGenreState.tags.forEach(function (tag) {
                     options.push('<option value="' + metaTubeGenreEscape(tag.name) + '">' +
                         metaTubeGenreEscape(tag.name) + '</option>');
                 });
-                options.push('<option value="__custom__">自定义标签…</option>');
                 unmappedHtml.push('<div class="metaTubeGenreUnmappedRow" data-source="' +
                     metaTubeGenreEscape(item.raw_genre) + '">' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + '</span>' +
@@ -1798,12 +1797,16 @@
                 .then(function () { return loadGenreSection(page); });
         });
 
-        $('.MetaTubeConfigurationForm').on('submit', function () {
+        $(document).on('submit', '.MetaTubeConfigurationForm', function () {
 
             Dashboard.showLoadingMsg();
             var form = this;
             ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
-                config.Server = $('#txtServer', form).val();
+                var serverValue = ($('#txtServer', form).val() || "").trim();
+                if (serverValue && !/^https?:\/\//i.test(serverValue)) {
+                    serverValue = "http://" + serverValue;
+                }
+                config.Server = serverValue;
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
                 if ($('#chkEnableCollections', form).length) {

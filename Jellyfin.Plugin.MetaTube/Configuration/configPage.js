@@ -386,7 +386,7 @@ define([], function () {
                 }
             });
 
-        $('.selectTranslationMode').on('change', function (_) {
+        $(document).on('change', '.selectTranslationMode', function (_) {
             if (this.value === "Disabled") {
                 $('.selectTranslationModeEnabled').css('display', 'none');
             } else {
@@ -394,7 +394,7 @@ define([], function () {
             }
         });
 
-        $('.selectTranslationEngine').on('change', function (_) {
+        $(document).on('change', '.selectTranslationEngine', function (_) {
             if (this.value === "Baidu") {
                 $('.selectTranslationEngineBaidu').css('display', 'inherit');
                 $('.selectTranslationEngineGoogle').css('display', 'none');
@@ -717,12 +717,12 @@ define([], function () {
 
             var unmappedHtml = [];
             (MetaTubeGenreState.unmapped || []).forEach(function (item) {
-                var options = ['<option value="">（选择规范标签）</option>'];
+                var options = ['<option value="">（选择规范标签）</option>',
+                    '<option value="__custom__">自定义</option>'];
                 MetaTubeGenreState.tags.forEach(function (tag) {
                     options.push('<option value="' + metaTubeGenreEscape(tag.name) + '">' +
                         metaTubeGenreEscape(tag.name) + '</option>');
                 });
-                options.push('<option value="__custom__">自定义标签…</option>');
                 unmappedHtml.push('<div class="metaTubeGenreUnmappedRow" data-source="' +
                     metaTubeGenreEscape(item.raw_genre) + '">' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + '</span>' +
@@ -886,12 +886,16 @@ define([], function () {
                 .then(function () { return loadGenreSection(page); });
         });
 
-        $('.MetaTubeConfigurationForm').on('submit', function () {
+        $(document).on('submit', '.MetaTubeConfigurationForm', function () {
 
             Dashboard.showLoadingMsg();
             var form = this;
             ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
-                config.Server = $('#txtServer', form).val();
+                var serverValue = ($('#txtServer', form).val() || "").trim();
+                if (serverValue && !/^https?:\/\//i.test(serverValue)) {
+                    serverValue = "http://" + serverValue;
+                }
+                config.Server = serverValue;
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
                 if ($('#chkEnableCollections', form).length) {
