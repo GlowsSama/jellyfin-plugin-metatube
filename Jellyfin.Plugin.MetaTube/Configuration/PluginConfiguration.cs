@@ -104,6 +104,20 @@ public class PluginConfiguration : BasePluginConfiguration
 #endif
     public string SmartCollections { get; set; } = string.Empty;
 
+#if __EMBY__
+    [DisplayName("演员合并请求")]
+    [Description("演员页提交的合并请求（JSON）。")]
+    [Browsable(false)]
+#endif
+    public string ActorMergeRequest { get; set; } = string.Empty;
+
+#if __EMBY__
+    [DisplayName("演员合并结果")]
+    [Description("演员合并结果（JSON）。")]
+    [Browsable(false)]
+#endif
+    public string ActorMergeResult { get; set; } = string.Empty;
+
     public List<string> GetGenreMergeProviders()
     {
         return (GenreMergeProviders ?? string.Empty)
