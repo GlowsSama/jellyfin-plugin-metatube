@@ -18,6 +18,16 @@ public class GetActorListRequest : IReturn<object>
     public int StartIndex { get; set; }
     public int Limit { get; set; } = 48;
     public bool Refresh { get; set; }
+    public string ParentId { get; set; }
+    public string Sort { get; set; }
+}
+
+[Route("/MetaTube/library/genres", "GET")]
+public class GetLibraryGenreListRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public string ParentId { get; set; }
+    public bool Refresh { get; set; }
 }
 
 [Route("/MetaTube/persons", "GET")]
@@ -60,10 +70,19 @@ public class ActorApiService : IService, IRequiresRequest
     private static readonly Dictionary<string, CacheEntry> IndexCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(90);
 
+    private static readonly object GenreCacheLock = new();
+    private static readonly Dictionary<string, GenreCacheEntry> GenreCache = new(StringComparer.OrdinalIgnoreCase);
+
     private sealed class CacheEntry
     {
         public DateTime CreatedAt;
         public List<ActorEntry> Actors;
+    }
+
+    private sealed class GenreCacheEntry
+    {
+        public DateTime CreatedAt;
+        public List<GenreEntry> Genres;
     }
 
     private sealed class ActorEntry
@@ -71,7 +90,16 @@ public class ActorApiService : IService, IRequiresRequest
         public long Id;
         public string Name = string.Empty;
         public int Count;
+        public int Plays;
         public bool HasImage;
+        public string ImageTag = string.Empty;
+    }
+
+    private sealed class GenreEntry
+    {
+        public long Id;
+        public string Name = string.Empty;
+        public int Count;
     }
 
     public IRequest Request { get; set; }
@@ -107,19 +135,21 @@ public class ActorApiService : IService, IRequiresRequest
             Guid userGuid;
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
 
+            var parentId = request?.ParentId ?? string.Empty;
+            var cacheKey = userId + "|" + parentId;
             List<ActorEntry> actors;
             if (request != null && request.Refresh)
             {
-                actors = BuildActorIndex(libraryManager, user);
-                StoreCache(userId, actors);
+                actors = BuildActorIndex(libraryManager, user, parentId);
+                StoreCache(cacheKey, actors);
             }
             else
             {
-                actors = LoadCache(userId);
+                actors = LoadCache(cacheKey);
                 if (actors == null)
                 {
-                    actors = BuildActorIndex(libraryManager, user);
-                    StoreCache(userId, actors);
+                    actors = BuildActorIndex(libraryManager, user, parentId);
+                    StoreCache(cacheKey, actors);
                 }
             }
 
@@ -145,10 +175,28 @@ public class ActorApiService : IService, IRequiresRequest
                 filtered = filtered.Where(a => !a.HasImage);
             }
 
-            var list = filtered
-                .OrderByDescending(a => a.Count)
-                .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var nameComparer = StringComparer.Create(CultureInfo.GetCultureInfo("zh-CN"), false);
+            var sort = (request?.Sort ?? "count").Trim().ToLowerInvariant();
+            IEnumerable<ActorEntry> ordered;
+            if (sort == "name")
+            {
+                ordered = filtered.OrderBy(a => a.Name, nameComparer);
+            }
+            else if (sort == "plays")
+            {
+                ordered = filtered
+                    .OrderByDescending(a => a.Plays)
+                    .ThenByDescending(a => a.Count)
+                    .ThenBy(a => a.Name, nameComparer);
+            }
+            else
+            {
+                ordered = filtered
+                    .OrderByDescending(a => a.Count)
+                    .ThenBy(a => a.Name, nameComparer);
+            }
+
+            var list = ordered.ToList();
 
             var limit = request != null && request.Limit > 0 ? request.Limit : 48;
             var start = request != null && request.StartIndex > 0 ? request.StartIndex : 0;
@@ -157,7 +205,9 @@ public class ActorApiService : IService, IRequiresRequest
                 id = a.Id.ToString(CultureInfo.InvariantCulture),
                 name = a.Name,
                 count = a.Count,
-                hasImage = a.HasImage
+                plays = a.Plays,
+                hasImage = a.HasImage,
+                imageTag = a.ImageTag
             }).ToList();
 
             return new
@@ -194,12 +244,12 @@ public class ActorApiService : IService, IRequiresRequest
             List<ActorEntry> actors;
             if (request?.Refresh == true)
             {
-                actors = BuildActorIndex(libraryManager, user);
+                actors = BuildActorIndex(libraryManager, user, string.Empty);
                 StoreCache(userId, actors);
             }
             else
             {
-                actors = LoadCache(userId) ?? BuildActorIndex(libraryManager, user);
+                actors = LoadCache(userId) ?? BuildActorIndex(libraryManager, user, string.Empty);
                 StoreCache(userId, actors);
             }
 
@@ -486,10 +536,8 @@ public class ActorApiService : IService, IRequiresRequest
         }
     }
 
-    private static List<ActorEntry> BuildActorIndex(ILibraryManager libraryManager, User user)
+    private static List<ActorEntry> BuildActorIndex(ILibraryManager libraryManager, User user, string parentId)
     {
-        var allowedFolders = GetVisibleLibraryFolders(libraryManager, user);
-        var allowedIds = new HashSet<long>(allowedFolders.Select(folder => folder.InternalId));
         var actorMap = new Dictionary<string, ActorEntry>(StringComparer.OrdinalIgnoreCase);
 
         var started = DateTime.UtcNow;
@@ -501,21 +549,30 @@ public class ActorApiService : IService, IRequiresRequest
         }) ?? Array.Empty<BaseItem>()).ToList();
         ActorRuntime.WriteLog("演员索引 | allItems=" + allItems.Count + " ms=" + (int)(DateTime.UtcNow - started).TotalMilliseconds);
 
+        var scopedItems = FilterScopedItems(libraryManager, user, parentId, allItems);
+        var userDataManager = ActorRuntime.UserDataManager;
         var scanned = 0;
-        foreach (var item in allItems)
+        foreach (var item in scopedItems)
         {
             try
             {
-                if (allowedIds.Count > 0)
+                scanned++;
+                var plays = 0;
+                if (user != null && userDataManager != null)
                 {
-                    var folders = libraryManager.GetCollectionFolders(item);
-                    if (folders == null || !folders.Any(folder => allowedIds.Contains(folder.InternalId)))
+                    try
                     {
-                        continue;
+                        var userData = userDataManager.GetUserData(user, item);
+                        if (userData != null)
+                        {
+                            plays = Convert.ToInt32(userData.PlayCount);
+                        }
+                    }
+                    catch
+                    {
                     }
                 }
 
-                scanned++;
                 var people = libraryManager.GetItemPeople(item);
                 if (people == null || people.Count == 0)
                 {
@@ -548,6 +605,7 @@ public class ActorApiService : IService, IRequiresRequest
                     }
 
                     entry.Count++;
+                    entry.Plays += plays;
                 }
             }
             catch (Exception exception)
@@ -607,6 +665,161 @@ public class ActorApiService : IService, IRequiresRequest
         ActorRuntime.WriteLog("演员索引 | scanned=" + scanned + " actors=" + actors.Count +
                               " ms=" + (int)(DateTime.UtcNow - started).TotalMilliseconds);
         return actors;
+    }
+
+    public object Get(GetLibraryGenreListRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            var userId = request?.UserId ?? string.Empty;
+            Guid userGuid;
+            var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+            var parentId = request?.ParentId ?? string.Empty;
+            var cacheKey = userId + "|" + parentId;
+
+            List<GenreEntry> genres;
+            lock (GenreCacheLock)
+            {
+                GenreCacheEntry cached;
+                if (request?.Refresh != true && GenreCache.TryGetValue(cacheKey, out cached) &&
+                    DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+                {
+                    genres = cached.Genres;
+                }
+                else
+                {
+                    genres = BuildGenreIndex(libraryManager, user, parentId);
+                    GenreCache[cacheKey] = new GenreCacheEntry { CreatedAt = DateTime.UtcNow, Genres = genres };
+                }
+            }
+
+            return new
+            {
+                total = genres.Count,
+                items = genres.Select(g => new
+                {
+                    id = g.Id.ToString(CultureInfo.InvariantCulture),
+                    name = g.Name,
+                    count = g.Count
+                }).ToList()
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取流派列表失败: " + exception);
+            return new { error = exception.Message };
+        }
+    }
+
+    private static List<GenreEntry> BuildGenreIndex(ILibraryManager libraryManager, User user, string parentId)
+    {
+        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            MediaTypes = new[] { MediaType.Video },
+            Recursive = true,
+            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var scopedItems = FilterScopedItems(libraryManager, user, parentId, allItems);
+
+        var genreItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { "Genre" },
+            Recursive = true
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var genreIds = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var genreItem in genreItems)
+        {
+            var genreName = (genreItem.Name ?? string.Empty).Trim();
+            if (genreName.Length > 0 && !genreIds.ContainsKey(genreName))
+            {
+                genreIds[genreName] = genreItem.InternalId;
+            }
+        }
+
+        var map = new Dictionary<string, GenreEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in scopedItems)
+        {
+            if (item.Genres == null)
+            {
+                continue;
+            }
+
+            foreach (var rawGenre in item.Genres)
+            {
+                var name = (rawGenre ?? string.Empty).Trim();
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                GenreEntry entry;
+                if (!map.TryGetValue(name, out entry))
+                {
+                    entry = new GenreEntry { Name = name };
+                    long genreId;
+                    if (genreIds.TryGetValue(name, out genreId))
+                    {
+                        entry.Id = genreId;
+                    }
+                    map[name] = entry;
+                }
+
+                entry.Count++;
+            }
+        }
+
+        return map.Values
+            .OrderByDescending(g => g.Count)
+            .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static List<BaseItem> FilterScopedItems(ILibraryManager libraryManager, User user, string parentId,
+        List<BaseItem> allItems)
+    {
+        var allowedFolders = GetVisibleLibraryFolders(libraryManager, user);
+        var allowedIds = new HashSet<long>(allowedFolders.Select(folder => folder.InternalId));
+        long libraryId = 0;
+        if (!string.IsNullOrWhiteSpace(parentId))
+        {
+            long.TryParse(parentId, NumberStyles.Integer, CultureInfo.InvariantCulture, out libraryId);
+        }
+
+        var result = new List<BaseItem>();
+        foreach (var item in allItems)
+        {
+            try
+            {
+                if (allowedIds.Count > 0 || libraryId > 0)
+                {
+                    var folders = libraryManager.GetCollectionFolders(item);
+                    if (allowedIds.Count > 0 &&
+                        (folders == null || !folders.Any(folder => allowedIds.Contains(folder.InternalId))))
+                    {
+                        continue;
+                    }
+
+                    if (libraryId > 0 && (folders == null || !folders.Any(folder => folder.InternalId == libraryId)))
+                    {
+                        continue;
+                    }
+                }
+
+                result.Add(item);
+            }
+            catch
+            {
+            }
+        }
+
+        return result;
     }
 
     private static List<BaseItem> GetVisibleLibraryFolders(ILibraryManager libraryManager, User user)
