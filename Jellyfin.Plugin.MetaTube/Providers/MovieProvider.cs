@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Jellyfin.Plugin.MetaTube.ActorTools;
 using Jellyfin.Plugin.MetaTube.Configuration;
 using Jellyfin.Plugin.MetaTube.Extensions;
 using Jellyfin.Plugin.MetaTube.Helpers;
@@ -94,6 +95,10 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         // Substitute actors.
         if (Configuration.EnableActorSubstitution)
             m.Actors = Configuration.GetActorSubstitutionTable().Substitute(m.Actors).ToArray();
+
+        // Apply actor alias/name mapping (e.g. legacy stage names -> mapped display name).
+        if (m.Actors?.Any() == true)
+            m.Actors = m.Actors.Select(name => ActorNameMapping.Resolve(Configuration, name)).ToArray();
 
         // Substitute genres.
         if (Configuration.EnableGenreSubstitution)
