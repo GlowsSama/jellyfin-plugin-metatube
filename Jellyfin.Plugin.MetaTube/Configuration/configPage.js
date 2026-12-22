@@ -77,6 +77,13 @@ define([], function () {
             return providers;
         }
 
+        function metaTubeSetChecked(page, selector, checked) {
+            var el = page.querySelector(selector);
+            if (el) {
+                el.checked = !!checked;
+            }
+        }
+
         function normalizeJavDbAuthorization(value) {
             value = (value || "").trim();
             return value.toLowerCase().indexOf("authorization:") === 0 ? value : "";
@@ -305,6 +312,9 @@ define([], function () {
         function renderJavDbReplacementFilter(config) {
             config = config || {};
             var options = $('#javDbReplacementFilterOptions');
+            if (!options.length) {
+                return;
+            }
             var selectedOptions = MetaTubeJavDbReplacementOptions.filter(function (option) {
                 return config[option.configKey] === true;
             });
@@ -418,15 +428,6 @@ define([], function () {
             }
         });
 
-        $(document).on('change', '#chkGenreFromJavDb', function () {
-            if (this.checked) {
-                $('#chkGenreFromTaxonomy').prop('checked', false);
-            }
-        }).on('change', '#chkGenreFromTaxonomy', function () {
-            if (this.checked) {
-                $('#chkGenreFromJavDb').prop('checked', false);
-            }
-        });
 
         window.metaTubeInitPage = function (page) {
             Dashboard.showLoadingMsg();
@@ -440,12 +441,12 @@ define([], function () {
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
-                page.querySelector('#chkEnableCollections').checked = config.EnableCollections;
-                page.querySelector('#chkEnableBasicMetadataOnly').checked = config.EnableBasicMetadataOnly;
+                metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
+                metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
                 var useTaxonomyGenres = config.UseTaxonomyGenres === true;
                 page.querySelector('#chkGenreFromTaxonomy').checked = useTaxonomyGenres;
-                page.querySelector('#chkGenreFromJavDb').checked = !useTaxonomyGenres;
+                
                 renderJavDbReplacementFilter(config);
                 $('#txtJavDbMetadataSuccessCount', page).text(config.JavDbMetadataSuccessCount);
                 $('#txtJavDbMetadataFailureCount', page).text(config.JavDbMetadataFailureCount);
@@ -470,7 +471,7 @@ define([], function () {
                 });
                 page.querySelector('#chkEnableLibraryProviderFilter').checked = config.EnableLibraryProviderFilter;
                 $('#txtLibraryProviderFilterRules', page).val(config.LibraryProviderFilterRules).change();
-                page.querySelector('#chkEnableJavDbMetadataEventQueue').checked = config.EnableJavDbMetadataEventQueue;
+                metaTubeSetChecked(page, '#chkEnableJavDbMetadataEventQueue', config.EnableJavDbMetadataEventQueue);
                 $('#txtJavDbBackupDomains', page).val(config.JavDbBackupDomains).change();
                 $('#txtJavDbAuthorization', page).val(normalizeJavDbAuthorization(config.JavDbAuthorization)).change();
                 page.querySelector('#chkEnableTemplate').checked = config.EnableTemplate;
@@ -596,16 +597,25 @@ define([], function () {
         function metaTubeGenreFirstChar(name) {
             var ch = (name || "").charAt(0);
             if (!ch) {
-                return "#";
+                return "数字";
+            }
+            if (ch >= "0" && ch <= "9") {
+                return "数字";
             }
             if (ch.charCodeAt(0) < 128) {
                 return ch.toUpperCase();
             }
-            return "中文";
+            return "流派";
         }
 
         function metaTubeGenreGroupOrder(key) {
-            return key === "中文" ? 0 : 1;
+            if (key === "数字") {
+                return 0;
+            }
+            if (key === "流派") {
+                return 1;
+            }
+            return 2;
         }
 
         function metaTubeGenreEscape(value) {
@@ -698,8 +708,8 @@ define([], function () {
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + '</span>' +
                     '<span class="metaTubeGenreCount">×' + item.count + '</span>' +
                     '<select class="metaTubeGenreDecisionTag" is="emby-select">' + options.join("") + '</select>' +
-                    '<button class="raised button-submit metaTubeGenreDecide" type="button">收录</button>' +
-                    '<button class="raised button-submit metaTubeGenreExclude" type="button">非内容</button>' +
+                    '<button class="raised button-submit metaTubeGenreDecide" type="button">合并</button>' +
+                    '<button class="raised button-submit metaTubeGenreExclude" type="button">过滤</button>' +
                     '</div>');
             });
             if (!unmappedHtml.length) {
@@ -712,7 +722,7 @@ define([], function () {
                 decisionsHtml.push('<div class="metaTubeGenreUnmappedRow" data-source="' +
                     metaTubeGenreEscape(item.raw_genre) + '">' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + ' → ' +
-                    (item.tag ? metaTubeGenreEscape(item.tag) : '非内容') + '</span>' +
+                    (item.tag ? metaTubeGenreEscape(item.tag) : '过滤') + '</span>' +
                     '<button class="raised button-submit metaTubeGenreUndo" type="button">撤销</button>' +
                     '</div>');
             });
@@ -828,8 +838,12 @@ define([], function () {
                 config.Server = $('#txtServer', form).val();
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
-                config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
-                config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
+                if ($('#chkEnableCollections', form).length) {
+                    config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
+                }
+                if ($('#chkEnableBasicMetadataOnly', form).length) {
+                    config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
+                }
                 var selectedJavDbReplacementFields = getSelectedJavDbReplacementFields();
                 var useTaxonomyGenres = $('#chkGenreFromTaxonomy', form).prop('checked');
                 config.UseTaxonomyGenres = useTaxonomyGenres;
@@ -852,11 +866,17 @@ define([], function () {
                 config.RawMovieProviderFilter = getSelectedMovieProviders().join(",");
                 config.EnableLibraryProviderFilter = $('#chkEnableLibraryProviderFilter', form).prop('checked');
                 config.LibraryProviderFilterRules = $('#txtLibraryProviderFilterRules', form).val();
-                config.EnableJavDbMetadataEventQueue = $('#chkEnableJavDbMetadataEventQueue', form).prop('checked');
+                if ($('#chkEnableJavDbMetadataEventQueue', form).length) {
+                    config.EnableJavDbMetadataEventQueue = $('#chkEnableJavDbMetadataEventQueue', form).prop('checked');
+                }
                 config.JavDbApiUrl = 'https://jdforrepam.com/api';
                 config.JavDbPrimaryDomain = 'https://javdb.com/';
-                config.JavDbBackupDomains = $('#txtJavDbBackupDomains', form).val();
-                config.JavDbAuthorization = normalizeJavDbAuthorization($('#txtJavDbAuthorization', form).val());
+                if ($('#txtJavDbBackupDomains', form).length) {
+                    config.JavDbBackupDomains = $('#txtJavDbBackupDomains', form).val();
+                }
+                if ($('#txtJavDbAuthorization', form).length) {
+                    config.JavDbAuthorization = normalizeJavDbAuthorization($('#txtJavDbAuthorization', form).val());
+                }
                 config.EnableTemplate = $('#chkEnableTemplate', form).prop('checked');
                 config.NameTemplate = $('#txtNameTemplate', form).val();
                 config.TaglineTemplate = $('#txtTaglineTemplate', form).val();

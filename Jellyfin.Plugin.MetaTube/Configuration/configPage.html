@@ -170,6 +170,11 @@
         }
 
         /* dock 标签栏 */
+        .MetaTubeConfigurationPage .metaTubeInlineLink {
+            color: var(--theme-primary-color, #7c5cff);
+            text-decoration: none;
+        }
+
         .MetaTubeConfigurationPage .metaTubeAboutRow {
             margin: 10px 0;
             font-size: 0.92em;
@@ -426,7 +431,7 @@
                         <button type="button" class="metaTubeDockTab isActive" data-tab="service">服务</button>
                         <button type="button" class="metaTubeDockTab" data-tab="scrape">刮削</button>
                         <button type="button" class="metaTubeDockTab" data-tab="actor">演员</button>
-                        <button type="button" class="metaTubeDockTab" data-tab="tag">标签</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="tag">流派</button>
                         <button type="button" class="metaTubeDockTab" data-tab="translate">翻译</button>
                         <button type="button" class="metaTubeDockTab" data-tab="about">关于</button>
                     </nav>
@@ -436,14 +441,14 @@
                     <h2>基础设置</h2>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtServer">服务器：</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtServer">MetaTube 服务地址：</label>
                         <input id="txtServer" is="emby-input" name="txtServer" pattern="^https?://.+$" required
                                type="text"/>
                         <div class="fieldDescription">MetaTube 服务端的完整地址，建议使用 HTTPS。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtToken">访问令牌：</label>
+                        <label class="inputLabel inputLabelUnfocused" for="txtToken">MetaTube 访问令牌：</label>
                         <input id="txtToken" is="emby-input" name="txtToken" type="text"/>
                         <div class="fieldDescription">MetaTube 服务端的访问令牌；后端未设置令牌时留空。</div>
                     </div>
@@ -469,37 +474,38 @@
                 </div>
                 <div class="metaTubeTabPanel" data-tab="scrape">
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">刮削源</h2>
+                    <h2 class="sectionTitle">数据来源</h2>
 
                     <details class="metaTubeProviderFilter" id="movieProviderFilter" open>
                         <summary>
                             <span class="metaTubeProviderFilterSummaryText">
-                                <span class="inputLabel inputLabelUnfocused">影片刮削源过滤：</span>
+                                <span class="inputLabel inputLabelUnfocused">数据来源：</span>
                                 <span id="movieProviderFilterSummary">未选择来源</span>
                             </span>
                             <span class="metaTubeProviderFilterCount" id="movieProviderFilterCount">已选择 0 个</span>
                             <span class="metaTubeProviderFilterChevron" aria-hidden="true"></span>
                         </summary>
-                        <div class="metaTubeProviderFilterOptions" id="movieProviderFilterOptions" role="group" aria-label="影片刮削源过滤"></div>
+                        <div class="metaTubeProviderFilterOptions" id="movieProviderFilterOptions" role="group" aria-label="数据来源"></div>
                     </details>
                     <div class="fieldDescription">勾选需要启用的影片来源；未选择时保留全部来源。</div>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableLibraryProviderFilter" is="emby-checkbox" name="chkEnableLibraryProviderFilter" type="checkbox"/>
-                            <span>启用媒体库自定义刮削源</span>
+                            <span>启用优先数据来源</span>
                         </label>
                         <div class="fieldDescription checkboxFieldDescription">匹配媒体库使用对应来源；未匹配的媒体库继续使用全局来源过滤。只要填写了有效规则，“补充其他元数据”和“删除其它元数据”也只处理这些媒体库；未填写规则时保持全库范围。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtLibraryProviderFilterRules">媒体库自定义刮削源：</label>
+                        <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtLibraryProviderFilterRules">自定义优先数据来源：</label>
                         <textarea class="emby-input" id="txtLibraryProviderFilterRules" is="emby-input" name="txtLibraryProviderFilterRules" rows="8"></textarea>
                         <div class="fieldDescription">格式：媒体库名称:来源1,来源2。每行一个，支持空格和符号。JAVDB 维护任务仅处理已配置媒体库；留空为全库。</div>
                     </div>
 
                 </div>
 
+                    <!--
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableCollections" is="emby-checkbox" name="chkEnableCollections" type="checkbox"/>
@@ -507,6 +513,23 @@
                         </label>
                         <div class="fieldDescription checkboxFieldDescription">按系列自动创建合集。</div>
                     </div>
+                    -->
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">图片</h2>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtPrimaryImageRatio">主图比例：</label>
+                        <input id="txtPrimaryImageRatio" is="emby-input" name="txtPrimaryImageRatio" step="any" type="number"/>
+                        <div class="fieldDescription">主图宽高比，负值表示使用默认值。</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">默认图片质量：</label>
+                        <input id="txtDefaultImageQuality" is="emby-input" max="100" min="0" name="txtDefaultImageQuality" step="1" type="number"/>
+                        <div class="fieldDescription">JPEG 图片压缩质量，范围 0–100（默认 90）。</div>
+                    </div>
+                </div>
 
                 <div class="verticalSection">
                     <h2 class="sectionTitle">角标</h2>
@@ -527,22 +550,6 @@
                 </div>
 
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">图片</h2>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtPrimaryImageRatio">主图比例：</label>
-                        <input id="txtPrimaryImageRatio" is="emby-input" name="txtPrimaryImageRatio" step="any" type="number"/>
-                        <div class="fieldDescription">主图宽高比，负值表示使用默认值。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">默认图片质量：</label>
-                        <input id="txtDefaultImageQuality" is="emby-input" max="100" min="0" name="txtDefaultImageQuality" step="1" type="number"/>
-                        <div class="fieldDescription">JPEG 图片压缩质量，范围 0–100（默认 90）。</div>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
                     <h2 class="sectionTitle">模板</h2>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -550,7 +557,7 @@
                             <input id="chkEnableTemplate" is="emby-checkbox" name="chkEnableTemplate" type="checkbox"/>
                             <span>启用模板</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">预定义模板变量见 <a class="button-link emby-button" href="https://metatube-community.github.io/wiki/text-template/" is="emby-linkbutton" target="_blank">这里</a>。</div>
+                        <div class="fieldDescription checkboxFieldDescription">预定义模板变量见 <a class="metaTubeInlineLink" href="https://metatube-community.github.io/wiki/text-template/" target="_blank" rel="noopener">这里</a>。</div>
                     </div>
 
                     <div class="inputContainer">
@@ -566,6 +573,7 @@
                     </div>
                 </div>
 
+                <!--
                 <div class="verticalSection">
                     <h2 class="sectionTitle">JAVDB</h2>
 
@@ -646,6 +654,7 @@
                         </div>
                     </div>
                 </div>
+                -->
 
                 </div>
                 <div class="metaTubeTabPanel" data-tab="actor">
@@ -659,18 +668,14 @@
                     <h2 class="sectionTitle">流派</h2>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
-                            <input id="chkGenreFromJavDb" is="emby-checkbox" name="chkGenreFromJavDb" type="checkbox"/>
-                            <span>流派由 JAVDB 提供</span>
-                        </label>
-                        <label class="emby-checkbox-label">
                             <input id="chkGenreFromTaxonomy" is="emby-checkbox" name="chkGenreFromTaxonomy" type="checkbox"/>
-                            <span>流派由映射表（新方案）提供</span>
+                            <span>开启流派映射</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">两个开关互斥：前者用 JAVDB 的流派覆盖影片流派；后者使用服务端流派映射表投影出的规范中文流派（来自普通刮削来源），不再由 JAVDB 覆盖。</div>
+                        <div class="fieldDescription checkboxFieldDescription">开启后使用服务端流派映射表投影出的规范中文流派（来自普通刮削来源），不再由 JAVDB 覆盖。</div>
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">流派合并来源：</label>
+                        <label class="inputLabel inputLabelUnfocused">流派映射来源：</label>
                         <details class="metaTubeProviderFilter" id="genreMergeProviders" open>
                             <summary>
                                 <span class="metaTubeProviderFilterSummaryText">
@@ -684,7 +689,7 @@
                         <div class="fieldDescription">额外来源的流派会与主来源的流派取并集去重（最多选择 5 个）；不选则关闭。</div>
                     </div>
 
-                    <div class="fieldDescription">来自 MetaTube 服务端的规范流派词表与影片数量；未收录流派可在此收录为某个规范标签，或判为非内容。</div>
+                    <div class="fieldDescription">来自 MetaTube 服务端的规范流派词表与影片数量；未收录流派可在此合并为某个规范标签，或判为过滤。</div>
 
                     <div class="metaTubeGenreToolbar">
                         <input id="txtGenreSearch" is="emby-input" type="text" placeholder="查找"/>
@@ -959,6 +964,13 @@
             return providers;
         }
 
+        function metaTubeSetChecked(page, selector, checked) {
+            var el = page.querySelector(selector);
+            if (el) {
+                el.checked = !!checked;
+            }
+        }
+
         function normalizeJavDbAuthorization(value) {
             value = (value || "").trim();
             return value.toLowerCase().indexOf("authorization:") === 0 ? value : "";
@@ -1187,6 +1199,9 @@
         function renderJavDbReplacementFilter(config) {
             config = config || {};
             var options = $('#javDbReplacementFilterOptions');
+            if (!options.length) {
+                return;
+            }
             var selectedOptions = MetaTubeJavDbReplacementOptions.filter(function (option) {
                 return config[option.configKey] === true;
             });
@@ -1300,15 +1315,6 @@
             }
         });
 
-        $(document).on('change', '#chkGenreFromJavDb', function () {
-            if (this.checked) {
-                $('#chkGenreFromTaxonomy').prop('checked', false);
-            }
-        }).on('change', '#chkGenreFromTaxonomy', function () {
-            if (this.checked) {
-                $('#chkGenreFromJavDb').prop('checked', false);
-            }
-        });
 
         window.metaTubeInitPage = function (page) {
             Dashboard.showLoadingMsg();
@@ -1322,12 +1328,12 @@
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
-                page.querySelector('#chkEnableCollections').checked = config.EnableCollections;
-                page.querySelector('#chkEnableBasicMetadataOnly').checked = config.EnableBasicMetadataOnly;
+                metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
+                metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
                 var useTaxonomyGenres = config.UseTaxonomyGenres === true;
                 page.querySelector('#chkGenreFromTaxonomy').checked = useTaxonomyGenres;
-                page.querySelector('#chkGenreFromJavDb').checked = !useTaxonomyGenres;
+                
                 renderJavDbReplacementFilter(config);
                 $('#txtJavDbMetadataSuccessCount', page).text(config.JavDbMetadataSuccessCount);
                 $('#txtJavDbMetadataFailureCount', page).text(config.JavDbMetadataFailureCount);
@@ -1352,7 +1358,7 @@
                 });
                 page.querySelector('#chkEnableLibraryProviderFilter').checked = config.EnableLibraryProviderFilter;
                 $('#txtLibraryProviderFilterRules', page).val(config.LibraryProviderFilterRules).change();
-                page.querySelector('#chkEnableJavDbMetadataEventQueue').checked = config.EnableJavDbMetadataEventQueue;
+                metaTubeSetChecked(page, '#chkEnableJavDbMetadataEventQueue', config.EnableJavDbMetadataEventQueue);
                 $('#txtJavDbBackupDomains', page).val(config.JavDbBackupDomains).change();
                 $('#txtJavDbAuthorization', page).val(normalizeJavDbAuthorization(config.JavDbAuthorization)).change();
                 page.querySelector('#chkEnableTemplate').checked = config.EnableTemplate;
@@ -1478,16 +1484,25 @@
         function metaTubeGenreFirstChar(name) {
             var ch = (name || "").charAt(0);
             if (!ch) {
-                return "#";
+                return "数字";
+            }
+            if (ch >= "0" && ch <= "9") {
+                return "数字";
             }
             if (ch.charCodeAt(0) < 128) {
                 return ch.toUpperCase();
             }
-            return "中文";
+            return "流派";
         }
 
         function metaTubeGenreGroupOrder(key) {
-            return key === "中文" ? 0 : 1;
+            if (key === "数字") {
+                return 0;
+            }
+            if (key === "流派") {
+                return 1;
+            }
+            return 2;
         }
 
         function metaTubeGenreEscape(value) {
@@ -1580,8 +1595,8 @@
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + '</span>' +
                     '<span class="metaTubeGenreCount">×' + item.count + '</span>' +
                     '<select class="metaTubeGenreDecisionTag" is="emby-select">' + options.join("") + '</select>' +
-                    '<button class="raised button-submit metaTubeGenreDecide" type="button">收录</button>' +
-                    '<button class="raised button-submit metaTubeGenreExclude" type="button">非内容</button>' +
+                    '<button class="raised button-submit metaTubeGenreDecide" type="button">合并</button>' +
+                    '<button class="raised button-submit metaTubeGenreExclude" type="button">过滤</button>' +
                     '</div>');
             });
             if (!unmappedHtml.length) {
@@ -1594,7 +1609,7 @@
                 decisionsHtml.push('<div class="metaTubeGenreUnmappedRow" data-source="' +
                     metaTubeGenreEscape(item.raw_genre) + '">' +
                     '<span class="metaTubeGenreName">' + metaTubeGenreEscape(item.raw_genre) + ' → ' +
-                    (item.tag ? metaTubeGenreEscape(item.tag) : '非内容') + '</span>' +
+                    (item.tag ? metaTubeGenreEscape(item.tag) : '过滤') + '</span>' +
                     '<button class="raised button-submit metaTubeGenreUndo" type="button">撤销</button>' +
                     '</div>');
             });
@@ -1710,8 +1725,12 @@
                 config.Server = $('#txtServer', form).val();
                 config.Token = $('#txtToken', form).val();
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
-                config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
-                config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
+                if ($('#chkEnableCollections', form).length) {
+                    config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
+                }
+                if ($('#chkEnableBasicMetadataOnly', form).length) {
+                    config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
+                }
                 var selectedJavDbReplacementFields = getSelectedJavDbReplacementFields();
                 var useTaxonomyGenres = $('#chkGenreFromTaxonomy', form).prop('checked');
                 config.UseTaxonomyGenres = useTaxonomyGenres;
@@ -1734,11 +1753,17 @@
                 config.RawMovieProviderFilter = getSelectedMovieProviders().join(",");
                 config.EnableLibraryProviderFilter = $('#chkEnableLibraryProviderFilter', form).prop('checked');
                 config.LibraryProviderFilterRules = $('#txtLibraryProviderFilterRules', form).val();
-                config.EnableJavDbMetadataEventQueue = $('#chkEnableJavDbMetadataEventQueue', form).prop('checked');
+                if ($('#chkEnableJavDbMetadataEventQueue', form).length) {
+                    config.EnableJavDbMetadataEventQueue = $('#chkEnableJavDbMetadataEventQueue', form).prop('checked');
+                }
                 config.JavDbApiUrl = 'https://jdforrepam.com/api';
                 config.JavDbPrimaryDomain = 'https://javdb.com/';
-                config.JavDbBackupDomains = $('#txtJavDbBackupDomains', form).val();
-                config.JavDbAuthorization = normalizeJavDbAuthorization($('#txtJavDbAuthorization', form).val());
+                if ($('#txtJavDbBackupDomains', form).length) {
+                    config.JavDbBackupDomains = $('#txtJavDbBackupDomains', form).val();
+                }
+                if ($('#txtJavDbAuthorization', form).length) {
+                    config.JavDbAuthorization = normalizeJavDbAuthorization($('#txtJavDbAuthorization', form).val());
+                }
                 config.EnableTemplate = $('#chkEnableTemplate', form).prop('checked');
                 config.NameTemplate = $('#txtNameTemplate', form).val();
                 config.TaglineTemplate = $('#txtTaglineTemplate', form).val();
