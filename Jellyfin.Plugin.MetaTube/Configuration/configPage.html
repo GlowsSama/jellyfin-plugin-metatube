@@ -663,7 +663,7 @@
         }.MetaTubeConfigurationPage .metaTubeActorGrid {
             display: grid;
             gap: 0.7em;
-            grid-template-columns: repeat(auto-fill, minmax(7.6em, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
         }.MetaTubeConfigurationPage .metaTubeActorCard {
             align-items: center;
             background: var(--mt-card-bg);
@@ -2807,7 +2807,7 @@
         var MetaTubeActorState = {
             view: "list",
             page: 0,
-            pageSize: 48,
+            pageSize: 60,
             query: "",
             onlyMissingImage: false,
             actressOnly: true,
@@ -3307,7 +3307,7 @@
             MetaTubeActorState = {
                 view: "list",
                 page: 0,
-                pageSize: 48,
+                pageSize: 60,
                 query: "",
                 onlyMissingImage: false,
                 actressOnly: actressOnly,

@@ -1299,7 +1299,7 @@ define([], function () {
         var MetaTubeActorState = {
             view: "list",
             page: 0,
-            pageSize: 48,
+            pageSize: 60,
             query: "",
             onlyMissingImage: false,
             actressOnly: true,
@@ -1799,7 +1799,7 @@ define([], function () {
             MetaTubeActorState = {
                 view: "list",
                 page: 0,
-                pageSize: 48,
+                pageSize: 60,
                 query: "",
                 onlyMissingImage: false,
                 actressOnly: actressOnly,
