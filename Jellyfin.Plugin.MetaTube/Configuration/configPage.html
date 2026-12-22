@@ -2883,7 +2883,7 @@
             var params = [];
             if (tag) { params.push("tag=" + encodeURIComponent(tag)); }
             if (maxHeight) { params.push("maxHeight=" + maxHeight); }
-            params.push("quality=80");
+            params.push("quality=90");
             params.push("v=" + MetaTubeActorImageStamp);
             if (token) { params.push("api_key=" + encodeURIComponent(token)); }
             return url + (url.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
@@ -2940,7 +2940,7 @@
                     var name = actor.name || "";
                     var count = Number(actor.count) || 0;
                     var img = actor.hasImage
-                        ? '<img class="metaTubeActorAvatar" loading="lazy" src="' + metaTubeActorImageUrl(id, null, 160) + '" alt=""/>'
+                        ? '<img class="metaTubeActorAvatar" loading="lazy" src="' + metaTubeActorImageUrl(id, null, 320) + '" alt=""/>'
                         : '<div class="metaTubeActorAvatarPlaceholder">' + metaTubeSmartEsc((name || "?").charAt(0)) + '</div>';
                     return '<div class="metaTubeActorCard" data-id="' + metaTubeSmartEsc(id) + '" data-name="' + metaTubeSmartEsc(name) + '">' +
                         img + '<div class="metaTubeActorCardName">' + metaTubeSmartEsc(name) + '</div>' +
@@ -3036,7 +3036,7 @@
             var name = item.Name || detail.name || "";
             var tags = item.ImageTags || {};
             var avatar = tags.Primary
-                ? '<img src="' + metaTubeActorImageUrl(detail.id, tags.Primary, 320) + '" alt=""/>'
+                ? '<img src="' + metaTubeActorImageUrl(detail.id, tags.Primary, 640) + '" alt=""/>'
                 : '<div class="metaTubeActorAvatarPlaceholder" style="font-size:4em;width:2.6em;height:2.6em;border-radius:12px;">' + metaTubeSmartEsc((name || "?").charAt(0)) + '</div>';
             avatar += '<button type="button" class="metaTubeSmartAction metaTubeActorAvatarBtn">更换头像</button>';
             var overviewText = (item.Overview || "");
@@ -3134,7 +3134,7 @@
             var filmsHtml = detail.films.map(function (film) {
                 var fid = film.Id;
                 var ftags = film.ImageTags || {};
-                var img = ftags.Primary ? '<img loading="lazy" src="' + metaTubeActorImageUrl(fid, ftags.Primary, 260) + '" alt=""/>' : '';
+                var img = ftags.Primary ? '<img loading="lazy" src="' + metaTubeActorImageUrl(fid, ftags.Primary, 320) + '" alt=""/>' : '';
                 return '<div class="metaTubeActorFilm" data-id="' + metaTubeSmartEsc(fid) + '" title="' + metaTubeSmartEsc(film.Name || "") + '">' + img +
                     '<div class="metaTubeActorFilmName">' + metaTubeSmartEsc(film.Name || "") + '</div></div>';
             }).join("");
@@ -3244,7 +3244,7 @@
             var body = groups.map(function (group, gi) {
                 var groupId = "dupGroup" + gi;
                 var personsHtml = group.persons.map(function (person, pi) {
-                    var img = person.hasImage ? '<img src="' + metaTubeActorImageUrl(person.id, null, 80) + '" alt=""/>'
+                    var img = person.hasImage ? '<img src="' + metaTubeActorImageUrl(person.id, null, 160) + '" alt=""/>'
                         : '<div class="metaTubeActorAvatarPlaceholder">' + metaTubeSmartEsc((person.name || "?").charAt(0)) + '</div>';
                     var extra = person.mappingJp && person.mappingJp !== person.name ? (' · ' + person.mappingJp) : "";
                     var worksText = (Number(person.count) || 0) + " 部作品" + extra;

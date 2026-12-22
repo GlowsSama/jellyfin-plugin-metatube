@@ -77,7 +77,45 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
 
         Logger.Info("Get movie info: {0}", pid.ToString());
 
-        var m = await ApiClient.GetMovieInfoAsync(pid.Provider, pid.Id, cancellationToken);
+        Jellyfin.Plugin.MetaTube.Metadata.MovieInfo m;
+        try
+        {
+            m = await ApiClient.GetMovieInfoAsync(pid.Provider, pid.Id, cancellationToken);
+            if (IsSuspiciouslyIncomplete(m) &&
+                string.Equals(pid.Provider, Fanza, StringComparison.OrdinalIgnoreCase))
+            {
+                Logger.Warn("Movie info looks incomplete for {0}; refreshing from provider", pid.ToString());
+                try
+                {
+                    var refreshed = await ApiClient.GetMovieInfoAsync(pid.Provider, pid.Id, false, cancellationToken);
+                    if (refreshed != null)
+                        m = refreshed;
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
+                {
+                    Logger.Warn("Refresh incomplete movie info failed for {0}: {1}", pid.ToString(), exception.Message);
+                }
+
+                if (IsSuspiciouslyIncomplete(m))
+                {
+                    var fallback = await TryGetMovieInfoBySearchAsync(pid, info, cancellationToken);
+                    if (fallback.HasValue)
+                    {
+                        m = fallback.Value.Info;
+                        pid = fallback.Value.Pid;
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        {
+            Logger.Warn("Get movie info failed for {0}: {1}; trying search fallback", pid.ToString(), exception.Message);
+            var fallback = await TryGetMovieInfoBySearchAsync(pid, info, cancellationToken);
+            if (!fallback.HasValue)
+                throw;
+            m = fallback.Value.Info;
+            pid = fallback.Value.Pid;
+        }
 
         if (m.GenresUnmapped?.Any() == true)
             Logger.Warn("未收录流派 | {0} | {1}", info.Name, string.Join("、", m.GenresUnmapped));
@@ -305,6 +343,74 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         }
 
         return results;
+    }
+
+    private static bool IsSuspiciouslyIncomplete(Jellyfin.Plugin.MetaTube.Metadata.MovieInfo m)
+    {
+        if (m == null)
+            return true;
+        if (string.IsNullOrWhiteSpace(m.Title) || string.IsNullOrWhiteSpace(m.CoverUrl))
+            return true;
+        return string.IsNullOrWhiteSpace(m.Summary) &&
+               (m.Genres == null || m.Genres.Length == 0) &&
+               (m.Actors == null || m.Actors.Length == 0);
+    }
+
+    private async Task<(Jellyfin.Plugin.MetaTube.Metadata.MovieInfo Info, ProviderId Pid)?> TryGetMovieInfoBySearchAsync(
+        ProviderId pid, MovieInfo info, CancellationToken cancellationToken)
+    {
+        var keywords = new List<string>();
+        void AddKeyword(string value)
+        {
+            value = (value ?? string.Empty).Trim();
+            if (value.Length == 0)
+                return;
+            if (!keywords.Any(existing => string.Equals(existing, value, StringComparison.OrdinalIgnoreCase)))
+                keywords.Add(value);
+        }
+
+        AddKeyword(pid.Id);
+        AddKeyword(GetMovieSearchKeyword(info));
+        AddKeyword(info.Name);
+        foreach (var keyword in keywords.Take(4))
+        {
+            try
+            {
+                var results = await ApiClient.SearchMovieAsync(keyword, pid.Provider, cancellationToken);
+                var match = results?
+                    .Where(result => result != null && !string.IsNullOrWhiteSpace(result.Id))
+                    .FirstOrDefault(result =>
+                        string.Equals(result.Provider, pid.Provider, StringComparison.OrdinalIgnoreCase) &&
+                        (string.Equals(result.Id, pid.Id, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(result.Number, pid.Id, StringComparison.OrdinalIgnoreCase)))
+                    ?? results?.FirstOrDefault(result => result != null && !string.IsNullOrWhiteSpace(result.Id));
+                if (match == null || string.IsNullOrWhiteSpace(match.Provider) || string.IsNullOrWhiteSpace(match.Id))
+                    continue;
+                var fresh = await ApiClient.GetMovieInfoAsync(match.Provider, match.Id, false, cancellationToken);
+                if (fresh == null)
+                    continue;
+                Logger.Info("Movie info search fallback succeeded for {0}: {1}:{2}", pid.ToString(),
+                    match.Provider, match.Id);
+                return (fresh, new ProviderId
+                {
+                    Provider = match.Provider,
+                    Id = match.Id,
+                    Position = pid.Position,
+                    Update = pid.Update
+                });
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                Logger.Warn("Movie info search fallback failed for {0} ({1}): {2}", pid.ToString(), keyword,
+                    exception.Message);
+            }
+        }
+
+        return null;
     }
 
     private static bool ShouldSearchByMovieName(ProviderId pid)

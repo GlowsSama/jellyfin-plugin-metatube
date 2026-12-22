@@ -386,7 +386,7 @@ internal static class ActorCompletionService
         byte[] bytes = null;
         string contentType = null;
 
-        foreach (var url in new[] { proxyUrl, sourceUrl })
+        foreach (var url in new[] { sourceUrl, proxyUrl })
         {
             try
             {
