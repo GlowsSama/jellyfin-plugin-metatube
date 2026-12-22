@@ -98,6 +98,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public string GenreMergeProviders { get; set; } = string.Empty;
 
 #if __EMBY__
+    [DisplayName("流派跟随默认元数据")]
+    [Description("勾选时流派包含默认元数据的流派；未勾选时只使用额外来源的流派。")]
+#endif
+    public bool GenreFollowDefault { get; set; } = true;
+
+#if __EMBY__
     [DisplayName("智能收藏")]
     [Description("收藏页保存的智能收藏定义与同步状态（JSON）。")]
     [Browsable(false)]

@@ -1211,7 +1211,6 @@
                             </summary>
                             <div class="metaTubeProviderFilterOptions" id="genreMergeProviderOptions" role="group" aria-label="流派合并来源"></div>
                         </details>
-                        <div class="fieldDescription">勾选「跟随默认元数据」时只从默认元数据获取流派；下方勾选的来源作为额外元数据，与默认流派取并集去重（最多 5 个）。</div>
                     </div>
 
                     <div class="metaTubeGenreToolbar">
@@ -1554,13 +1553,15 @@
             }).get();
         }
 
+        function getGenreFollowDefaultChecked() {
+            var follow = $('#chkGenreFollowDefault');
+            return follow.length ? follow.prop("checked") : true;
+        }
+
         function updateGenreMergeProviderState() {
             var selected = getSelectedGenreMergeProviders();
-            var follow = $('#chkGenreFollowDefault');
-            if (follow.length) {
-                follow.prop("checked", selected.length === 0);
-            }
-            $('#genreMergeProviderCount').text("已选择 " + selected.length + " / 5 个");
+            var total = selected.length + (getGenreFollowDefaultChecked() ? 1 : 0);
+            $('#genreMergeProviderCount').text("已选择 " + total + " / 5 个");
         }
 
         function renderGenreMergeProviders(value, remoteProviders) {
@@ -1610,14 +1611,20 @@
             });
             options.off(".metaTubeGenreMerge")
                 .on("change.metaTubeGenreMerge", ".metaTubeGenreMergeOption", function () {
-                    if (getSelectedGenreMergeProviders().length > 5) {
+                    var selected = getSelectedGenreMergeProviders();
+                    var total = selected.length + (getGenreFollowDefaultChecked() ? 1 : 0);
+                    if (total > 5) {
                         this.checked = false;
                     }
                     updateGenreMergeProviderState();
                 })
                 .on("change.metaTubeGenreMerge", "#chkGenreFollowDefault", function () {
                     if (this.checked) {
-                        $('.metaTubeGenreMergeOption').prop("checked", false);
+                        var options = $('.metaTubeGenreMergeOption:checked');
+                        var maxExtra = 4;
+                        if (options.length > maxExtra) {
+                            options.slice(maxExtra).prop("checked", false);
+                        }
                     }
                     updateGenreMergeProviderState();
                 });
@@ -3643,6 +3650,8 @@
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
+                $('#chkGenreFollowDefault', page).prop("checked", config.GenreFollowDefault !== false);
+                updateGenreMergeProviderState();
                 metaTubeApplyThemeAttr(page);
                 
                 renderJavDbReplacementFilter(config);
@@ -3665,7 +3674,10 @@
                     }
 
                     renderMovieProviderFilter(getSelectedMovieProviders().join(","), remoteProviders);
+                    var followDefault = getGenreFollowDefaultChecked();
                     renderGenreMergeProviders(getSelectedGenreMergeProviders().join(","), remoteProviders);
+                    $('#chkGenreFollowDefault', page).prop("checked", followDefault);
+                    updateGenreMergeProviderState();
                 });
                 metaTubeSetChecked(page, '#chkEnableLibraryProviderFilter', config.EnableLibraryProviderFilter);
                 $('#txtLibraryProviderFilterRules', page).val(config.LibraryProviderFilterRules).change();
@@ -4067,6 +4079,7 @@
                 config.UseTaxonomyGenres = true;
                 config.ReplaceJavDbGenres = false;
                 config.GenreMergeProviders = getSelectedGenreMergeProviders().join(",");
+                config.GenreFollowDefault = getGenreFollowDefaultChecked();
                 config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
                 config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
                 config.ReplaceJavDbRating = selectedJavDbReplacementFields.indexOf("rating") !== -1;
