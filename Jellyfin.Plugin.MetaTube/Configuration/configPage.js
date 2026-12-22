@@ -429,6 +429,637 @@ define([], function () {
         });
 
 
+
+        // ===== 智能收藏（收藏 tab） =====
+        var MetaTubeSmartState = { version: 1, requestId: "", items: [] };
+        var MetaTubeSmartDraft = null;
+
+        var MetaTubeSmartFields = [
+            { value: "name", label: "标题", kind: "string" },
+            { value: "overview", label: "简介", kind: "string" },
+            { value: "path", label: "路径/文件名", kind: "string" },
+            { value: "genres", label: "流派", kind: "list" },
+            { value: "tags", label: "标签", kind: "list" },
+            { value: "actors", label: "演员", kind: "list" },
+            { value: "directors", label: "导演", kind: "list" },
+            { value: "studios", label: "片商/工作室", kind: "list" },
+            { value: "year", label: "年份", kind: "number" },
+            { value: "releaseDate", label: "发行日期", kind: "date" },
+            { value: "rating", label: "评分", kind: "number" },
+            { value: "runtime", label: "时长（分钟）", kind: "number" },
+            { value: "dateCreated", label: "添加日期", kind: "date" }
+        ];
+
+        var MetaTubeSmartOps = {
+            string: [
+                ["contains", "包含"], ["notcontains", "不包含"], ["equals", "等于"], ["notequals", "不等于"],
+                ["startswith", "开头是"], ["endswith", "结尾是"], ["isempty", "为空"], ["isnotempty", "不为空"],
+                ["regex", "正则匹配"], ["notregex", "正则不匹配"]
+            ],
+            list: [
+                ["contains", "包含"], ["notcontains", "不包含"], ["equals", "等于"], ["notequals", "不等于"],
+                ["startswith", "开头是"], ["endswith", "结尾是"], ["isempty", "为空"], ["isnotempty", "不为空"],
+                ["regex", "正则匹配"], ["notregex", "正则不匹配"]
+            ],
+            number: [
+                ["equals", "等于"], ["notequals", "不等于"], ["gt", "大于"], ["gte", "大于等于"],
+                ["lt", "小于"], ["lte", "小于等于"], ["between", "介于"]
+            ],
+            date: [
+                ["before", "早于"], ["after", "晚于"], ["equals", "等于"], ["notequals", "不等于"], ["between", "介于"]
+            ]
+        };
+
+        var MetaTubeSmartOrders = [
+            ["releaseDateDesc", "发行日期（新→旧）"],
+            ["releaseDateAsc", "发行日期（旧→新）"],
+            ["dateCreatedDesc", "添加时间（新→旧）"],
+            ["name", "标题（A→Z）"],
+            ["ratingDesc", "评分（高→低）"],
+            ["random", "随机"]
+        ];
+
+        function metaTubeSmartEsc(value) {
+            return $('<div>').text(value == null ? "" : String(value)).html();
+        }
+
+        function metaTubeSmartNewId() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                var r = Math.random() * 16 | 0;
+                var v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        function metaTubeSmartFieldDef(field) {
+            for (var i = 0; i < MetaTubeSmartFields.length; i++) {
+                if (MetaTubeSmartFields[i].value === field) {
+                    return MetaTubeSmartFields[i];
+                }
+            }
+            return MetaTubeSmartFields[0];
+        }
+
+        function metaTubeSmartOpList(kind) {
+            return MetaTubeSmartOps[kind] || MetaTubeSmartOps.string;
+        }
+
+        function metaTubeSmartOpLabel(kind, op) {
+            var list = metaTubeSmartOpList(kind);
+            for (var i = 0; i < list.length; i++) {
+                if (list[i][0] === op) {
+                    return list[i][1];
+                }
+            }
+            return list[0][1];
+        }
+
+        function metaTubeSmartNormalizeNode(node) {
+            if (!node || typeof node !== "object") {
+                return { field: "name", op: "contains", value: "" };
+            }
+            if (node.match || node.children) {
+                return {
+                    match: node.match === "any" ? "any" : "all",
+                    children: (Array.isArray(node.children) ? node.children : []).map(metaTubeSmartNormalizeNode)
+                };
+            }
+            return {
+                field: node.field || "name",
+                op: node.op || "contains",
+                value: node.value == null ? "" : String(node.value),
+                value2: node.value2 == null ? "" : String(node.value2)
+            };
+        }
+
+        function metaTubeSmartParse(text) {
+            var state = null;
+            if (text) {
+                try { state = JSON.parse(text); } catch (e) { state = null; }
+            }
+            if (!state || typeof state !== "object") { state = {}; }
+            state.version = 1;
+            state.requestId = typeof state.requestId === "string" ? state.requestId : "";
+            state.items = Array.isArray(state.items) ? state.items : [];
+            state.items = state.items.filter(function (item) { return item && typeof item === "object"; });
+            state.items.forEach(function (item) {
+                if (!item.id) { item.id = metaTubeSmartNewId(); }
+                item.name = typeof item.name === "string" ? item.name : "";
+                item.enabled = item.enabled !== false;
+                item.rules = metaTubeSmartNormalizeNode(item.rules);
+                item.hasLimit = item.hasLimit === true;
+                item.maxItems = Number(item.maxItems) || 0;
+                item.orderBy = item.orderBy || "releaseDateDesc";
+                item.collectionId = item.collectionId || "";
+                item.itemIds = Array.isArray(item.itemIds) ? item.itemIds : [];
+                item.lastCount = Number(item.lastCount) || 0;
+                item.lastSyncAt = item.lastSyncAt || "";
+                item.lastStatus = item.lastStatus || "";
+            });
+            return state;
+        }
+
+        function metaTubeSmartMergeRuntime(target, server) {
+            if (!target || !server || !Array.isArray(server.items)) { return; }
+            var serverById = {};
+            server.items.forEach(function (item) { if (item.id) { serverById[item.id] = item; } });
+            (target.items || []).forEach(function (item) {
+                var remote = serverById[item.id];
+                if (!remote) { return; }
+                item.collectionId = remote.collectionId || "";
+                item.itemIds = Array.isArray(remote.itemIds) ? remote.itemIds : [];
+                item.lastCount = Number(remote.lastCount) || 0;
+                item.lastSyncAt = remote.lastSyncAt || "";
+                item.lastStatus = remote.lastStatus || "";
+            });
+        }
+
+        function metaTubeSmartFormatTime(value) {
+            if (!value) { return ""; }
+            try {
+                var normalized = String(value).replace(/(\.\d{3})\d+/, "$1");
+                var d = new Date(normalized);
+                if (isNaN(d.getTime())) { return String(value); }
+                function pad(n) { return n < 10 ? "0" + n : "" + n; }
+                return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+                    pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+            } catch (e) {
+                return String(value);
+            }
+        }
+
+        function metaTubeSmartDescribe(node) {
+            if (!node) { return ""; }
+            if (node.match || node.children) {
+                var children = (node.children || []).map(metaTubeSmartDescribe).filter(function (t) { return !!t; });
+                if (!children.length) { return ""; }
+                var joiner = node.match === "any" ? " 或 " : " 且 ";
+                var text = children.join(joiner);
+                return children.length > 1 ? "(" + text + ")" : text;
+            }
+            var field = metaTubeSmartFieldDef(node.field);
+            var opLabel = metaTubeSmartOpLabel(field.kind, node.op);
+            var op = node.op || "";
+            if (op === "isempty" || op === "isnotempty") {
+                return field.label + " " + opLabel;
+            }
+            var value = node.value || "";
+            if (op === "between") {
+                value += " ~ " + (node.value2 || "");
+            }
+            return field.label + " " + opLabel + "「" + value + "」";
+        }
+
+        function metaTubeSmartGetNode(root, path) {
+            if (!path) { return root; }
+            var parts = String(path).split(".");
+            var node = root;
+            for (var i = 0; i < parts.length; i++) {
+                var index = parseInt(parts[i], 10);
+                if (!node || !node.children || !node.children[index]) { return null; }
+                node = node.children[index];
+            }
+            return node;
+        }
+
+        function metaTubeSmartGetParent(root, path) {
+            var parts = String(path).split(".");
+            var index = parseInt(parts[parts.length - 1], 10);
+            var parent = metaTubeSmartGetNode(root, parts.slice(0, -1).join("."));
+            return { parent: parent, index: index };
+        }
+
+        function metaTubeSmartRenderGroup(group, path) {
+            var html = '<div class="metaTubeSmartRuleGroup" data-match="' + metaTubeSmartEsc(group.match) + '">';
+            html += '<div class="metaTubeSmartGroupHeader">' +
+                '<span>满足以下</span>' +
+                '<select class="metaTubeSmartInput metaTubeSmartGroupMatch" data-path="' + metaTubeSmartEsc(path) + '">' +
+                '<option value="all"' + (group.match !== "any" ? ' selected' : '') + '>全部</option>' +
+                '<option value="any"' + (group.match === "any" ? ' selected' : '') + '>任一</option>' +
+                '</select>' +
+                '<span>条件</span>' +
+                '<button type="button" class="metaTubeSmartAction metaTubeSmartAddRule" data-path="' + metaTubeSmartEsc(path) + '">＋ 条件</button>' +
+                '<button type="button" class="metaTubeSmartAction metaTubeSmartAddGroup" data-path="' + metaTubeSmartEsc(path) + '">＋ 分组</button>' +
+                (path ? '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartRemoveNode" data-path="' + metaTubeSmartEsc(path) + '">删除分组</button>' : '') +
+                '</div>';
+            var children = group.children || [];
+            for (var i = 0; i < children.length; i++) {
+                var childPath = path ? (path + "." + i) : String(i);
+                var node = children[i];
+                if (node.match || node.children) {
+                    html += metaTubeSmartRenderGroup(node, childPath);
+                } else {
+                    html += metaTubeSmartRenderRule(node, childPath);
+                }
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function metaTubeSmartRenderRule(node, path) {
+            var field = metaTubeSmartFieldDef(node.field);
+            var ops = metaTubeSmartOpList(field.kind);
+            var op = node.op || ops[0][0];
+            var known = ops.some(function (item) { return item[0] === op; });
+            if (!known) { op = ops[0][0]; }
+            var valueless = op === "isempty" || op === "isnotempty";
+            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : "文本"));
+            var fieldOptions = MetaTubeSmartFields.map(function (item) {
+                return '<option value="' + metaTubeSmartEsc(item.value) + '"' + (item.value === field.value ? ' selected' : '') + '>' + metaTubeSmartEsc(item.label) + '</option>';
+            }).join("");
+            var opOptions = ops.map(function (item) {
+                return '<option value="' + metaTubeSmartEsc(item[0]) + '"' + (item[0] === op ? ' selected' : '') + '>' + metaTubeSmartEsc(item[1]) + '</option>';
+            }).join("");
+            var html = '<div class="metaTubeSmartEditorRow metaTubeSmartRuleRow">' +
+                '<select class="metaTubeSmartInput metaTubeSmartField" data-path="' + metaTubeSmartEsc(path) + '">' + fieldOptions + '</select>' +
+                '<select class="metaTubeSmartInput metaTubeSmartOp" data-path="' + metaTubeSmartEsc(path) + '">' + opOptions + '</select>';
+            if (!valueless) {
+                html += '<input type="text" class="metaTubeSmartInput metaTubeSmartValue" data-path="' + metaTubeSmartEsc(path) + '" value="' + metaTubeSmartEsc(node.value || "") + '" placeholder="' + metaTubeSmartEsc(placeholder) + '"/>';
+            }
+            if (op === "between") {
+                html += '<span>~</span><input type="text" class="metaTubeSmartInput metaTubeSmartValue2" data-path="' + metaTubeSmartEsc(path) + '" value="' + metaTubeSmartEsc(node.value2 || "") + '" placeholder="' + metaTubeSmartEsc(placeholder) + '"/>';
+            }
+            html += '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartRemoveNode" data-path="' + metaTubeSmartEsc(path) + '">删除</button>' +
+                '</div>';
+            return html;
+        }
+
+        function metaTubeSmartRenderEditor(page) {
+            var wrap = $('#smartCollectionEditorWrap', page);
+            if (!MetaTubeSmartDraft) {
+                wrap.html("");
+                return;
+            }
+            var draft = MetaTubeSmartDraft;
+            var orderOptions = MetaTubeSmartOrders.map(function (item) {
+                return '<option value="' + metaTubeSmartEsc(item[0]) + '"' + (item[0] === draft.orderBy ? ' selected' : '') + '>' + metaTubeSmartEsc(item[1]) + '</option>';
+            }).join("");
+            var html = '<div class="metaTubeSmartEditor">' +
+                '<div class="metaTubeSmartEditorTitle">' + (draft.existing ? '编辑智能收藏' : '新建智能收藏') + '</div>' +
+                '<div class="metaTubeSmartEditorRow">' +
+                '<label>名称</label>' +
+                '<input type="text" class="metaTubeSmartInput metaTubeSmartNameInput" value="' + metaTubeSmartEsc(draft.name || "") + '" placeholder="合集名称"/>' +
+                '</div>' +
+                '<div class="metaTubeSmartEditorRow"><label>规则</label><span class="fieldDescription">支持嵌套分组；分组内「全部/任一」决定子条件的关系。</span></div>' +
+                metaTubeSmartRenderGroup(draft.rules, "") +
+                '<div class="metaTubeSmartEditorRow">' +
+                '<label>排序</label>' +
+                '<select class="metaTubeSmartInput metaTubeSmartOrder">' + orderOptions + '</select>' +
+                '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartHasLimit"' + (draft.hasLimit ? ' checked' : '') + '/> 限制数量</label>' +
+                '<input type="number" min="1" class="metaTubeSmartInput metaTubeSmartMaxItems" style="width:6em" value="' + metaTubeSmartEsc(draft.maxItems || "") + '"' + (draft.hasLimit ? '' : ' disabled') + '/>' +
+                '</div>' +
+                '<div class="metaTubeSmartEditorActions">' +
+                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartSave">保存</button>' +
+                '<button type="button" class="metaTubeSmartAction metaTubeSmartCancel">取消</button>' +
+                '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDeleteDraft" style="margin-left:auto">删除</button>' +
+                '</div></div>';
+            wrap.html(html);
+        }
+
+        function renderSmartCollections(page) {
+            var list = $('#smartCollectionList', page);
+            if (!list.length) { return; }
+            var items = MetaTubeSmartState.items || [];
+            $('#smartCollectionSummary', page).text(items.length ? ("共 " + items.length + " 个智能收藏") : "");
+            if (!items.length) {
+                list.html('<div class="fieldDescription">还没有智能收藏，点击「新建智能收藏」创建规则。</div>');
+                $('#txtSmartCollections', page).val(JSON.stringify(MetaTubeSmartState));
+                return;
+            }
+            var html = items.map(function (item) {
+                var summary = metaTubeSmartDescribe(item.rules) || "（无条件，匹配全部影片）";
+                var status = [];
+                if (item.lastSyncAt) { status.push("上次同步 " + metaTubeSmartFormatTime(item.lastSyncAt)); }
+                if (item.lastStatus) { status.push(item.lastStatus); }
+                if (item.enabled && item.lastCount) { status.push("共 " + item.lastCount + " 部"); }
+                return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '">' +
+                    '<div class="metaTubeSmartCardHeader">' +
+                    '<span class="metaTubeSmartCardName">' + metaTubeSmartEsc(item.name || "（未命名）") + '</span>' +
+                    '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartEnabled"' + (item.enabled ? ' checked' : '') + '/> 启用</label>' +
+                    '<span class="metaTubeSmartCardStatus">' + metaTubeSmartEsc(status.join(" · ")) + '</span>' +
+                    '</div>' +
+                    '<div class="metaTubeSmartCardRules">' + metaTubeSmartEsc(summary) + '</div>' +
+                    '<div class="metaTubeSmartCardActions">' +
+                    '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
+                    '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">立即同步</button>' +
+                    (item.collectionId ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开合集</button>' : '') +
+                    '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
+                    '</div></div>';
+            }).join("");
+            list.html(html);
+            $('#txtSmartCollections', page).val(JSON.stringify(MetaTubeSmartState));
+        }
+
+        function applyServerSmartCollections(serverState) {
+            if (!serverState) { return false; }
+            var changed = false;
+            var serverById = {};
+            (serverState.items || []).forEach(function (item) { if (item.id) { serverById[item.id] = item; } });
+            (MetaTubeSmartState.items || []).forEach(function (item) {
+                var remote = serverById[item.id];
+                if (!remote) { return; }
+                if ((remote.lastSyncAt || "") !== (item.lastSyncAt || "") ||
+                    (remote.lastStatus || "") !== (item.lastStatus || "") ||
+                    (remote.collectionId || "") !== (item.collectionId || "") ||
+                    (Number(remote.lastCount) || 0) !== (Number(item.lastCount) || 0)) {
+                    item.lastSyncAt = remote.lastSyncAt || "";
+                    item.lastStatus = remote.lastStatus || "";
+                    item.collectionId = remote.collectionId || "";
+                    item.lastCount = Number(remote.lastCount) || 0;
+                    item.itemIds = Array.isArray(remote.itemIds) ? remote.itemIds : [];
+                    changed = true;
+                }
+            });
+            return changed;
+        }
+
+        function metaTubeSmartPollStatus(page, attempts) {
+            var left = attempts === undefined ? 10 : attempts;
+            return new Promise(function (resolve) {
+                (function poll(remaining) {
+                    if (!page || !$.contains(document.documentElement, page)) { resolve(); return; }
+                    ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
+                        var server = metaTubeSmartParse(config.SmartCollections);
+                        if (applyServerSmartCollections(server)) {
+                            renderSmartCollections(page);
+                            resolve();
+                        } else if (remaining > 0) {
+                            setTimeout(function () { poll(remaining - 1); }, 1200);
+                        } else {
+                            resolve();
+                        }
+                    }).catch(function () { resolve(); });
+                })(left);
+            });
+        }
+
+        function saveSmartCollections(page) {
+            var data = JSON.stringify(MetaTubeSmartState);
+            $('#txtSmartCollections', page).val(data);
+            Dashboard.showLoadingMsg();
+            return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
+                var server = metaTubeSmartParse(config.SmartCollections);
+                metaTubeSmartMergeRuntime(MetaTubeSmartState, server);
+                var payload = JSON.stringify(MetaTubeSmartState);
+                $('#txtSmartCollections', page).val(payload);
+                config.SmartCollections = payload;
+                if (!MetaTubeSmartState.requestId) {
+                    MetaTubeSmartState.requestId = String(Date.now());
+                }
+                return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
+            }).then(function () {
+                Dashboard.hideLoadingMsg();
+                return metaTubeSmartPollStatus(page, 16);
+            }).catch(function (error) {
+                Dashboard.hideLoadingMsg();
+                var message = error && error.message ? error.message : String(error);
+                if (window.Dashboard && Dashboard.alert) {
+                    Dashboard.alert("保存智能收藏失败：" + message);
+                }
+                return Promise.resolve();
+            });
+        }
+
+        function initSmartCollections(page, config) {
+            MetaTubeSmartState = metaTubeSmartParse(config.SmartCollections);
+            MetaTubeSmartDraft = null;
+            metaTubeSmartRenderEditor(page);
+            renderSmartCollections(page);
+        }
+
+        function metaTubeSmartFindItem(page, id) {
+            var card = $(page).find('.metaTubeSmartCard[data-id="' + id + '"]');
+            if (!card.length) { return null; }
+            return MetaTubeSmartState.items.filter(function (item) { return item.id === id; })[0] || null;
+        }
+
+        function metaTubeSmartOpenEditor(page, id) {
+            var item = id ? MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0] : null;
+            if (item) {
+                MetaTubeSmartDraft = {
+                    existing: true,
+                    id: item.id,
+                    name: item.name || "",
+                    enabled: item.enabled !== false,
+                    rules: JSON.parse(JSON.stringify(item.rules || { match: "all", children: [] })),
+                    hasLimit: item.hasLimit === true,
+                    maxItems: item.maxItems || 10,
+                    orderBy: item.orderBy || "releaseDateDesc"
+                };
+            } else {
+                MetaTubeSmartDraft = {
+                    existing: false,
+                    id: "",
+                    name: "",
+                    enabled: true,
+                    rules: { match: "all", children: [{ field: "name", op: "contains", value: "" }] },
+                    hasLimit: false,
+                    maxItems: 10,
+                    orderBy: "releaseDateDesc"
+                };
+            }
+            metaTubeSmartRenderEditor(page);
+            var wrap = $(page).find('.metaTubeSmartEditor');
+            if (wrap.length && wrap[0].scrollIntoView) {
+                try { wrap[0].scrollIntoView({ block: "nearest" }); } catch (e) { }
+            }
+        }
+
+        $(document).on("click", "#btnSmartCollectionAdd", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            metaTubeSmartOpenEditor(page, "");
+        });
+
+        $(document).on("click", ".metaTubeSmartEdit", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            metaTubeSmartOpenEditor(page, $(this).closest('.metaTubeSmartCard').attr('data-id'));
+        });
+
+        $(document).on("click", ".metaTubeSmartSync", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            renderSmartCollections(page);
+            saveSmartCollections(page);
+        });
+
+        $(document).on("click", ".metaTubeSmartOpen", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var item = metaTubeSmartFindItem(page, $(this).closest('.metaTubeSmartCard').attr('data-id'));
+            if (!item || !item.collectionId) { return; }
+            window.open('index.html#!/item?id=' + encodeURIComponent(item.collectionId) + '&serverId=' + encodeURIComponent(ApiClient.serverId()), item.name || '_blank');
+        });
+
+        $(document).on("click", ".metaTubeSmartDelete", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
+            var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
+            if (!item) { return; }
+            if (!window.confirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。')) { return; }
+            MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== id; });
+            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            if (MetaTubeSmartDraft && MetaTubeSmartDraft.id === id) { MetaTubeSmartDraft = null; metaTubeSmartRenderEditor(page); }
+            renderSmartCollections(page);
+            saveSmartCollections(page);
+        });
+
+        $(document).on("change", ".metaTubeSmartEnabled", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
+            var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
+            if (!item) { return; }
+            item.enabled = $(this).prop('checked');
+            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            renderSmartCollections(page);
+            saveSmartCollections(page);
+        });
+
+        // ---- 编辑器事件 ----
+        $(document).on("click", ".metaTubeSmartAddRule", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var group = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (!group) { return; }
+            group.children = group.children || [];
+            group.children.push({ field: "name", op: "contains", value: "" });
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("click", ".metaTubeSmartAddGroup", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var group = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (!group) { return; }
+            group.children = group.children || [];
+            group.children.push({ match: "any", children: [{ field: "name", op: "contains", value: "" }] });
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("click", ".metaTubeSmartRemoveNode", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var path = $(this).attr('data-path');
+            var target = metaTubeSmartGetParent(draft.rules, path);
+            if (!target || !target.parent || !target.parent.children) { return; }
+            target.parent.children.splice(target.index, 1);
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("change", ".metaTubeSmartField", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var node = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (!node) { return; }
+            var field = metaTubeSmartFieldDef($(this).val());
+            node.field = field.value;
+            var ops = metaTubeSmartOpList(field.kind);
+            var valid = ops.some(function (item) { return item[0] === node.op; });
+            if (!valid) { node.op = ops[0][0]; }
+            node.value = "";
+            node.value2 = "";
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("change", ".metaTubeSmartOp", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var node = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (!node) { return; }
+            node.op = $(this).val();
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("change", ".metaTubeSmartGroupMatch", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var group = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (!group) { return; }
+            group.match = $(this).val();
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("input", ".metaTubeSmartValue", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var node = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (node) { node.value = $(this).val(); }
+        });
+
+        $(document).on("input", ".metaTubeSmartValue2", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var node = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
+            if (node) { node.value2 = $(this).val(); }
+        });
+
+        $(document).on("input", ".metaTubeSmartNameInput", function () {
+            if (MetaTubeSmartDraft) { MetaTubeSmartDraft.name = $(this).val(); }
+        });
+
+        $(document).on("change", ".metaTubeSmartOrder", function () {
+            if (MetaTubeSmartDraft) { MetaTubeSmartDraft.orderBy = $(this).val(); }
+        });
+
+        $(document).on("change", ".metaTubeSmartHasLimit", function () {
+            if (!MetaTubeSmartDraft) { return; }
+            MetaTubeSmartDraft.hasLimit = $(this).prop('checked');
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("input", ".metaTubeSmartMaxItems", function () {
+            if (MetaTubeSmartDraft) { MetaTubeSmartDraft.maxItems = parseInt($(this).val(), 10) || 0; }
+        });
+
+        $(document).on("click", ".metaTubeSmartCancel", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            MetaTubeSmartDraft = null;
+            metaTubeSmartRenderEditor(page);
+        });
+
+        $(document).on("click", ".metaTubeSmartSave", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var name = $.trim(draft.name || "");
+            if (!name) {
+                var input = $(page).find('.metaTubeSmartNameInput');
+                if (input.length) { input.trigger('focus'); }
+                if (window.Dashboard && Dashboard.alert) { Dashboard.alert('请填写智能收藏名称'); }
+                return;
+            }
+            var rules = metaTubeSmartNormalizeNode(draft.rules || { match: "all", children: [] });
+            if (draft.existing) {
+                var existing = MetaTubeSmartState.items.filter(function (x) { return x.id === draft.id; })[0];
+                if (existing) {
+                    existing.name = name;
+                    existing.rules = rules;
+                    existing.hasLimit = draft.hasLimit === true;
+                    existing.maxItems = draft.maxItems > 0 ? draft.maxItems : 0;
+                    existing.orderBy = draft.orderBy || "releaseDateDesc";
+                    existing.enabled = draft.enabled !== false;
+                }
+            } else {
+                MetaTubeSmartState.items.push({
+                    id: metaTubeSmartNewId(),
+                    name: name,
+                    enabled: true,
+                    rules: rules,
+                    hasLimit: draft.hasLimit === true,
+                    maxItems: draft.maxItems > 0 ? draft.maxItems : 0,
+                    orderBy: draft.orderBy || "releaseDateDesc",
+                    collectionId: "",
+                    itemIds: [],
+                    lastCount: 0,
+                    lastSyncAt: "",
+                    lastStatus: ""
+                });
+            }
+            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            MetaTubeSmartDraft = null;
+            metaTubeSmartRenderEditor(page);
+            renderSmartCollections(page);
+            saveSmartCollections(page);
+        });
+
         window.metaTubeInitPage = function (page) {
             Dashboard.showLoadingMsg();
             var savedTab = "service";
@@ -498,6 +1129,7 @@ define([], function () {
                 Dashboard.hideLoadingMsg();
                 loadGenreSection(page);
                 loadAboutInfo(page);
+                initSmartCollections(page, config);
             });
         };
 
@@ -916,6 +1548,9 @@ define([], function () {
                 config.ActorRawSubstitutionTable = $('#txtActorRawSubstitutionTable', form).val();
                 config.EnableGenreSubstitution = $('#chkEnableGenreSubstitution', form).prop('checked');
                 config.GenreRawSubstitutionTable = $('#txtGenreRawSubstitutionTable', form).val();
+                var serverSmartState = metaTubeSmartParse(config.SmartCollections);
+                metaTubeSmartMergeRuntime(MetaTubeSmartState, serverSmartState);
+                config.SmartCollections = JSON.stringify(MetaTubeSmartState);
                 ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config).then(Dashboard.processPluginConfigurationUpdateResult);
             });
             // Disable default form submission

@@ -1,17 +1,27 @@
 using Jellyfin.Plugin.MetaTube.Configuration;
+using Jellyfin.Plugin.MetaTube.Extensions;
+using Jellyfin.Plugin.MetaTube.SmartCollections;
 using MediaBrowser.Common.Plugins;
 #if __EMBY__
 using MediaBrowser.Common;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
+using MediaBrowser.Controller.Collections;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Drawing;
+using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 #else
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Collections;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
-using MediaBrowser.Common.Configuration;
+using Microsoft.Extensions.Logging;
 #endif
 
 namespace Jellyfin.Plugin.MetaTube;
@@ -19,7 +29,8 @@ namespace Jellyfin.Plugin.MetaTube;
 #if __EMBY__
 public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPages
 {
-    public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
+    public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer,
+        ILibraryManager libraryManager, ICollectionManager collectionManager, ILogManager logManager)
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
@@ -27,6 +38,12 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
             applicationPaths.PluginConfigurationsPath,
             ScheduledTasks.JavDbMetadataStateStore.StateFileName);
         MigrateLegacyJsonConfiguration(applicationPaths);
+
+        var logger = logManager.CreateLogger<Plugin>();
+        SmartCollectionEngine.Initialize(libraryManager, collectionManager, message => logger.Info(message));
+        libraryManager.ItemAdded += OnLibraryItemChanged;
+        libraryManager.ItemUpdated += OnLibraryItemChanged;
+        libraryManager.ItemRemoved += OnLibraryItemChanged;
     }
 
     // 旧版本用 BasePluginSimpleUI 把配置存在 MetaTube.json；换成 BasePlugin<T> 后是 XML 文件，
@@ -78,13 +95,19 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
 #else
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
-    public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer) : base(applicationPaths,
-        xmlSerializer)
+    public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer,
+        ILibraryManager libraryManager, ICollectionManager collectionManager, ILogger<Plugin> logger)
+        : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
         JavDbMetadataStatePath = Path.Combine(
             applicationPaths.PluginConfigurationsPath,
             ScheduledTasks.JavDbMetadataStateStore.StateFileName);
+
+        SmartCollectionEngine.Initialize(libraryManager, collectionManager, message => logger.LogInformation("{Message}", message));
+        libraryManager.ItemAdded += OnLibraryItemChanged;
+        libraryManager.ItemUpdated += OnLibraryItemChanged;
+        libraryManager.ItemRemoved += OnLibraryItemChanged;
     }
 #endif
 
@@ -102,6 +125,26 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 #endif
 
     public override Guid Id => Guid.Parse("01cc53ec-c415-4108-bbd4-a684a9801a32");
+
+    public override void UpdateConfiguration(BasePluginConfiguration configuration)
+    {
+        base.UpdateConfiguration(configuration);
+        SmartCollectionEngine.OnConfigurationUpdated();
+    }
+
+    private static void OnLibraryItemChanged(object sender, ItemChangeEventArgs args)
+    {
+        try
+        {
+            if (args?.Item is Video)
+            {
+                SmartCollectionEngine.OnLibraryChanged();
+            }
+        }
+        catch
+        {
+        }
+    }
 
     public static Plugin Instance { get; private set; }
 
