@@ -105,6 +105,14 @@ public class PluginConfiguration : BasePluginConfiguration
     public string SmartCollections { get; set; } = string.Empty;
 
 #if __EMBY__
+    [DisplayName("演员映射表地址")]
+    [Description("演员映射表 XML 地址（提供别名、女演员过滤等）。")]
+    [Browsable(false)]
+#endif
+    public string ActorMappingUrl { get; set; } =
+        "https://github.com/jzdxjk/Jav-Actors-Mapping/raw/refs/heads/main/actor-mapping.xml";
+
+#if __EMBY__
     [DisplayName("演员别名映射")]
     [Description("演员显示名与别名映射（JSON），用于以后刮削结果自动按映射后的名字命名。")]
     [Browsable(false)]

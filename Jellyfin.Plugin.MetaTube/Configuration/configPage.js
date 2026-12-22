@@ -1452,8 +1452,7 @@ define([], function () {
             var avatar = tags.Primary
                 ? '<img src="' + metaTubeActorImageUrl(detail.id, tags.Primary, 320) + '" alt=""/>'
                 : '<div class="metaTubeActorAvatarPlaceholder" style="font-size:4em;width:2.6em;height:2.6em;border-radius:12px;">' + metaTubeSmartEsc((name || "?").charAt(0)) + '</div>';
-            avatar += '<button type="button" class="metaTubeSmartAction metaTubeActorAvatarBtn">更换头像</button>' +
-                '<div id="actorAvatarPanel" style="display:none;"></div>';
+            avatar += '<button type="button" class="metaTubeSmartAction metaTubeActorAvatarBtn">更换头像</button>';
             var overviewText = (item.Overview || "");
             var parsedOverview = {};
             overviewText.replace(/<br\s*\/?>/gi, "\n").split(/\r?\n/).forEach(function (line) {
@@ -1804,12 +1803,34 @@ define([], function () {
             metaTubeActorRename(page, detail.id, alias);
         });
 
-        $(document).on("click", ".metaTubeActorAvatarBtn", function () {
-            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            var detail = MetaTubeActorState.detail;
-            if (!detail) { return; }
-            var panel = $("#actorAvatarPanel", page);
-            panel.show().html('<div class="fieldDescription">正在查找头像候选…</div>');
+        function metaTubeReadThemeColors() {
+            var bg = "";
+            var fg = "";
+            try {
+                var cur = document.querySelector('.MetaTubeConfigurationPage');
+                while (cur && cur !== document.documentElement) {
+                    var cs = getComputedStyle(cur);
+                    if (!bg && cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') { bg = cs.backgroundColor; }
+                    if (!fg && cs.color) { fg = cs.color; }
+                    cur = cur.parentElement;
+                }
+                if (!bg) {
+                    var bodyBg = getComputedStyle(document.body).backgroundColor;
+                    bg = bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' ? bodyBg : '#1e1e24';
+                }
+                if (!fg) { fg = getComputedStyle(document.body).color || '#e5e5e5'; }
+            } catch (e) {
+                bg = "#1e1e24";
+                fg = "#e5e5e5";
+            }
+            return { bg: bg, fg: fg };
+        }
+
+        function metaTubeAvatarCloseModal() {
+            $(".metaTubeAvatarModalHost").remove();
+        }
+
+        function metaTubeAvatarCollectMetaTubeImages(page, detail) {
             var names = [];
             var addName = function (value) {
                 value = String(value || "").trim();
@@ -1824,7 +1845,7 @@ define([], function () {
             }
             var urls = [];
             var chain = Promise.resolve();
-            names.slice(0, 8).forEach(function (candidate) {
+            names.slice(0, 6).forEach(function (candidate) {
                 chain = chain.then(function () {
                     return metaTubeGenreRequest(page, "GET", "/v1/actors/search?q=" + encodeURIComponent(candidate)).then(function (list) {
                         if (!Array.isArray(list)) { return; }
@@ -1836,62 +1857,207 @@ define([], function () {
                     }).catch(function () { });
                 });
             });
-            chain.then(function () {
-                var html = "";
-                if (urls.length) {
-                    html += '<div class="metaTubeActorAvatarChoices">' + urls.slice(0, 24).map(function (url) {
-                        return '<img class="metaTubeActorAvatarChoice" loading="lazy" src="' + metaTubeSmartEsc(url) + '" data-url="' + metaTubeSmartEsc(url) + '" title="点击设为头像"/>';
-                    }).join("") + '</div>';
-                } else {
-                    html += '<div class="fieldDescription">没有找到候选头像，可在下方填写图片地址。</div>';
-                }
-                html += '<div class="metaTubeActorAvatarUrlRow">' +
-                    '<input type="text" class="metaTubeSmartInput metaTubeActorAvatarUrl" placeholder="图片地址 https://..."/>' +
-                    '<button type="button" class="metaTubeSmartAction isPrimary metaTubeActorAvatarApply">应用</button>' +
-                    '<button type="button" class="metaTubeSmartAction metaTubeActorAvatarCancel">取消</button>' +
-                    '</div>';
-                panel.html(html);
-            });
-        });
+            return chain.then(function () { return urls; });
+        }
 
-        function metaTubeActorApplyAvatar(page, url) {
+        function metaTubeActorOpenAvatarModal(page) {
             var detail = MetaTubeActorState.detail;
-            if (!detail || !url) { return; }
+            if (!detail) { return; }
             var personId = detail.id;
             var name = (detail.item && detail.item.Name) || detail.name || "";
+            metaTubeAvatarCloseModal();
+            var theme = metaTubeReadThemeColors();
+            var modalHtml = '<div class="metaTubeAvatarModalOverlay">' +
+                '<div class="metaTubeAvatarModal" style="background:' + theme.bg + ';color:' + theme.fg + ';">' +
+                '<div class="metaTubeAvatarModalHeader">' +
+                '<div><div class="metaTubeAvatarModalTitle">更换头像 · ' + metaTubeSmartEsc(name) + '</div>' +
+                '<div class="fieldDescription">选择【' + metaTubeSmartEsc(name) + '】的头像或上传本地图片。</div></div>' +
+                '<div class="metaTubeAvatarModalHeaderActions">' +
+                '<button type="button" class="metaTubeSmartAction metaTubeAvatarUploadBtn">本地上传</button>' +
+                '<input type="file" class="metaTubeAvatarUploadInput" accept="image/*" style="display:none;"/>' +
+                '<button type="button" class="metaTubeAvatarModalClose" title="关闭">×</button>' +
+                '</div></div>' +
+                '<div class="metaTubeAvatarModalBody"><div class="fieldDescription">正在加载头像候选…</div></div>' +
+                '</div></div>';
+            $('body').append('<div class="MetaTubeConfigurationPage metaTubeAvatarModalHost">' + modalHtml + '</div>');
+            page = $(".metaTubeAvatarModalHost")[0];
+            var body = $(".metaTubeAvatarModalBody", page);
+            var remoteReq = metaTubeEmbyGet("Items/" + encodeURIComponent(personId) + "/RemoteImages?Type=Primary&Limit=200&StartIndex=0")
+                .catch(function () { return null; });
+            var metaReq = metaTubeAvatarCollectMetaTubeImages(page, detail);
+            Promise.all([remoteReq, metaReq]).then(function (results) {
+                var remote = results[0];
+                var remoteImages = (remote && remote.Images) || [];
+                var metaUrls = results[1] || [];
+                var groups = {};
+                var seen = {};
+                remoteImages.forEach(function (image) {
+                    if (!image || !image.Url) { return; }
+                    if (seen[image.Url.toLowerCase()]) { return; }
+                    seen[image.Url.toLowerCase()] = true;
+                    var provider = image.ProviderName || "其他来源";
+                    if (!groups[provider]) { groups[provider] = []; }
+                    groups[provider].push({ url: image.Url, width: image.Width || 0, height: image.Height || 0, provider: provider });
+                });
+                var extra = [];
+                metaUrls.forEach(function (url) {
+                    if (!url || seen[url.toLowerCase()]) { return; }
+                    seen[url.toLowerCase()] = true;
+                    extra.push({ url: url, width: 0, height: 0, provider: "Gfriends" });
+                });
+                var sections = [];
+                Object.keys(groups).forEach(function (provider) {
+                    sections.push({ title: provider + " 头像", items: groups[provider] });
+                });
+                if (extra.length) { sections.push({ title: "Gfriends 头像", items: extra }); }
+
+                var renderItems = function (items) {
+                    return '<div class="metaTubeAvatarGrid">' + items.map(function (item) {
+                        var dims = (item.width && item.height) ? (item.width + "x" + item.height) : "";
+                        return '<div class="metaTubeAvatarCandidate" data-url="' + metaTubeSmartEsc(item.url) +
+                            '" data-provider="' + metaTubeSmartEsc(item.provider || "") + '" title="点击设为头像">' +
+                            '<div class="metaTubeAvatarCandidateImg"><img loading="lazy" src="' + metaTubeSmartEsc(item.url) + '" alt=""/></div>' +
+                            '<div class="metaTubeAvatarCandidateMeta"><div class="metaTubeAvatarCandidateName">' + metaTubeSmartEsc(name) + '</div>' +
+                            (dims ? '<div class="metaTubeAvatarCandidateDims">' + metaTubeSmartEsc(dims) + '</div>' : '') +
+                            '</div></div>';
+                    }).join("") + '</div>';
+                };
+
+                var html = "";
+                if (!sections.length) {
+                    html += '<div class="fieldDescription">没有找到头像候选，可以填写图片地址或本地上传。</div>';
+                } else {
+                    html += sections.map(function (section) {
+                        return '<div class="metaTubeAvatarSectionTitle">' + metaTubeSmartEsc(section.title) +
+                            '（' + section.items.length + '）</div>' + renderItems(section.items);
+                    }).join("");
+                }
+                html += '<div class="metaTubeAvatarCustomRow">' +
+                    '<input type="text" class="metaTubeSmartInput metaTubeAvatarCustomUrl" placeholder="或填写图片地址 https://..."/>' +
+                    '<button type="button" class="metaTubeSmartAction metaTubeAvatarCustomApply">应用</button>' +
+                    '</div>';
+                body.html(html);
+            });
+        }
+
+        function metaTubeActorApplyAvatarUrl(page, personId, name, url, provider) {
             var token = "";
             try { token = ApiClient.accessToken ? ApiClient.accessToken() : ""; } catch (e) { }
             var target = metaTubeEmbyUrl("Items/" + encodeURIComponent(personId) + "/RemoteImages/Download?Type=Primary&ImageUrl=" +
-                encodeURIComponent(url) + "&ProviderName=Gfriends");
-            $("#actorAvatarPanel", page).html('<div class="fieldDescription">正在设置头像…</div>');
+                encodeURIComponent(url) + (provider ? "&ProviderName=" + encodeURIComponent(provider) : ""));
+            $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">正在设置头像…</div>');
             fetch(target, { method: "POST", headers: token ? { "X-Emby-Token": token } : {} }).then(function (response) {
                 if (!response.ok) { throw new Error("HTTP " + response.status); }
+                metaTubeAvatarCloseModal();
                 MetaTubeActorImageStamp = Date.now();
                 MetaTubeActorState.items = [];
                 metaTubeActorOpenDetail(page, personId, name);
             }).catch(function (error) {
-                $("#actorAvatarPanel", page).html('<div class="fieldDescription">设置头像失败：' + metaTubeSmartEsc(error && error.message ? error.message : String(error)) + '</div>');
+                $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">设置头像失败：' +
+                    metaTubeSmartEsc(error && error.message ? error.message : String(error)) + '</div>');
             });
         }
 
-        $(document).on("click", ".metaTubeActorAvatarChoice", function () {
+        function metaTubeActorUploadAvatar(page, file) {
+            var detail = MetaTubeActorState.detail;
+            if (!detail || !file) { return; }
+            var personId = detail.id;
+            var name = (detail.item && detail.item.Name) || detail.name || "";
+            var reader = new FileReader();
+            reader.onload = function () {
+                var result = String(reader.result || "");
+                var base64 = result.indexOf(",") >= 0 ? result.slice(result.indexOf(",") + 1) : result;
+                var token = "";
+                try { token = ApiClient.accessToken ? ApiClient.accessToken() : ""; } catch (e) { }
+                var target = metaTubeEmbyUrl("Items/" + encodeURIComponent(personId) + "/Images/Primary");
+                var headers = { "Content-Type": file.type || "image/png" };
+                if (token) { headers["X-Emby-Token"] = token; }
+                $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">正在上传头像…</div>');
+                fetch(target, { method: "POST", headers: headers, body: base64 }).then(function (response) {
+                    if (!response.ok) { throw new Error("HTTP " + response.status); }
+                    metaTubeAvatarCloseModal();
+                    MetaTubeActorImageStamp = Date.now();
+                    MetaTubeActorState.items = [];
+                    metaTubeActorOpenDetail(page, personId, name);
+                }).catch(function (error) {
+                    $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">上传头像失败：' +
+                        metaTubeSmartEsc(error && error.message ? error.message : String(error)) + '</div>');
+                });
+            };
+            reader.onerror = function () {
+                window.alert("读取本地图片失败");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        $(document).on("click", ".metaTubeActorAvatarBtn", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            metaTubeActorApplyAvatar(page, $(this).attr("data-url"));
+            metaTubeActorOpenAvatarModal(page);
         });
 
-        $(document).on("click", ".metaTubeActorAvatarApply", function () {
+        $(document).on("click", ".metaTubeAvatarModalClose", function () {
+            metaTubeAvatarCloseModal();
+        });
+
+        $(document).on("click", ".metaTubeAvatarModalOverlay", function (event) {
+            if (event.target === this) { metaTubeAvatarCloseModal(); }
+        });
+
+        $(document).on("click", ".metaTubeAvatarUploadBtn", function () {
+            var wrap = $(this).closest('.metaTubeAvatarModalHeaderActions');
+            wrap.find(".metaTubeAvatarUploadInput").trigger("click");
+        });
+
+        $(document).on("change", ".metaTubeAvatarUploadInput", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            var url = $.trim($(".metaTubeActorAvatarUrl", page).val() || "");
+            var file = this.files && this.files[0] ? this.files[0] : null;
+            if (file) { metaTubeActorUploadAvatar(page, file); }
+            this.value = "";
+        });
+
+        $(document).on("click", ".metaTubeAvatarCandidate", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var detail = MetaTubeActorState.detail;
+            if (!detail) { return; }
+            var name = (detail.item && detail.item.Name) || detail.name || "";
+            metaTubeActorApplyAvatarUrl(page, detail.id, name, $(this).attr("data-url"), $(this).attr("data-provider"));
+        });
+
+        $(document).on("click", ".metaTubeAvatarCustomApply", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var detail = MetaTubeActorState.detail;
+            if (!detail) { return; }
+            var url = $.trim($(".metaTubeAvatarCustomUrl", page).val() || "");
             if (!/^https?:\/\//i.test(url)) {
                 window.alert("请填写有效的图片地址（http/https）");
                 return;
             }
-            metaTubeActorApplyAvatar(page, url);
+            var name = (detail.item && detail.item.Name) || detail.name || "";
+            metaTubeActorApplyAvatarUrl(page, detail.id, name, url, "");
         });
 
-        $(document).on("click", ".metaTubeActorAvatarCancel", function () {
+        $(document).on("click", "#btnActorMappingRefresh", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            $("#actorAvatarPanel", page).hide().html("");
+            var url = $.trim($("#txtActorMappingUrl", page).val() || "");
+            var status = $("#actorMappingStatus", page);
+            status.text("正在更新映射表…");
+            metaTubeActorApi("actors/mapping/refresh", { method: "POST", body: { url: url } }).then(function (result) {
+                if (!result || !result.ok) {
+                    status.text("更新失败：" + ((result && result.message) || "未知错误"));
+                    return;
+                }
+                status.text("已更新（" + result.count + " 个名字）");
+                $("#txtActorMappingUrl", page).val(result.url || "");
+                return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
+                    config.ActorMappingUrl = result.url || "";
+                    return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
+                }).then(function () {
+                    MetaTubeActorState.dup.scanned = false;
+                    metaTubeActorLoad(page);
+                }).catch(function () { });
+            }).catch(function (error) {
+                status.text("更新失败：" + (error && error.message ? error.message : String(error)));
+            });
         });
 
         $(document).on("change", "#chkActorNoImage", function () {
@@ -2060,6 +2226,7 @@ define([], function () {
                 loadGenreSection(page);
                 loadAboutInfo(page);
                 initSmartCollections(page, config);
+                $('#txtActorMappingUrl', page).val(config.ActorMappingUrl || '').change();
                 initActorSection(page);
             });
         };
@@ -2479,6 +2646,7 @@ define([], function () {
                 config.ActorRawSubstitutionTable = $('#txtActorRawSubstitutionTable', form).val();
                 config.EnableGenreSubstitution = $('#chkEnableGenreSubstitution', form).prop('checked');
                 config.GenreRawSubstitutionTable = $('#txtGenreRawSubstitutionTable', form).val();
+                config.ActorMappingUrl = $.trim($('#txtActorMappingUrl', form).val() || "");
                 var serverSmartState = metaTubeSmartParse(config.SmartCollections);
                 metaTubeSmartMergeRuntime(MetaTubeSmartState, serverSmartState);
                 config.SmartCollections = JSON.stringify(MetaTubeSmartState);

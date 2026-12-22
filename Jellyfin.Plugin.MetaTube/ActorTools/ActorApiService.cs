@@ -34,6 +34,12 @@ public class GetActorMappingRequest : IReturn<object>
     public string Name { get; set; }
 }
 
+[Route("/MetaTube/actors/mapping/refresh", "POST")]
+public class RefreshActorMappingRequest : IReturn<object>
+{
+    public string Url { get; set; }
+}
+
 [Route("/MetaTube/actors/rename", "POST")]
 public class RenameActorRequest : IReturn<object>
 {
@@ -70,10 +76,26 @@ public class ActorApiService : IService, IRequiresRequest
 
     public IRequest Request { get; set; }
 
+    private static void SyncMappingUrl()
+    {
+        try
+        {
+            var configured = Plugin.Instance?.Configuration?.ActorMappingUrl;
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                ActorMappingStore.SetConfiguredUrl(configured);
+            }
+        }
+        catch
+        {
+        }
+    }
+
     public object Get(GetActorListRequest request)
     {
         try
         {
+            SyncMappingUrl();
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
             if (libraryManager == null || userManager == null)
@@ -157,6 +179,7 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            SyncMappingUrl();
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
             if (libraryManager == null || userManager == null)
@@ -249,10 +272,38 @@ public class ActorApiService : IService, IRequiresRequest
         }
     }
 
+    public object Post(RefreshActorMappingRequest request)
+    {
+        try
+        {
+            var url = string.IsNullOrWhiteSpace(request?.Url)
+                ? Plugin.Instance?.Configuration?.ActorMappingUrl
+                : request.Url;
+            var result = ActorMappingStore.RefreshSync(url);
+            if (result.Ok)
+            {
+                ClearCache();
+            }
+
+            return new
+            {
+                ok = result.Ok,
+                count = result.Count,
+                url = result.Url,
+                message = result.Message
+            };
+        }
+        catch (Exception exception)
+        {
+            return new { ok = false, message = exception.Message };
+        }
+    }
+
     public object Get(GetActorMappingRequest request)
     {
         try
         {
+            SyncMappingUrl();
             var name = request?.Name ?? string.Empty;
             var entry = ActorMappingStore.Find(name);
             if (entry == null)

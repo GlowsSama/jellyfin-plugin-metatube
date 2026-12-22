@@ -46,7 +46,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
             applicationPaths.DataPath, message => logger.Info(message));
         ActorRuntime.Initialize(libraryManager, userManager, message => logger.Info(message));
         ActorMappingStore.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.Info(message));
-        ActorMappingStore.RefreshInBackground(false);
+        ActorMappingStore.RefreshInBackground(null, false);
         ActorMergeService.Initialize(libraryManager, message => logger.Info(message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
@@ -116,7 +116,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             applicationPaths.DataPath, message => logger.LogInformation("{Message}", message));
         ActorRuntime.Initialize(libraryManager, userManager, message => logger.LogInformation("{Message}", message));
         ActorMappingStore.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.LogInformation("{Message}", message));
-        ActorMappingStore.RefreshInBackground(false);
+        ActorMappingStore.RefreshInBackground(null, false);
         ActorMergeService.Initialize(libraryManager, message => logger.LogInformation("{Message}", message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
@@ -144,6 +144,13 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         base.UpdateConfiguration(configuration);
         SmartCollectionEngine.OnConfigurationUpdated();
         ActorMergeService.OnConfigurationUpdated();
+        try
+        {
+            ActorMappingStore.OnConfigurationUpdated(Configuration?.ActorMappingUrl);
+        }
+        catch
+        {
+        }
     }
 
     private static void OnLibraryItemChanged(object sender, ItemChangeEventArgs args)
