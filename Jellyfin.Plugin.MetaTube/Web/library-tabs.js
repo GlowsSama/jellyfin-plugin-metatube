@@ -304,6 +304,9 @@
             query: "",
             sort: "name",
             style: style,
+            page: 0,
+            pageSize: 60,
+            total: 0,
             loading: false,
             loadedFor: ""
         };
@@ -393,6 +396,11 @@
                     '</select>' +
                     '<button type="button" class="mtLibBtn mtLibTagStyleToggle">卡片风格</button>' +
                 '</div>' +
+            '</div>' +
+            '<div class="mtLibPagerRow">' +
+                '<button type="button" class="mtLibBtn mtLibTagPrev">上一页</button>' +
+                '<span class="mtLibPagerInfo mtLibTagInfo"></span>' +
+                '<button type="button" class="mtLibBtn mtLibTagNext">下一页</button>' +
             '</div>' +
             '<div class="mtLibGenreContent mtLibTagContent"></div>';
         page.appendChild(panel);
@@ -730,11 +738,22 @@
             }
             return genreSortCompare(a.name, b.name);
         });
+        st.total = tags.length;
+        var pageSize = st.pageSize || 60;
+        var maxPage = st.total > 0 ? Math.ceil(st.total / pageSize) - 1 : 0;
+        if (st.page > maxPage) {
+            st.page = maxPage;
+        }
+        if (st.page < 0) {
+            st.page = 0;
+        }
+        var startIndex = st.page * pageSize;
+        var pageTags = tags.slice(startIndex, startIndex + pageSize);
         var list = panel.querySelector(".mtLibTagContent");
         var html = [];
         if (st.style === "chips") {
-            if (tags.length) {
-                html.push('<div class="mtLibGenreChips">' + tags.map(function (item) {
+            if (pageTags.length) {
+                html.push('<div class="mtLibGenreChips">' + pageTags.map(function (item) {
                     var clickable = Number(item.id) > 0;
                     return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
                         (clickable ? ' data-tag-id="' + escapeHtml(item.id) + '"' : "") +
@@ -747,10 +766,10 @@
                 html.push('<div class="mtLibEmpty">没有匹配的标签</div>');
             }
         } else {
-            if (tags.length) {
+            if (pageTags.length) {
                 html.push('<div class="mtLibGenreGroupTitle">标签 <span class="mtLibGenreCount">' + tags.length + '</span></div>');
                 html.push('<div class="mtLibGenreList">');
-                tags.forEach(function (item) {
+                pageTags.forEach(function (item) {
                     var clickable = Number(item.id) > 0;
                     html.push('<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
                         (clickable ? ' data-tag-id="' + escapeHtml(item.id) + '"' : "") + '>' +
@@ -765,6 +784,21 @@
             }
         }
         list.innerHTML = html.join("");
+        var start = st.total ? (startIndex + 1) : 0;
+        var end = Math.min(startIndex + pageTags.length, st.total);
+        var info = st.total ? ("第 " + start + "-" + end + " 位 / 共 " + st.total + " 位") : "";
+        var infoEl = panel.querySelector(".mtLibTagInfo");
+        if (infoEl) {
+            infoEl.textContent = info;
+        }
+        var prev = panel.querySelector(".mtLibTagPrev");
+        var next = panel.querySelector(".mtLibTagNext");
+        if (prev) {
+            prev.disabled = st.page <= 0;
+        }
+        if (next) {
+            next.disabled = st.page >= maxPage;
+        }
         var used = st.items.filter(function (item) { return Number(item.count) > 0; }).length;
         var summary = panel.querySelector(".mtLibTagSummary");
         if (summary) {
@@ -992,6 +1026,7 @@
             event.preventDefault();
             if (state.tag) {
                 state.tag.query = target.value || "";
+                state.tag.page = 0;
                 renderTags();
             }
         }
@@ -1020,6 +1055,7 @@
         } else if (target.classList.contains("mtLibTagSearch")) {
             if (state.tag) {
                 state.tag.query = target.value || "";
+                state.tag.page = 0;
                 renderTags();
             }
         }
@@ -1050,6 +1086,7 @@
             renderGenres();
         } else if (target.classList.contains("mtLibTagSort") && state.tag) {
             state.tag.sort = target.value || "name";
+            state.tag.page = 0;
             renderTags();
         }
     });
@@ -1098,6 +1135,20 @@
             } catch (e) {
             }
             renderTags();
+            return;
+        }
+        if (btn && btn.classList.contains("mtLibTagPrev") && state.tag) {
+            if (state.tag.page > 0) {
+                state.tag.page--;
+                renderTags();
+            }
+            return;
+        }
+        if (btn && btn.classList.contains("mtLibTagNext") && state.tag) {
+            if ((state.tag.page + 1) * state.tag.pageSize < state.tag.total) {
+                state.tag.page++;
+                renderTags();
+            }
             return;
         }
         var actorCard = target.closest(".mtLibActorCard");
