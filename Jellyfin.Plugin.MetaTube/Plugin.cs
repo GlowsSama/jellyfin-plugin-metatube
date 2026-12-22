@@ -30,7 +30,8 @@ namespace Jellyfin.Plugin.MetaTube;
 public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPages
 {
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer,
-        ILibraryManager libraryManager, ICollectionManager collectionManager, ILogManager logManager)
+        ILibraryManager libraryManager, ICollectionManager collectionManager,
+        IUserManager userManager, IUserDataManager userDataManager, ILogManager logManager)
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
@@ -40,7 +41,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         MigrateLegacyJsonConfiguration(applicationPaths);
 
         var logger = logManager.CreateLogger<Plugin>();
-        SmartCollectionEngine.Initialize(libraryManager, collectionManager, message => logger.Info(message));
+        SmartCollectionEngine.Initialize(libraryManager, collectionManager, userManager, userDataManager,
+            applicationPaths.DataPath, message => logger.Info(message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
         libraryManager.ItemRemoved += OnLibraryItemChanged;
@@ -96,7 +98,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer,
-        ILibraryManager libraryManager, ICollectionManager collectionManager, ILogger<Plugin> logger)
+        ILibraryManager libraryManager, ICollectionManager collectionManager,
+        IUserManager userManager, IUserDataManager userDataManager, ILogger<Plugin> logger)
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
@@ -104,7 +107,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             applicationPaths.PluginConfigurationsPath,
             ScheduledTasks.JavDbMetadataStateStore.StateFileName);
 
-        SmartCollectionEngine.Initialize(libraryManager, collectionManager, message => logger.LogInformation("{Message}", message));
+        SmartCollectionEngine.Initialize(libraryManager, collectionManager, userManager, userDataManager,
+            applicationPaths.DataPath, message => logger.LogInformation("{Message}", message));
         libraryManager.ItemAdded += OnLibraryItemChanged;
         libraryManager.ItemUpdated += OnLibraryItemChanged;
         libraryManager.ItemRemoved += OnLibraryItemChanged;

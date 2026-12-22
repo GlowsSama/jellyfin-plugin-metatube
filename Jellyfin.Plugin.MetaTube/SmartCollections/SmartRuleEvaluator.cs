@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Model.Entities;
 #if !__EMBY__
 using Jellyfin.Data.Enums;
@@ -8,24 +10,77 @@ using Jellyfin.Data.Enums;
 
 namespace Jellyfin.Plugin.MetaTube.SmartCollections;
 
+public sealed class SmartRuleContext
+{
+    public BaseItem Item { get; init; }
+    public IReadOnlyList<PersonInfo> People { get; set; }
+    public UserItemData UserData { get; set; }
+}
+
 public static class SmartRuleEvaluator
 {
     private static readonly HashSet<string> ListFields = new(StringComparer.OrdinalIgnoreCase)
     {
-        "genres", "tags", "actors", "directors", "studios"
+        "genres", "tags", "actors", "directors", "studios", "country"
     };
 
     private static readonly HashSet<string> NumberFields = new(StringComparer.OrdinalIgnoreCase)
     {
-        "year", "rating", "runtime"
+        "year", "rating", "criticRating", "userRating", "runtime", "resolutionWidth", "resolutionHeight",
+        "bitrate", "season", "episode", "playCount"
     };
 
     private static readonly HashSet<string> DateFields = new(StringComparer.OrdinalIgnoreCase)
     {
-        "releaseDate", "dateCreated"
+        "releaseDate", "dateCreated", "dateModified", "lastPlayed"
     };
 
-    public static bool Matches(SmartRuleNode node, BaseItem item, IReadOnlyList<PersonInfo> people)
+    private static readonly HashSet<string> BoolFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "played", "favorite"
+    };
+
+    private static readonly HashSet<string> PeopleFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "actors", "directors"
+    };
+
+    private static readonly HashSet<string> UserDataFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "played", "favorite", "playCount", "lastPlayed", "userRating"
+    };
+
+    public static bool NeedsPeople(SmartRuleNode node)
+    {
+        if (node == null)
+        {
+            return false;
+        }
+
+        if (node.IsGroup)
+        {
+            return (node.Children ?? new List<SmartRuleNode>()).Any(NeedsPeople);
+        }
+
+        return PeopleFields.Contains(node.Field ?? string.Empty);
+    }
+
+    public static bool NeedsUserData(SmartRuleNode node)
+    {
+        if (node == null)
+        {
+            return false;
+        }
+
+        if (node.IsGroup)
+        {
+            return (node.Children ?? new List<SmartRuleNode>()).Any(NeedsUserData);
+        }
+
+        return UserDataFields.Contains(node.Field ?? string.Empty);
+    }
+
+    public static bool Matches(SmartRuleNode node, SmartRuleContext context)
     {
         if (node == null)
         {
@@ -42,15 +97,16 @@ public static class SmartRuleEvaluator
 
             var any = string.Equals(node.Match, "any", StringComparison.OrdinalIgnoreCase);
             return any
-                ? children.Any(child => Matches(child, item, people))
-                : children.All(child => Matches(child, item, people));
+                ? children.Any(child => Matches(child, context))
+                : children.All(child => Matches(child, context));
         }
 
-        return MatchesRule(node, item, people);
+        return MatchesRule(node, context);
     }
 
-    private static bool MatchesRule(SmartRuleNode rule, BaseItem item, IReadOnlyList<PersonInfo> people)
+    private static bool MatchesRule(SmartRuleNode rule, SmartRuleContext context)
     {
+        var item = context?.Item;
         if (item == null || string.IsNullOrWhiteSpace(rule.Field))
         {
             return true;
@@ -60,26 +116,32 @@ public static class SmartRuleEvaluator
         var op = (rule.Op ?? string.Empty).Trim();
         var value = rule.Value ?? string.Empty;
 
+        if (BoolFields.Contains(field))
+        {
+            return CompareBool(GetBoolValue(field, context), op);
+        }
+
         if (ListFields.Contains(field))
         {
-            return CompareList(GetListValues(field, item, people), op, value);
+            return CompareList(GetListValues(field, context), op, value);
         }
 
         if (NumberFields.Contains(field))
         {
-            return CompareNumber(GetNumberValue(field, item), op, value, rule.Value2);
+            return CompareNumber(GetNumberValue(field, context), op, value, rule.Value2);
         }
 
         if (DateFields.Contains(field))
         {
-            return CompareDate(GetDateValue(field, item), op, value, rule.Value2);
+            return CompareDate(GetDateValue(field, context), op, value, rule.Value2);
         }
 
         return CompareString(GetScalarValue(field, item), op, value);
     }
 
-    private static IReadOnlyList<string> GetListValues(string field, BaseItem item, IReadOnlyList<PersonInfo> people)
+    private static IReadOnlyList<string> GetListValues(string field, SmartRuleContext context)
     {
+        var item = context.Item;
         IEnumerable<string> values;
         switch (field.ToLowerInvariant())
         {
@@ -92,11 +154,14 @@ public static class SmartRuleEvaluator
             case "studios":
                 values = item.Studios ?? Array.Empty<string>();
                 break;
+            case "country":
+                values = item.ProductionLocations ?? Array.Empty<string>();
+                break;
             case "actors":
-                values = GetPeopleNames(people, false);
+                values = GetPeopleNames(context.People, false);
                 break;
             case "directors":
-                values = GetPeopleNames(people, true);
+                values = GetPeopleNames(context.People, true);
                 break;
             default:
                 values = Array.Empty<string>();
@@ -134,51 +199,185 @@ public static class SmartRuleEvaluator
         {
             case "name":
                 return item.Name;
+            case "moviename":
+                return item is Movie ? item.Name : null;
             case "overview":
                 return item.Overview;
             case "path":
                 return item.Path;
             case "officialrating":
                 return item.OfficialRating;
+            case "customrating":
+                return item.CustomRating;
+            case "album":
+                return item.Album;
+            case "mediatype":
+                return GetMediaTypeName(item);
+            case "series":
+                if (item is Episode episode)
+                {
+                    return episode.SeriesName;
+                }
+
+                return item is Series series ? series.Name : null;
+            case "episodename":
+                return item is Episode ? item.Name : null;
             default:
                 return null;
         }
     }
 
-    private static double? GetNumberValue(string field, BaseItem item)
+    private static string GetMediaTypeName(BaseItem item)
     {
+        if (item is Movie)
+        {
+            return "Movie";
+        }
+
+        if (item is Episode)
+        {
+            return "Episode";
+        }
+
+        if (item is Series)
+        {
+            return "Series";
+        }
+
+        if (item is Video)
+        {
+            return "Video";
+        }
+
+        return item.GetType().Name;
+    }
+
+    private static double? GetNumberValue(string field, SmartRuleContext context)
+    {
+        var item = context.Item;
         switch (field.ToLowerInvariant())
         {
             case "year":
                 return item.ProductionYear;
             case "rating":
                 return item.CommunityRating;
+            case "criticrating":
+                return item.CriticRating;
+            case "userrating":
+                return context.UserData?.Rating is null
+                    ? null
+                    : Convert.ToDouble(context.UserData.Rating.Value, CultureInfo.InvariantCulture);
             case "runtime":
                 return item.RunTimeTicks.HasValue
                     ? item.RunTimeTicks.Value / (double)TimeSpan.TicksPerMinute
                     : null;
+            case "resolutionwidth":
+                return item.Width > 0 ? item.Width : null;
+            case "resolutionheight":
+                return item.Height > 0 ? item.Height : null;
+            case "bitrate":
+#if __EMBY__
+                return item.TotalBitrate > 0 ? Math.Round(item.TotalBitrate / 1000.0) : null;
+#else
+                return item.TotalBitrate.HasValue && item.TotalBitrate.Value > 0
+                    ? Math.Round(item.TotalBitrate.Value / 1000.0)
+                    : null;
+#endif
+            case "season":
+                return item is Episode && item.ParentIndexNumber.HasValue
+                    ? item.ParentIndexNumber.Value
+                    : null;
+            case "episode":
+                return item is Episode && item.IndexNumber.HasValue ? item.IndexNumber.Value : null;
+            case "playcount":
+                return context.UserData?.PlayCount;
             default:
                 return null;
         }
     }
 
-    private static DateTime? GetDateValue(string field, BaseItem item)
+    private static DateTime? GetDateValue(string field, SmartRuleContext context)
     {
+        var item = context.Item;
         switch (field.ToLowerInvariant())
         {
             case "releasedate":
+#if __EMBY__
+                return item.PremiereDate?.UtcDateTime;
+#else
+                return item.PremiereDate;
+#endif
             case "datecreated":
 #if __EMBY__
-                return field.Equals("releaseDate", StringComparison.OrdinalIgnoreCase)
-                    ? item.PremiereDate?.UtcDateTime
-                    : item.DateCreated.UtcDateTime;
+                return item.DateCreated.UtcDateTime;
 #else
-                return field.Equals("releaseDate", StringComparison.OrdinalIgnoreCase)
-                    ? item.PremiereDate
-                    : item.DateCreated;
+                return item.DateCreated == default ? null : item.DateCreated;
+#endif
+            case "datemodified":
+#if __EMBY__
+                return item.DateModified.UtcDateTime;
+#else
+                return item.DateModified == default ? null : item.DateModified;
+#endif
+            case "lastplayed":
+#if __EMBY__
+                return context.UserData?.LastPlayedDate?.UtcDateTime;
+#else
+                return context.UserData?.LastPlayedDate;
 #endif
             default:
                 return null;
+        }
+    }
+
+    private static bool? GetBoolValue(string field, SmartRuleContext context)
+    {
+        var data = context.UserData;
+        if (data == null)
+        {
+            return null;
+        }
+
+        switch (field.ToLowerInvariant())
+        {
+            case "played":
+                return data.Played;
+            case "favorite":
+                return data.IsFavorite;
+            default:
+                return null;
+        }
+    }
+
+    private static bool CompareBool(bool? itemValue, string op)
+    {
+        if (op.Equals("isempty", StringComparison.OrdinalIgnoreCase))
+        {
+            return !itemValue.HasValue;
+        }
+
+        if (op.Equals("isnotempty", StringComparison.OrdinalIgnoreCase))
+        {
+            return itemValue.HasValue;
+        }
+
+        if (!itemValue.HasValue)
+        {
+            return false;
+        }
+
+        switch (op.ToLowerInvariant())
+        {
+            case "istrue":
+            case "is":
+            case "equals":
+                return itemValue.Value;
+            case "isfalse":
+            case "isnot":
+            case "notequals":
+                return !itemValue.Value;
+            default:
+                return false;
         }
     }
 

@@ -9,6 +9,9 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 #if !__EMBY__
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+#else
+using MediaBrowser.Controller.Entities;
 #endif
 
 namespace Jellyfin.Plugin.MetaTube.SmartCollections;
@@ -27,16 +30,22 @@ public static class SmartCollectionEngine
 
     private static ILibraryManager _libraryManager;
     private static ICollectionManager _collectionManager;
+    private static IUserManager _userManager;
+    private static IUserDataManager _userDataManager;
+    private static string _dataPath;
     private static Action<string> _log;
     private static Timer _timer;
     private static int _writingState;
     private static string _lastSignature = string.Empty;
 
     public static void Initialize(ILibraryManager libraryManager, ICollectionManager collectionManager,
-        Action<string> log)
+        IUserManager userManager, IUserDataManager userDataManager, string dataPath, Action<string> log)
     {
         _libraryManager = libraryManager;
         _collectionManager = collectionManager;
+        _userManager = userManager;
+        _userDataManager = userDataManager;
+        _dataPath = dataPath;
         _log = log;
 
         try
@@ -83,6 +92,7 @@ public static class SmartCollectionEngine
         var signatureSource = new
         {
             state.RequestId,
+            state.ImportRequestId,
             Items = (state.Items ?? new List<SmartCollectionDefinition>()).Select(item => new
             {
                 item.Id,
@@ -91,7 +101,9 @@ public static class SmartCollectionEngine
                 item.Rules,
                 item.HasLimit,
                 item.MaxItems,
-                item.OrderBy
+                item.OrderBy,
+                item.ShufflePeriod,
+                item.UserId
             }).ToList()
         };
         return JsonSerializer.Serialize(signatureSource, JsonOptions);
@@ -121,7 +133,9 @@ public static class SmartCollectionEngine
         }
 
         _lastSignature = signature;
-        if (state.Items == null || state.Items.Count == 0)
+        var hasItems = state.Items != null && state.Items.Count > 0;
+        var hasImport = !string.IsNullOrWhiteSpace(state.ImportRequestId);
+        if (!hasItems && !hasImport)
         {
             return;
         }
@@ -178,6 +192,24 @@ public static class SmartCollectionEngine
             }
 
             var state = Parse(plugin.Configuration.SmartCollections);
+
+            // 导入 Smart Playlist 现有定义（按请求 Id 触发一次）。
+            if (!string.IsNullOrWhiteSpace(state.ImportRequestId))
+            {
+                try
+                {
+                    if (TryImportSmartPlaylists(state))
+                    {
+                        SaveState(state);
+                        state = Parse(plugin.Configuration.SmartCollections);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Log("导入 SmartPlaylist 失败: " + exception);
+                }
+            }
+
             if (state.Items == null || state.Items.Count == 0)
             {
                 return;
@@ -204,10 +236,17 @@ public static class SmartCollectionEngine
 
                 try
                 {
-                    var needsPeople = RulesNeedPeople(definition.Rules);
+                    var needsPeople = SmartRuleEvaluator.NeedsPeople(definition.Rules);
+                    var needsUserData = SmartRuleEvaluator.NeedsUserData(definition.Rules);
+                    var user = needsUserData ? ResolveUser(definition.UserId) : null;
+                    if (needsUserData && user == null)
+                    {
+                        Log($"智能收藏「{definition.Name}」包含用户条件，但没有有效的用户（UserId={definition.UserId}）");
+                    }
+
                     var matched = candidates
-                        .Where(candidate => SmartRuleEvaluator.Matches(definition.Rules, candidate.Item,
-                            needsPeople ? EnsurePeople(candidate) : null))
+                        .Where(candidate => SmartRuleEvaluator.Matches(definition.Rules, BuildContext(candidate,
+                            needsPeople, needsUserData ? user : null)))
                         .ToList();
                     matched = ApplyOrderAndLimit(matched, definition);
 
@@ -247,6 +286,30 @@ public static class SmartCollectionEngine
         }
     }
 
+#if __EMBY__
+    private static MediaBrowser.Controller.Entities.User ResolveUser(string userId)
+    {
+        if (_userManager == null || string.IsNullOrWhiteSpace(userId) ||
+            !Guid.TryParse(userId, out var guid))
+        {
+            return null;
+        }
+
+        return _userManager.GetUserById(guid);
+    }
+#else
+    private static User ResolveUser(string userId)
+    {
+        if (_userManager == null || string.IsNullOrWhiteSpace(userId) ||
+            !Guid.TryParse(userId, out var guid))
+        {
+            return null;
+        }
+
+        return _userManager.GetUserById(guid);
+    }
+#endif
+
     private sealed class Candidate
     {
         public BaseItem Item { get; init; }
@@ -254,20 +317,31 @@ public static class SmartCollectionEngine
         public string Key { get; init; }
     }
 
-    private static bool RulesNeedPeople(SmartRuleNode node)
+    private static SmartRuleContext BuildContext(Candidate candidate, bool needsPeople,
+#if __EMBY__
+        MediaBrowser.Controller.Entities.User user)
+#else
+        User user)
+#endif
     {
-        if (node == null)
+        var context = new SmartRuleContext
         {
-            return false;
+            Item = candidate.Item,
+            People = needsPeople ? EnsurePeople(candidate) : null
+        };
+
+        if (user != null && _userDataManager != null)
+        {
+            try
+            {
+                context.UserData = _userDataManager.GetUserData(user, candidate.Item);
+            }
+            catch
+            {
+            }
         }
 
-        if (node.IsGroup)
-        {
-            return (node.Children ?? new List<SmartRuleNode>()).Any(RulesNeedPeople);
-        }
-
-        return string.Equals(node.Field, "actors", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(node.Field, "directors", StringComparison.OrdinalIgnoreCase);
+        return context;
     }
 
     private static IReadOnlyList<PersonInfo> EnsurePeople(Candidate candidate)
@@ -328,44 +402,94 @@ public static class SmartCollectionEngine
 
     private static List<Candidate> ApplyOrderAndLimit(List<Candidate> matched, SmartCollectionDefinition definition)
     {
-        IEnumerable<Candidate> ordered;
-        switch ((definition.OrderBy ?? string.Empty).ToLowerInvariant())
+        var shufflePeriod = (definition.ShufflePeriod ?? "none").ToLowerInvariant();
+        List<Candidate> ordered;
+
+        if (shufflePeriod != "none")
         {
-            case "name":
-                ordered = matched.OrderBy(c => c.Item.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-                break;
-            case "namedesc":
-                ordered = matched.OrderByDescending(c => c.Item.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-                break;
-            case "datecreated":
-                ordered = matched.OrderBy(c => GetDateCreated(c.Item));
-                break;
-            case "datecreateddesc":
-                ordered = matched.OrderByDescending(c => GetDateCreated(c.Item));
-                break;
-            case "releasedateasc":
-                ordered = matched.OrderBy(c => GetPremiereDate(c.Item) ?? DateTime.MaxValue);
-                break;
-            case "ratingdesc":
-                ordered = matched.OrderByDescending(c => c.Item.CommunityRating ?? -1);
-                break;
-            case "random":
-                ordered = matched.OrderBy(_ => Random.Shared.Next());
-                break;
-            default:
+            var periodStart = GetShufflePeriodStart(shufflePeriod);
+            DateTimeOffset last;
+            var hasLast = DateTimeOffset.TryParse(definition.LastShuffleAt, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out last);
+            var previous = definition.ItemIds ?? new List<string>();
+
+            if (!hasLast || last < periodStart || previous.Count == 0)
+            {
+                ordered = matched.OrderBy(_ => Random.Shared.Next()).ToList();
+                definition.LastShuffleAt = DateTimeOffset.Now.ToString("o", CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                var positions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < previous.Count; i++)
+                {
+                    positions[previous[i]] = i;
+                }
+
                 ordered = matched
-                    .OrderByDescending(c => GetPremiereDate(c.Item) ?? DateTime.MinValue)
-                    .ThenBy(c => c.Item.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-                break;
+                    .OrderBy(c => positions.TryGetValue(c.Key, out var pos) ? pos : int.MaxValue)
+                    .ThenBy(c => c.Item.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
         }
-
-        var list = ordered.ToList();
-        if (definition.HasLimit && definition.MaxItems > 0 && list.Count > definition.MaxItems)
+        else
         {
-            list = list.Take(definition.MaxItems).ToList();
+            IEnumerable<Candidate> sorted;
+            switch ((definition.OrderBy ?? string.Empty).ToLowerInvariant())
+            {
+                case "name":
+                    sorted = matched.OrderBy(c => c.Item.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                    break;
+                case "namedesc":
+                    sorted = matched.OrderByDescending(c => c.Item.Name ?? string.Empty,
+                        StringComparer.OrdinalIgnoreCase);
+                    break;
+                case "datecreated":
+                    sorted = matched.OrderBy(c => GetDateCreated(c.Item));
+                    break;
+                case "datecreateddesc":
+                    sorted = matched.OrderByDescending(c => GetDateCreated(c.Item));
+                    break;
+                case "releasedateasc":
+                    sorted = matched.OrderBy(c => GetPremiereDate(c.Item) ?? DateTime.MaxValue);
+                    break;
+                case "ratingdesc":
+                    sorted = matched.OrderByDescending(c => c.Item.CommunityRating ?? -1);
+                    break;
+                case "random":
+                    sorted = matched.OrderBy(_ => Random.Shared.Next());
+                    break;
+                default:
+                    sorted = matched
+                        .OrderByDescending(c => GetPremiereDate(c.Item) ?? DateTime.MinValue)
+                        .ThenBy(c => c.Item.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                    break;
+            }
+
+            ordered = sorted.ToList();
         }
 
-        return list;
+        if (definition.HasLimit && definition.MaxItems > 0 && ordered.Count > definition.MaxItems)
+        {
+            ordered = ordered.Take(definition.MaxItems).ToList();
+        }
+
+        return ordered;
+    }
+
+    private static DateTimeOffset GetShufflePeriodStart(string period)
+    {
+        var now = DateTimeOffset.Now;
+        switch (period)
+        {
+            case "weekly":
+                var diff = ((int)now.DayOfWeek + 6) % 7; // 周一为一周开始
+                return new DateTimeOffset(now.Date.AddDays(-diff), now.Offset);
+            case "monthly":
+                return new DateTimeOffset(new DateTime(now.Year, now.Month, 1), now.Offset);
+            default:
+                return new DateTimeOffset(now.Date, now.Offset);
+        }
     }
 
     private static DateTime? GetPremiereDate(BaseItem item)
@@ -536,6 +660,11 @@ public static class SmartCollectionEngine
 
             // 重新读取最新配置，只合并运行状态字段，避免覆盖用户在同步期间的修改。
             var latest = Parse(plugin.Configuration.SmartCollections);
+            if (!string.IsNullOrWhiteSpace(state.ImportRequestId))
+            {
+                latest.ImportRequestId = state.ImportRequestId;
+            }
+
             var byId = (state.Items ?? new List<SmartCollectionDefinition>())
                 .Where(item => !string.IsNullOrWhiteSpace(item.Id))
                 .GroupBy(item => item.Id)
@@ -550,6 +679,19 @@ public static class SmartCollectionEngine
                     item.LastCount = synced.LastCount;
                     item.LastSyncAt = synced.LastSyncAt;
                     item.LastStatus = synced.LastStatus;
+                    item.LastShuffleAt = synced.LastShuffleAt;
+                }
+            }
+
+            // 新导入的条目（latest 里没有）追加进去。
+            var latestIds = new HashSet<string>(latest.Items?.Select(item => item.Id) ?? Enumerable.Empty<string>(),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var item in state.Items ?? new List<SmartCollectionDefinition>())
+            {
+                if (!string.IsNullOrWhiteSpace(item.Id) && !latestIds.Contains(item.Id))
+                {
+                    latest.Items ??= new List<SmartCollectionDefinition>();
+                    latest.Items.Add(item);
                 }
             }
 
@@ -585,5 +727,554 @@ public static class SmartCollectionEngine
         catch
         {
         }
+    }
+
+    // ===== Smart Playlist（ShanePe/Emby.SmartPlaylist.Plugin）导入 =====
+
+    private static bool TryImportSmartPlaylists(SmartCollectionsState state)
+    {
+        if (string.IsNullOrWhiteSpace(_dataPath))
+        {
+            return false;
+        }
+
+        var root = Path.Combine(_dataPath, "smartplaylists");
+        if (!Directory.Exists(root))
+        {
+            Log("未找到 Smart Playlist 数据目录: " + root);
+            return false;
+        }
+
+        var existingNames = new HashSet<string>(
+            (state.Items ?? new List<SmartCollectionDefinition>()).Select(item => item.Name ?? string.Empty),
+            StringComparer.OrdinalIgnoreCase);
+        var added = 0;
+        foreach (var directory in Directory.EnumerateDirectories(root))
+        {
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(directory, "*.json");
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(File.ReadAllText(file));
+                    var definition = ConvertSmartPlaylist(document.RootElement);
+                    if (definition == null || string.IsNullOrWhiteSpace(definition.Name))
+                    {
+                        continue;
+                    }
+
+                    if (!existingNames.Add(definition.Name))
+                    {
+                        continue;
+                    }
+
+                    state.Items ??= new List<SmartCollectionDefinition>();
+                    state.Items.Add(definition);
+                    added++;
+                    Log($"已导入 SmartPlaylist：{definition.Name}");
+                }
+                catch (Exception exception)
+                {
+                    Log($"导入 SmartPlaylist 失败 | {file} | {exception.Message}");
+                }
+            }
+        }
+
+        Log($"SmartPlaylist 导入完成 | 新增={added}");
+        return added > 0;
+    }
+
+    private static SmartCollectionDefinition ConvertSmartPlaylist(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var name = GetString(root, "Name");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var definition = new SmartCollectionDefinition
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = name.Trim(),
+            Enabled = !root.TryGetProperty("Enabled", out var enabledElement) || enabledElement.ValueKind != JsonValueKind.False,
+            OrderBy = "releaseDateDesc",
+            ShufflePeriod = "none"
+        };
+
+        var userId = GetString(root, "UserId");
+        if (!string.IsNullOrWhiteSpace(userId) && Guid.TryParse(userId, out var userGuid))
+        {
+            definition.UserId = userGuid.ToString("D");
+        }
+
+        var updateType = GetString(root, "UpdateType") ?? string.Empty;
+        switch (updateType.ToLowerInvariant())
+        {
+            case "shuffledaily":
+                definition.ShufflePeriod = "daily";
+                break;
+            case "shuffleweekly":
+                definition.ShufflePeriod = "weekly";
+                break;
+            case "shufflemonthly":
+                definition.ShufflePeriod = "monthly";
+                break;
+        }
+
+        if (root.TryGetProperty("Limit", out var limitElement) && limitElement.ValueKind == JsonValueKind.Object)
+        {
+            definition.HasLimit = limitElement.TryGetProperty("HasLimit", out var hasLimitElement) &&
+                                  hasLimitElement.ValueKind == JsonValueKind.True;
+            if (limitElement.TryGetProperty("MaxItems", out var maxElement) &&
+                maxElement.TryGetInt32(out var maxItems))
+            {
+                definition.MaxItems = maxItems;
+            }
+
+            var orderBy = GetString(limitElement, "OrderBy") ?? string.Empty;
+            definition.OrderBy = MapSmartPlaylistOrder(orderBy, definition.OrderBy);
+        }
+
+        var nodes = new Dictionary<string, JsonElement>();
+        if (root.TryGetProperty("RulesTree", out var treeElement) && treeElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var node in treeElement.EnumerateArray())
+            {
+                var nodeId = GetString(node, "Id");
+                if (!string.IsNullOrWhiteSpace(nodeId))
+                {
+                    nodes[nodeId] = node;
+                }
+            }
+
+            JsonElement? rootNode = null;
+            foreach (var node in treeElement.EnumerateArray())
+            {
+                if (node.TryGetProperty("IsRoot", out var isRoot) && isRoot.ValueKind == JsonValueKind.True)
+                {
+                    rootNode = node;
+                    break;
+                }
+            }
+
+            if (rootNode.HasValue)
+            {
+                definition.Rules = ConvertSmartPlaylistNode(rootNode.Value, nodes, 0) ??
+                                   new SmartRuleNode { Match = "all", Children = new List<SmartRuleNode>() };
+                if (definition.Rules.Match == null)
+                {
+                    definition.Rules = new SmartRuleNode
+                    {
+                        Match = "all",
+                        Children = new List<SmartRuleNode> { definition.Rules }
+                    };
+                }
+            }
+        }
+
+        return definition;
+    }
+
+    private static string MapSmartPlaylistOrder(string orderBy, string fallback)
+    {
+        switch ((orderBy ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "name":
+            case "sortname asc":
+                return "name";
+            case "sortname desc":
+                return "nameDesc";
+            case "release date asc":
+                return "releaseDateAsc";
+            case "release date desc":
+                return "releaseDateDesc";
+            case "added date asc":
+                return "dateCreated";
+            case "added date desc":
+                return "dateCreatedDesc";
+            case "community rating asc":
+                return "ratingAsc";
+            case "community rating desc":
+                return "ratingDesc";
+            case "random":
+                return "random";
+            default:
+                return fallback;
+        }
+    }
+
+    private static SmartRuleNode ConvertSmartPlaylistNode(JsonElement node, Dictionary<string, JsonElement> nodes,
+        int depth)
+    {
+        if (depth > 16 || node.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (!node.TryGetProperty("Data", out var data) || data.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var kind = GetString(data, "Kind") ?? string.Empty;
+        if (string.Equals(kind, "ruleGroup", StringComparison.OrdinalIgnoreCase))
+        {
+            var matchMode = GetString(data, "MatchMode") ?? "All";
+            var group = new SmartRuleNode
+            {
+                Match = string.Equals(matchMode, "Any", StringComparison.OrdinalIgnoreCase) ? "any" : "all",
+                Children = new List<SmartRuleNode>()
+            };
+
+            if (node.TryGetProperty("Children", out var children) && children.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var childIdElement in children.EnumerateArray())
+                {
+                    var childId = childIdElement.GetString();
+                    if (string.IsNullOrWhiteSpace(childId) || !nodes.TryGetValue(childId, out var child))
+                    {
+                        continue;
+                    }
+
+                    if (child.TryGetProperty("Data", out var childData) &&
+                        string.Equals(GetString(childData, "Kind"), "rule", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var rule = ConvertSmartPlaylistRule(childData);
+                        if (rule != null)
+                        {
+                            group.Children.Add(rule);
+                        }
+                    }
+                    else
+                    {
+                        var subGroup = ConvertSmartPlaylistNode(child, nodes, depth + 1);
+                        if (subGroup != null)
+                        {
+                            group.Children.Add(subGroup);
+                        }
+                    }
+                }
+            }
+
+            return group;
+        }
+
+        if (string.Equals(kind, "rule", StringComparison.OrdinalIgnoreCase))
+        {
+            return ConvertSmartPlaylistRule(data);
+        }
+
+        return null;
+    }
+
+    private static SmartRuleNode ConvertSmartPlaylistRule(JsonElement data)
+    {
+        if (!data.TryGetProperty("Criteria", out var criteria) || criteria.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var criteriaName = GetString(criteria, "Name") ?? string.Empty;
+        var field = MapSmartPlaylistField(criteriaName);
+        if (field == null)
+        {
+            Log($"导入时跳过不支持的规则字段：{criteriaName}");
+            return null;
+        }
+
+        var opName = string.Empty;
+        if (criteria.TryGetProperty("Operator", out var opElement) && opElement.ValueKind == JsonValueKind.Object)
+        {
+            opName = GetString(opElement, "Name") ?? string.Empty;
+        }
+
+        var valueKind = string.Empty;
+        var value = string.Empty;
+        var value2 = string.Empty;
+        var caseSensitive = false;
+
+        if (criteria.TryGetProperty("Value", out var valueElement) && valueElement.ValueKind == JsonValueKind.Object)
+        {
+            valueKind = GetString(valueElement, "Kind") ?? string.Empty;
+            switch (valueKind.ToLowerInvariant())
+            {
+                case "string":
+                case "listvalue":
+                case "listmapvalue":
+                    value = GetString(valueElement, "Value") ?? string.Empty;
+                    break;
+                case "regex":
+                    value = GetString(valueElement, "Value") ?? string.Empty;
+                    caseSensitive = valueElement.TryGetProperty("CaseSensitive", out var cs) &&
+                                    cs.ValueKind == JsonValueKind.True;
+                    if (caseSensitive)
+                    {
+                        value = "(?-i)" + value;
+                    }
+
+                    break;
+                case "number":
+                case "bool":
+                    if (valueElement.TryGetProperty("Value", out var scalar))
+                    {
+                        value = scalar.ValueKind == JsonValueKind.String ? scalar.GetString() : scalar.GetRawText();
+                    }
+
+                    break;
+                case "date":
+                    if (valueElement.TryGetProperty("Value", out var dateValue))
+                    {
+                        value = dateValue.ValueKind == JsonValueKind.String
+                            ? dateValue.GetString()
+                            : dateValue.GetRawText();
+                        if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
+                                DateTimeStyles.AllowWhiteSpaces, out var parsedDate))
+                        {
+                            value = parsedDate.ToString("yyyy-MM-dd");
+                        }
+                    }
+
+                    break;
+                case "daterange":
+                case "numberrange":
+                    if (valueElement.TryGetProperty("From", out var fromElement))
+                    {
+                        value = ElementToText(fromElement, valueKind == "daterange");
+                    }
+
+                    if (valueElement.TryGetProperty("To", out var toElement))
+                    {
+                        value2 = ElementToText(toElement, valueKind == "daterange");
+                    }
+
+                    break;
+                case "lastperiod":
+                    var periodValue = 1;
+                    if (valueElement.TryGetProperty("Value", out var pv) && pv.TryGetInt32(out var parsedPeriod))
+                    {
+                        periodValue = parsedPeriod;
+                    }
+
+                    var periodType = GetString(valueElement, "PeriodType") ?? "Months";
+                    var factor = periodType.StartsWith("Day", StringComparison.OrdinalIgnoreCase) ? 1 :
+                        periodType.StartsWith("Week", StringComparison.OrdinalIgnoreCase) ? 7 : 30;
+                    var cutoff = DateTime.Today.AddDays(-periodValue * factor).ToString("yyyy-MM-dd",
+                        CultureInfo.InvariantCulture);
+                    if (opName.IndexOf("not in", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return new SmartRuleNode { Field = field, Op = "before", Value = cutoff };
+                    }
+
+                    return new SmartRuleNode { Field = field, Op = "after", Value = cutoff };
+                default:
+                    value = string.Empty;
+                    break;
+            }
+        }
+
+        var op = MapSmartPlaylistOperator(opName, field, valueKind, value);
+        return new SmartRuleNode
+        {
+            Field = field,
+            Op = op,
+            Value = value,
+            Value2 = value2
+        };
+    }
+
+    private static string ElementToText(JsonElement element, bool isDate)
+    {
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            var text = element.GetString() ?? string.Empty;
+            if (isDate && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces,
+                    out var parsed))
+            {
+                return parsed.ToString("yyyy-MM-dd");
+            }
+
+            return text;
+        }
+
+        if (element.ValueKind == JsonValueKind.Number && isDate && element.TryGetInt64(out var ms) && ms > 0)
+        {
+            // .NET JSON 序列化 DateTimeOffset 时可能带时间戳字段（此处兜底）。
+            try
+            {
+                return DateTimeOffset.FromUnixTimeMilliseconds(ms).ToString("yyyy-MM-dd");
+            }
+            catch
+            {
+            }
+        }
+
+        return element.GetRawText();
+    }
+
+    private static string MapSmartPlaylistField(string criteriaName)
+    {
+        switch ((criteriaName ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "actor\\gueststar":
+                return "actors";
+            case "director":
+                return "directors";
+            case "genre":
+            case "genre (listed)":
+            case "genre (tree crawl)":
+                return "genres";
+            case "tag":
+            case "tag (tree crawl)":
+                return "tags";
+            case "studio":
+            case "studio (tree crawl)":
+                return "studios";
+            case "country":
+                return "country";
+            case "year":
+                return "year";
+            case "release date":
+                return "releaseDate";
+            case "date added":
+                return "dateCreated";
+            case "date modified":
+                return "dateModified";
+            case "last played":
+                return "lastPlayed";
+            case "play count":
+                return "playCount";
+            case "played":
+                return "played";
+            case "favorite":
+            case "favorite (tree crawl)":
+                return "favorite";
+            case "media type":
+                return "mediaType";
+            case "movie name":
+                return "movieName";
+            case "name":
+                return "name";
+            case "episode name":
+                return "episodeName";
+            case "episode":
+                return "episode";
+            case "season":
+                return "season";
+            case "series":
+                return "series";
+            case "overview":
+                return "overview";
+            case "parental rating":
+                return "officialRating";
+            case "path/filename":
+                return "path";
+            case "rating (community)":
+                return "rating";
+            case "rating (critic)":
+                return "criticRating";
+            case "rating (custom)":
+                return "customRating";
+            case "resolution height":
+                return "resolutionHeight";
+            case "resolution width":
+                return "resolutionWidth";
+            case "runtime(minutes)":
+                return "runtime";
+            case "album":
+                return "album";
+            case "bitrate (kbps)":
+                return "bitrate";
+            default:
+                return null;
+        }
+    }
+
+    private static string MapSmartPlaylistOperator(string opName, string field, string valueKind, string value)
+    {
+        var name = (opName ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.Equals(valueKind, "bool", StringComparison.OrdinalIgnoreCase) ||
+            field == "played" || field == "favorite")
+        {
+            if (name == "is" || name == "is true")
+            {
+                return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ? "istrue" : "isfalse";
+            }
+
+            if (name == "is not" || name == "is false")
+            {
+                return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ? "isfalse" : "istrue";
+            }
+        }
+
+        switch (name)
+        {
+            case "contains":
+                return "contains";
+            case "does not contain":
+                return "notcontains";
+            case "is":
+                return "equals";
+            case "is not":
+                return "notequals";
+            case "starts with":
+                return "startswith";
+            case "ends with":
+                return "endswith";
+            case "is empty":
+                return "isempty";
+            case "regular expression (match)":
+                return "regex";
+            case "regular expression (no match)":
+                return "notregex";
+            case "is greater than":
+                return "gt";
+            case "is less than":
+                return "lt";
+            case "is in the range":
+                return "between";
+            case "is before":
+                return "before";
+            case "is after":
+                return "after";
+            case "is true":
+                return "istrue";
+            case "is false":
+                return "isfalse";
+            default:
+                return "contains";
+        }
+    }
+
+    private static string GetString(JsonElement element, string property)
+    {
+        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value))
+        {
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                return value.GetString();
+            }
+
+            if (value.ValueKind == JsonValueKind.Number || value.ValueKind == JsonValueKind.True ||
+                value.ValueKind == JsonValueKind.False)
+            {
+                return value.GetRawText();
+            }
+        }
+
+        return null;
     }
 }
