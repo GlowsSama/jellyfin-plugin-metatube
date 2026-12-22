@@ -1,0 +1,937 @@
+(function () {
+    "use strict";
+
+    if (window.__metaTubeLibraryTabsLoaded) {
+        return;
+    }
+    window.__metaTubeLibraryTabsLoaded = true;
+
+    var PLUGIN_ID = "01cc53ec-c415-4108-bbd4-a684a9801a32";
+    var CATEGORY_LABELS = {
+        meta: "影片属性",
+        relationship: "人物关系",
+        role: "角色设定",
+        appearance: "外貌身材",
+        scene: "情境场所",
+        story: "故事剧情",
+        position: "性交体位"
+    };
+    var CATEGORY_COLORS = {
+        meta: "#b9b9b9",
+        relationship: "#c3a6e0",
+        role: "#9ecb8f",
+        appearance: "#e5a3c8",
+        scene: "#7ecfc0",
+        story: "#9db7e8",
+        position: "#f0b27a"
+    };
+
+    var TAXONOMY_ALIASES = {"2回射精":"射精","3p":"3P多人","3p 多人":"3P多人","3p・4p":"3P多人","3p多人":"3P多人","4k":"4K","4p":"3P多人","69":"69","affair":"出轨","amateur":"素人","anal":"肛交","anal sex":"肛交","bath":"浴室","bdsm":"调教","best of":"合集","big ass":"巨臀","big boobs":"巨乳","big cock":"巨根","big tits":"巨乳","black":"黑人","blow job":"口交","blowjob":"口交","bodysuit":"紧身衣","bondage":"捆绑","bukkake":"颜射","bunny girl":"兔女郎","car sex":"车震","cat ears":"猫耳","caucasian":"外国人","censored":"有码","cervix":"宫颈","cheating":"出轨","childhood friend":"青梅竹马","coach":"教练","compilation":"合集","cosplay":"角色扮演","cowgirl":"骑乘","creampie":"中出内射","creampies":"中出内射","cum in mouth":"口爆","cum swallowing":"吞精","cunnilingus":"舔阴","debut":"初拍","deep throat":"深喉","deepthroat":"深喉","deriheru":"风俗店","digital mosaic":"有码","digitalmosaic":"有码","dildo":"性玩具","doggy style":"后入","drama":"剧情","drinking urine":"饮尿","drunk":"醉酒","ejaculation":"射精","enema":"放尿","facesitting":"颜面骑乘","facial":"颜射","facials":"颜射","femdom":"女性主导","fingering":"手交","fisting":"拳交","foot fetish":"恋足","foot job":"足交","footjob":"足交","foreigner":"外国人","foursome":"3P多人","from behind":"后入","gang bang":"多人","gangbang":"多人","girlfriend":"女友","goukon":"酒会联谊","groping":"痴汉","group sex":"多人","half":"混血","hand job":"手交","handjob":"手交","high heels":"高跟","hospital":"医院","hotel":"酒店","huge cock":"巨根","hypnosis":"催眠剧情","jk":"学生","kimono":"和服浴衣","leather":"皮衣皮裙","legs":"美腿","lesbian":"百合","lesbians":"百合","lingerie":"情趣内衣","lolita":"洛丽塔","loose socks":"泡泡袜","maid":"女仆","married woman":"人妻","marriedwoman":"人妻","mature woman":"熟女","milf":"熟女","mixed":"混血","moaning":"呻吟","model":"模特","molestation":"痴汉","mosaic":"有码","mother":"母亲角色","m字开脚":"M字开腿","m字开腿":"M字开腿","m字開脚":"M字开腿","m字開腿":"M字开腿","naked apron":"裸体围裙","ntr":"出轨","nurse":"护士","office":"办公室","office lady":"OL制服","ol":"秘书OL","ol制服":"OL制服","onsen":"温泉","oral":"口交","oral sex":"口交","orgy":"多人","outdoor":"户外","paizuri":"乳交","parody":"恶搞","peeing":"放尿","pick up":"搭讪","picking up girls":"搭讪","pickup":"搭讪","pussy licking":"舔阴","qipao":"旗袍汉服","race queen":"赛车女郎","rape":"强制剧情","reverse pickup":"逆搭讪","scat":"排泄","schoolgirl":"学生","sci-fi":"科幻剧情","secretary":"秘书OL","sex toys":"性玩具","sexual harassment":"性骚扰剧情","sf":"科幻剧情","short hair":"短发","shota":"正太","sm":"调教","small tits":"贫乳","soapland":"风俗店","squirt":"潮吹","squirting":"潮吹","standing sex":"站立性爱","story":"剧情","swallow":"吞精","swallowing":"吞精","teacher":"教师","threesome":"3P多人","threesome / foursome":"3P多人","titty fuck":"乳交","toys":"性玩具","training":"调教","travel":"旅行","tsundere":"傲娇","vibrator":"性玩具","virgin":"处女设定","voyeur":"偷拍偷窥","vr":"VR","wedding":"婚纱","widow":"寡妇角色","w姦":"3P多人","yukata":"和服浴衣","yuri":"百合","あえぎ":"呻吟","おもちゃ":"性玩具","お姉さん":"御姐","お嬢様":"千金小姐","お掃除フェラ":"口交","お風呂":"浴室","ごっくん":"吞精","ちかん":"痴汉","ぶっかけ":"颜射","めがね":"眼镜","アイドル":"偶像艺人","アクメ・オーガズム":"高潮","アナル":"肛交","アナルセックス":"肛交","イメージビデオ":"写真映像","イラマチオ":"深喉","ウェディングドレス":"婚纱","エステ":"油压","オイルマッサージ":"油压","オフィス":"办公室","オムニバス":"合集","キャバ嬢":"陪酒女郎","クンニ":"舔阴","クンニリングス":"舔阴","コスプレ":"角色扮演","コーチ":"教练","ザーメン発射":"射精","ショタ":"正太","ショートヘア":"短发","スカトロ":"放尿","スクール":"教室学校","ストッキング":"丝袜","ストーリー":"剧情","セクハラ":"性骚扰剧情","ソープ":"风俗女郎","タレント":"偶像艺人","チャイナドレス":"旗袍汉服","ツンデレ":"傲娇","ディルド":"性玩具","ディープスロート":"深喉","デカチン":"巨根","デジタルモザイク":"有码","デジモ":"有码","デビュー":"初拍","デリヘル":"风俗女郎","ドキュメンタリー":"纪录片","ドラマ":"剧情","ナンパ":"搭讪","ナース":"护士","ニーハイ":"丝袜","ハイヒール":"高跟","ハーフ":"混血","ハーレム":"多人","バイブ":"性玩具","バック":"后入","バニーガール":"兔女郎","パイズリ":"乳交","パロディ":"恶搞","パンスト":"丝袜","パンチラ":"走光","フィスト":"拳交","フェラ":"口交","フェラチオ":"口交","ホステス":"陪酒女郎","ホテル":"酒店","ボディスーツ":"紧身衣","ママ":"母亲角色","ミニスカート":"迷你裙","メイド":"女仆","モザイク":"有码","モデル":"模特","ランジェリー":"情趣内衣","ルーズソックス":"泡泡袜","レイプ":"强制剧情","レザー":"皮衣皮裙","レズ":"百合","レズビアン":"百合","レースクイーン":"赛车女郎","ロリ":"萝莉","ローション":"油压","ローター":"性玩具","下着":"情趣内衣","不倫":"出轨","业余":"素人","丝袜、过膝袜":"丝袜","两女一男":"3P多人","两男两女":"3P多人","中出":"中出内射","中出し":"中出内射","中出しセックス":"中出内射","主觀視角":"主观视角","主观视角":"主观视角","乱交":"多人","乱伦":"近亲","乳交":"乳交","亂倫":"近亲","二穴同入":"双洞齐插","二穴同時挿入":"双洞齐插","人妻":"人妻","人妻・主婦":"人妻","人妻不倫":"出轨","令嬢":"千金小姐","伴侣":"情侣","伴侶":"情侣","体操服":"体操服","体操着":"体操服","倒追":"搭讪","偶像":"偶像艺人","偶像艺人":"偶像艺人","偷拍":"偷拍偷窥","偷拍偷窥":"偷拍偷窥","偷拍偷窺":"偷拍偷窥","偷窥":"偷拍偷窥","偷窺":"偷拍偷窥","催眠":"催眠剧情","催眠剧情":"催眠剧情","催眠術":"催眠剧情","傲娇":"傲娇","傲嬌":"傲娇","兔女郎":"角色扮演","入浴":"浴室","內射":"中出内射","內衣":"情趣内衣","兩女一男":"3P多人","兩男兩女":"3P多人","内射":"中出内射","内衣":"情趣内衣","写真映像":"写真映像","凌辱":"强制剧情","処女":"处女设定","出軌":"出轨","出轨":"出轨","出轨ntr":"绿帽NTR","初体験":"初拍","初拍":"初拍","初撮り":"初拍","初次无码":"初次无码","初次無碼":"初次无码","制服":"制服","剧情":"剧情","办公室":"办公室","医院":"医院","千金小姐":"千金小姐","即入":"直接进入","即挿入":"直接进入","原作":"原作改编","原作改編":"原作改编","原作改编":"原作改编","双人":"双人性爱","双人性爱":"双人性爱","口交":"口交","口內射精":"口爆","口内射精":"口爆","口内発射":"口爆","可愛":"高颜值","可爱":"高颜值","合コン":"酒会联谊","合集":"合集","同事上司":"同事上司","同僚":"同事上司","后入":"后入","后背位":"后入","吞精":"吞精","呻吟":"呻吟","和服浴衣":"和服浴衣","喘ぎ":"呻吟","处女":"初拍","处女设定":"处女设定","处男":"处男","外国人":"外国人","外國人":"外国人","多p":"多人","大噴射":"射精","大小姐":"千金小姐","大屁股":"巨臀","大量射精":"射精","大量発射":"射精","大量顔射":"颜射","女上位":"骑乘","女上司":"同事上司","女主播":"偶像艺人","女优按摩棒":"性玩具","女佣":"女仆","女傭":"女仆","女優按摩棒":"性玩具","女医":"护士","女医生":"护士","女医者":"女医生","女友":"女友","女同":"百合","女同性恋":"百合","女同性戀":"百合","女同接吻":"百合","女大学生":"学生","女大學生":"学生","女子大生":"学生","女子校生":"学生","女性主导":"女性主导","女战士":"女战士","女戦士":"女战士","女戦闘員":"女战士","女捜査官":"女搜查官","女搜查官":"女搜查官","女教师":"教师","女教師":"教师","女检察官":"同事上司","女檢察官":"同事上司","女王様":"女性主导","女醫生":"护士","妄想":"妄想剧情","妄想剧情":"妄想剧情","妄想劇情":"妄想剧情","妓女":"风俗女郎","妹妹":"妹妹角色","妹妹角色":"妹妹角色","妻子出軌":"出轨","妻子出轨":"出轨","姉":"御姐","姉弟":"姐弟","姐姐":"姐妹","姐弟":"姐弟","娇小":"娇小","婆婆":"熟女","婚紗":"婚纱","婚纱":"婚纱","媚薬":"药物","子宫颈":"宫颈","子宮頸":"宫颈","子宮頸部":"宫颈","学校":"教室学校","学校作品":"教室学校","学校泳装":"泳装","学生":"学生","学生服":"制服","學校作品":"教室学校","學校泳裝":"泳装","宫颈":"宫颈","家庭教师":"家庭教师","家庭教師":"家庭教师","家教":"家庭教师","寝取られ":"绿帽NTR","寝取り":"绿帽NTR","寡妇角色":"寡妇角色","寡婦":"寡妇角色","射精":"射精","小柄":"娇小","局部特写":"局部特写","局部特寫":"局部特写","屁眼":"屁眼","展场女孩":"偶像艺人","展場女孩":"偶像艺人","巨乳":"巨乳","巨大チンポ":"巨根","巨大阴茎":"巨根","巨大陰莖":"巨根","巨尻":"巨臀","巨臀":"巨臀","已婚妇女":"人妻","已婚婦女":"人妻","平胸":"贫乳","幼馴染":"青梅竹马","強姦":"强制剧情","强制":"强制剧情","强制剧情":"强制剧情","强奸":"强制剧情","彼女":"女友","後背位":"后入","御姐":"御姐","性奴":"调教","性感的":"高颜值","性玩具":"性玩具","性騷擾":"性骚扰剧情","性骚扰":"性骚扰剧情","性骚扰剧情":"性骚扰剧情","恋乳癖":"恋乳","恋爱":"情侣","恋腿癖":"恋腿","恋足":"恋足","恐怖":"剧情","恶作剧":"恶作剧","恶搞":"恶搞","情侣":"情侣","情侶":"情侣","情趣内衣":"情趣内衣","惡作劇":"恶作剧","惡搞":"恶搞","感官作品":"剧情","戀乳癖":"恋乳","戀愛":"情侣","戀腿癖":"恋腿","戏剧":"剧情","戲劇":"剧情","戶外":"户外","戶外露出":"户外露出","户外":"户外","户外露出":"户外露出","手コキ":"手交","手マン":"手交","手指插入":"手交","手淫":"自慰","护士":"护士","拘束":"捆绑","指マン":"手交","按摩":"按摩","按摩棒":"性玩具","挟射":"乳交","捆綁":"捆绑","捆绑":"捆绑","排泄":"排泄","探花":"探花","接吻":"接吻","插入异物":"性玩具","插入異物":"性玩具","搭訕":"搭讪","搭讪":"搭讪","放尿":"放尿","故事集":"剧情","敏感":"敏感体质","敏感体質":"敏感体质","敏感体质":"敏感体质","教室":"教室学校","教室学校":"教室学校","教练":"教练","數位馬賽克":"有码","數位马赛克":"有码","新娘,年輕妻子":"新娘","新娘,年轻妻子":"新娘","旅":"旅行","旅行":"旅行","旗袍":"旗袍汉服","旗袍汉服":"旗袍汉服","无套性交":"中出内射","无毛":"白虎","早漏":"射精","明星脸":"高颜值","明星臉":"高颜值","時間停止":"科幻剧情","晒黑":"黑人","曬黑":"黑人","有码":"有码","有碼":"有码","服务生":"陪酒女郎","服務生":"陪酒女郎","未亡人":"寡妇角色","校服":"制服","業餘":"素人","模特":"模特","模特儿":"偶像艺人","模特兒":"偶像艺人","正太":"正太","正太控":"正太控","母亲":"人妻","母亲角色":"母亲角色","母子相姦":"母子设定","母子设定":"母子设定","母親":"人妻","水手服":"制服","水着":"泳装","汉服":"旗袍汉服","汗だく":"汗湿","汗湿":"汗湿","油压":"油压","泡泡袜":"泡泡袜","泡泡襪":"泡泡袜","泳装":"泳装","泳裝":"泳装","洗澡":"浴室","洛丽塔":"洛丽塔","流汗":"汗湿","浣腸":"放尿","浮気":"绿帽NTR","浴室":"浴室","浴衣":"和服浴衣","淫乱・ハード系":"痴女","淫語":"淫语","淫语":"淫语","深喉":"深喉","混血":"混血","温泉":"温泉","温泉旅行":"温泉","滥交":"多人","漢服":"旗袍汉服","潮吹":"潮吹","潮吹き":"潮吹","濫交":"多人","灌肠":"放尿","灌腸":"放尿","烂醉如泥的":"醉酒","無套性交":"中出内射","無毛":"白虎","無理やり":"强制剧情","熟女":"熟女","爆乳":"巨乳","爛醉如泥的":"醉酒","猎艳":"搭讪","猫耳":"猫耳","猫耳女":"角色扮演","猫耳娘":"猫耳","獵豔":"搭讪","玩具":"性玩具","生ハメ":"中出内射","生中出し":"中出内射","电车":"痴汉","病院":"医院","痴女":"痴女","痴汉":"痴汉","痴漢":"痴汉","瘦小身型":"娇小","白人":"外国人","白天出軌":"出轨","白天出轨":"出轨","白皙":"白皙","白虎":"白虎","百合":"百合","皮衣皮裙":"皮衣皮裙","监禁":"强制剧情","盗撮":"偷拍偷窥","監禁":"强制剧情","直接插入":"直接进入","直接进入":"直接进入","眼鏡":"眼镜","眼镜":"眼镜","着物":"和服浴衣","短发":"短发","短裙":"短裙","短髮":"短发","礼仪小姐":"陪酒女郎","禮儀小姐":"陪酒女郎","私人摄影":"主观视角","私人攝影":"主观视角","科幻":"科幻剧情","科幻剧情":"科幻剧情","秘书":"秘书OL","秘书ol":"秘书OL","秘書":"秘书OL","空中小姐":"空姐","立ちバック":"站立性爱","立即口交":"口交","站立後背":"站立性爱","站立性爱":"站立性爱","童年朋友":"青梅竹马","童顔":"洛丽塔","童颜":"洛丽塔","競泳水着":"泳装","第一人称摄影":"主观视角","第一人稱攝影":"主观视角","精选合集":"合集","精选综合":"合集","精選合集":"合集","精選綜合":"合集","精飲":"吞精","紀錄片":"纪录片","素人":"素人","素人作品":"素人","紧缚":"捆绑","紧身衣":"情趣内衣","絲襪、過膝襪":"丝袜","緊縛":"捆绑","緊身衣":"情趣内衣","総集編":"合集","縛り":"捆绑","纪录片":"纪录片","绿帽ntr":"绿帽NTR","美乳":"美乳","美女":"高颜值","美容院":"按摩","美少女":"高颜值","美少女电影":"高颜值","美少女電影":"高颜值","美穴":"美穴","美脚":"美腿","美腿":"美腿","美臀":"美臀","羞恥":"羞耻","羞耻":"羞耻","義妹":"妹妹角色","義母":"人妻","肛交":"肛交","肛門":"屁眼","肛門・肛交":"肛交","肛门・肛交":"肛交","背后位":"后入","脚線美":"美腿","膣内射精":"中出内射","自慰":"自慰","舔阴":"舔阴","舔陰":"舔阴","色白":"白皙","艺人":"偶像艺人","花嫁":"婚纱","苗条":"苗条","苗條":"苗条","荡妇":"痴女","药物":"药物","萝莉":"洛丽塔","萝莉塔":"萝莉","蕩婦":"痴女","薄モザイク":"薄码","薄码":"薄码","薄碼":"薄码","薄馬賽克":"薄码","薄马赛克":"薄码","藝人":"偶像艺人","藥物":"药物","蘿莉塔":"萝莉","處女":"初拍","處女設定":"处女设定","處男":"处男","蛮横娇羞":"傲娇","蠻橫嬌羞":"傲娇","裸エプロン":"裸体围裙","裸体围裙":"情趣内衣","裸體圍裙":"情趣内衣","角色扮演":"角色扮演","角色扮演者":"角色扮演","調教":"调教","講師":"讲师","護士":"护士","讲师":"讲师","调教":"调教","貓耳":"猫耳","貓耳女":"角色扮演","貧乳":"贫乳","賽車女郎":"偶像艺人","赛车女郎":"偶像艺人","走光":"走光","超乳":"巨乳","足コキ":"足交","足フェチ":"恋足","足交":"足交","跳蛋":"性玩具","車内":"车震","車震":"车震","輪姦":"多人","车震":"车震","轮奸":"多人","辣妹":"辣妹","辦公室":"办公室","运动":"运动","运动短裤":"运动短裤","近親":"近亲","近親相姦":"近亲","连裤袜":"丝袜","迷你裙":"迷你裙","逆ナン":"搭讪","逆レイプ":"女性主导","逆搭訕":"逆搭讪","逆搭讪":"逆搭讪","連褲襪":"丝袜","運動":"运动","運動短褲":"运动短裤","酒会联谊":"酒会联谊","酒店":"酒店","酔っ払い":"醉酒","醉酒":"醉酒","醫院":"医院","野外":"户外","野外露出":"户外露出","陪酒女郎":"陪酒女郎","電マ":"性玩具","電車":"痴汉","露出":"户外露出","青梅竹馬":"青梅竹马","青梅竹马":"青梅竹马","靴子":"靴子","顏射":"颜射","顔射":"颜射","顔面騎乗":"颜面骑乘","颜射":"颜射","颜面骑乗":"颜面骑乘","颜面骑乘":"颜面骑乘","風俗":"风俗女郎","風俗店":"风俗店","風呂":"浴室","风俗女郎":"风俗女郎","风俗店":"风俗店","飲尿":"放尿","飲尿プレイ":"饮尿","飲精":"吞精","饮尿":"放尿","首次亮相":"初拍","騎乗位":"骑乘","騎乘":"骑乘","騎乘位":"骑乘","骑乘":"骑乘","骑乘位":"骑乘","高中女生":"学生","高挑":"高个","高跟":"高跟","高跟鞋":"高跟","高颜值":"高颜值","黑人":"黑人","黑人演员":"黑人","黑人演員":"黑人","黒人":"黑人","pov":"主观视角","主観":"主观视角","主観視点":"主观视角","主観目線":"主观视角","ハメ撮り":"主观视角","パイパン":"白虎","キス・接吻":"接吻","ドラッグ":"药物","寝取り・寝取られ・ntr":"绿帽NTR","寝取り・寝取られ・NTR":"绿帽NTR","淫亂真實":"痴女","新人":"初拍","出道":"初拍","絲襪":"丝袜","情趣內衣":"情趣内衣","女僕":"女仆","女醫":"女医生","教師":"教师","和服":"和服浴衣","學生":"学生","病房":"医院","溫泉":"温泉","油壓":"油压","汗濕":"汗湿","亂交":"多人","群交":"多人","雙洞齊插":"双洞齐插","站立":"站立性爱","絕頂":"高潮","アクメ":"高潮","媚藥":"药物","戀物癖":"恋物癖","其他戀物癖":"恋物癖","寝取り・寝取られ":"绿帽NTR"};
+    var TAXONOMY_TAGS = {"3P多人":"position","4K":"meta","69":"position","M字开腿":"position","OL制服":"appearance","VR":"meta","丝袜":"appearance","中出内射":"position","主观视角":"position","乳交":"position","人妻":"role","体操服":"appearance","偶像艺人":"role","偷拍偷窥":"story","催眠剧情":"story","傲娇":"story","兔女郎":"appearance","写真映像":"story","出轨":"story","初拍":"story","初次无码":"story","制服":"appearance","剧情":"story","办公室":"scene","医院":"scene","千金小姐":"role","原作改编":"meta","双人性爱":"position","双洞齐插":"position","口交":"position","口爆":"position","合集":"meta","同事上司":"relationship","后入":"position","吞精":"position","呻吟":"position","和服浴衣":"appearance","处女设定":"role","处男":"role","外国人":"role","多人":"position","女仆":"role","女医生":"role","女友":"relationship","女性主导":"story","女战士":"role","女搜查官":"role","妄想剧情":"story","妹妹角色":"role","姐妹":"relationship","姐弟":"relationship","娇小":"appearance","婚纱":"appearance","学生":"role","宫颈":"position","家庭教师":"role","寡妇角色":"role","射精":"position","局部特写":"position","屁眼":"position","巨乳":"appearance","巨根":"appearance","巨臀":"appearance","强制剧情":"story","御姐":"role","性玩具":"position","性骚扰剧情":"story","恋乳":"story","恋腿":"story","恋足":"appearance","恶作剧":"story","恶搞":"story","情侣":"relationship","情趣内衣":"appearance","户外":"scene","户外露出":"scene","手交":"position","护士":"role","拳交":"position","按摩":"scene","捆绑":"story","排泄":"position","探花":"role","接吻":"position","搭讪":"story","放尿":"position","敏感体质":"appearance","教室学校":"scene","教师":"role","教练":"role","新娘":"role","旅行":"scene","旗袍汉服":"appearance","有码":"meta","模特":"role","正太":"role","正太控":"story","母亲角色":"role","母子设定":"relationship","汗湿":"appearance","油压":"scene","泡泡袜":"appearance","泳装":"appearance","洛丽塔":"appearance","浴室":"scene","淫语":"meta","深喉":"position","混血":"appearance","温泉":"scene","潮吹":"position","熟女":"role","猫耳":"appearance","痴女":"role","痴汉":"story","白皙":"appearance","白虎":"appearance","百合":"story","皮衣皮裙":"appearance","直接进入":"position","眼镜":"appearance","短发":"appearance","短裙":"appearance","科幻剧情":"story","秘书OL":"role","空姐":"role","站立性爱":"position","素人":"role","紧身衣":"appearance","纪录片":"story","绿帽NTR":"story","美乳":"appearance","美穴":"appearance","美腿":"appearance","美臀":"appearance","羞耻":"story","肛交":"position","自慰":"position","舔阴":"position","苗条":"appearance","药物":"story","萝莉":"role","薄码":"meta","裸体围裙":"appearance","角色扮演":"story","讲师":"role","调教":"story","贫乳":"appearance","赛车女郎":"role","走光":"story","足交":"position","车震":"scene","辣妹":"role","运动":"story","运动短裤":"appearance","近亲":"relationship","迷你裙":"appearance","逆搭讪":"story","酒会联谊":"scene","酒店":"scene","醉酒":"story","陪酒女郎":"role","青梅竹马":"relationship","靴子":"appearance","颜射":"position","颜面骑乘":"position","风俗女郎":"role","风俗店":"scene","饮尿":"position","骑乘":"position","高个":"appearance","高潮":"position","高跟":"appearance","高颜值":"appearance","黑人":"role"};
+
+    var state = {
+        page: null,
+        tabsElem: null,
+        parentId: "",
+        serverId: "",
+        actor: null,
+        genre: null,
+        taxonomyPromise: null
+    };
+
+    function getToken() {
+        try {
+            return window.ApiClient && ApiClient.accessToken ? ApiClient.accessToken() : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function getUserId() {
+        try {
+            return window.ApiClient && ApiClient.getCurrentUserId ? ApiClient.getCurrentUserId() : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function escapeHtml(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function normalizeGenreKey(value) {
+        var text = String(value == null ? "" : value);
+        try {
+            text = text.normalize("NFKC");
+        } catch (e) {
+        }
+        return text.toLowerCase().replace(/\s+/g, " ").trim();
+    }
+
+    var TAXONOMY_NORMALIZED = {};
+    Object.keys(TAXONOMY_TAGS).forEach(function (tag) {
+        TAXONOMY_NORMALIZED[normalizeGenreKey(tag)] = tag;
+    });
+
+    function buildCanonicalGenres(embyGenres) {
+        var map = {};
+        Object.keys(TAXONOMY_TAGS).forEach(function (tag) {
+            map[tag] = {
+                id: "",
+                name: tag,
+                count: 0,
+                category: TAXONOMY_TAGS[tag],
+                embyIds: []
+            };
+        });
+        (embyGenres || []).forEach(function (genre) {
+            var key = normalizeGenreKey(genre && genre.name);
+            var canonical = TAXONOMY_ALIASES[key] || TAXONOMY_NORMALIZED[key];
+            if (!canonical || !map[canonical]) {
+                return;
+            }
+            var entry = map[canonical];
+            entry.count += Number(genre.count) || 0;
+            if (Number(genre.id) > 0 && entry.embyIds.indexOf(String(genre.id)) < 0) {
+                entry.embyIds.push(String(genre.id));
+            }
+        });
+        return Object.keys(map).map(function (tag) {
+            var entry = map[tag];
+            entry.id = entry.embyIds.length ? entry.embyIds[0] : "";
+            return entry;
+        });
+    }
+
+    function parseHashParams() {
+        var hash = window.location.hash || "";
+        var idx = hash.indexOf("?");
+        var result = {};
+        if (idx < 0) {
+            return result;
+        }
+        hash.substring(idx + 1).split("&").forEach(function (part) {
+            if (!part) {
+                return;
+            }
+            var kv = part.split("=");
+            try {
+                result[decodeURIComponent(kv[0])] = decodeURIComponent((kv[1] || "").replace(/\+/g, " "));
+            } catch (e) {
+                result[kv[0]] = kv[1] || "";
+            }
+        });
+        return result;
+    }
+
+    function apiGet(path, params) {
+        var query = [];
+        Object.keys(params || {}).forEach(function (key) {
+            var value = params[key];
+            if (value === undefined || value === null || value === "") {
+                return;
+            }
+            query.push(encodeURIComponent(key) + "=" + encodeURIComponent(value));
+        });
+        var url = "/emby/MetaTube/" + path + (query.length ? "?" + query.join("&") : "");
+        var headers = { Accept: "application/json" };
+        var token = getToken();
+        if (token) {
+            headers["X-Emby-Token"] = token;
+        }
+        return fetch(url, { headers: headers }).then(function (response) {
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+            return response.json();
+        });
+    }
+
+    function loadTaxonomy() {
+        if (state.taxonomyPromise) {
+            return state.taxonomyPromise;
+        }
+        state.taxonomyPromise = fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
+            headers: { Accept: "application/json", "X-Emby-Token": getToken() }
+        }).then(function (response) {
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+            return response.json();
+        }).then(function (config) {
+            var server = String((config && config.Server) || "").trim().replace(/\/+$/, "");
+            if (server && !/^https?:\/\//i.test(server)) {
+                server = "http://" + server;
+            }
+            if (!server || typeof fetch !== "function") {
+                return {};
+            }
+            var headers = { Accept: "application/json" };
+            if (config && config.Token) {
+                headers.Authorization = "Bearer " + config.Token;
+            }
+            return fetch(server + "/v1/genres", { headers: headers }).then(function (r) {
+                return r.ok ? r.json() : null;
+            }).then(function (payload) {
+                var data = payload && payload.data !== undefined ? payload.data : payload;
+                var map = {};
+                ((data && data.tags) || []).forEach(function (tag) {
+                    if (tag && tag.name) {
+                        map[String(tag.name).toLowerCase()] = tag.category || "";
+                    }
+                });
+                return map;
+            });
+        }).catch(function () {
+            return {};
+        });
+        return state.taxonomyPromise;
+    }
+
+    function injectStyle() {
+        if (document.getElementById("metatube-library-tabs-style")) {
+            return;
+        }
+        var css = [
+            ".metaTubeLibPanel{--mt-card-bg:rgba(0,0,0,.035);--mt-card-bg-hover:rgba(0,0,0,.075);--mt-card-border:rgba(0,0,0,.1);--mt-avatar-bg:rgba(0,0,0,.07);box-sizing:border-box;display:none;inset:0;overflow-y:auto;padding:9em 3.3% 2.5em;position:absolute;color:inherit;}",
+            "html.theme-dark .metaTubeLibPanel{--mt-card-bg:rgba(255,255,255,.055);--mt-card-bg-hover:rgba(255,255,255,.1);--mt-card-border:rgba(255,255,255,.13);--mt-avatar-bg:rgba(255,255,255,.11);}",
+            ".metaTubeLibPanel.is-active{display:block;}",
+            ".metaTubeLibPanel *{box-sizing:border-box;}",
+            ".mtLibToolbar{align-items:center;display:flex;flex-wrap:wrap;gap:.55em;margin:0 0 .9em;}",
+            ".mtLibToolbarLeft,.mtLibToolbarRight{align-items:center;display:flex;flex-wrap:wrap;gap:.55em;}",
+            ".mtLibToolbarRight{margin-left:auto;}",
+            ".mtLibInput,.mtLibSelect{background:rgba(128,128,128,.12);border:1px solid rgba(128,128,128,.42);border-radius:6px;color:inherit;font:inherit;font-size:.92em;height:2.45em;padding:0 .7em;}",
+            ".mtLibInput{min-width:11em;width:16em;}",
+            ".mtLibSelect{min-width:10.5em;width:10.5em;}",
+            ".mtLibBtn{background:rgba(128,128,128,.18);border:1px solid rgba(128,128,128,.35);border-radius:6px;color:inherit;cursor:pointer;font:inherit;font-size:.9em;padding:.45em .9em;}",
+            ".mtLibBtn:hover{background:rgba(128,128,128,.28);}",
+            ".mtLibBtn:disabled{opacity:.45;cursor:default;}",
+            ".mtLibBtn.isPrimary{background:var(--theme-primary-color,#7357c8);border-color:transparent;color:#fff;}",
+            ".mtLibToggle{align-items:center;display:inline-flex;font-size:.9em;gap:.35em;opacity:.9;}",
+            ".mtLibPagerRow{align-items:center;display:flex;flex-wrap:wrap;gap:.5em;margin:0 0 .9em;}",
+            ".mtLibPagerInfo{font-size:.82em;opacity:.65;}",
+            ".mtLibActorGrid{display:grid;gap:.7em;grid-template-columns:repeat(auto-fill,minmax(7.6em,1fr));}",
+            ".mtLibActorCard{align-items:center;background:var(--mt-card-bg);border:1px solid var(--mt-card-border);border-radius:12px;cursor:pointer;display:flex;flex-direction:column;gap:.35em;padding:.75em .4em .6em;text-align:center;transition:background-color .15s ease,border-color .15s ease;}",
+            ".mtLibActorCard:hover{background:var(--mt-card-bg-hover);border-color:rgba(115,87,200,.55);}",
+            ".mtLibActorAvatar{background:var(--mt-avatar-bg);border-radius:50%;height:5em;object-fit:cover;width:5em;}",
+            ".mtLibActorAvatarPlaceholder{align-items:center;background:var(--mt-avatar-bg);border-radius:50%;display:flex;font-size:1.7em;height:2.94em;justify-content:center;opacity:.7;width:2.94em;}",
+            ".mtLibActorName{-webkit-box-orient:vertical;-webkit-line-clamp:2;display:-webkit-box;font-size:.86em;font-weight:500;line-height:1.3;overflow:hidden;overflow-wrap:anywhere;}",
+            ".mtLibActorMeta{font-size:.7em;margin-top:auto;opacity:.55;}",
+            ".mtLibGenreSummary{font-size:.82em;opacity:.65;}",
+            ".mtLibGenreChips{display:flex;flex-wrap:wrap;gap:.45em;margin:.55em 0;}",
+            ".mtLibGenreChip{align-items:center;border:1px solid rgba(128,128,128,.45);border-radius:8px;display:inline-flex;font-size:.9em;gap:.45em;line-height:1.4;padding:.28em .65em;}",
+            ".mtLibGenreChip.isClickable,.mtLibGenreRow.isClickable{cursor:pointer;}",
+            ".mtLibGenreChip.isClickable:hover{filter:brightness(1.15);}",
+            ".mtLibGenreChip .mtLibGenreName{flex:0 0 auto;}",
+            ".mtLibGenreChip .mtLibGenreCount{font-size:.9em;opacity:.65;}",
+            ".mtLibGenreGroupTitle{font-weight:600;margin:.75em 0 .25em;opacity:.85;}",
+            ".mtLibGenreList{display:grid;gap:.15em 1.25em;grid-template-columns:repeat(auto-fill,minmax(17em,1fr));}",
+            ".mtLibGenreRow{align-items:center;border-radius:6px;display:flex;gap:.45em;padding:.15em .2em;}",
+            ".mtLibGenreRow.isClickable:hover{background:rgba(128,128,128,.14);}",
+            ".mtLibGenreDot{border-radius:50%;flex:0 0 auto;height:.55em;width:.55em;}",
+            ".mtLibGenreName{flex:1;min-width:0;overflow-wrap:anywhere;}",
+            ".mtLibGenreCount{font-variant-numeric:tabular-nums;opacity:.7;}",
+            ".mtLibEmpty{opacity:.65;padding:.8em 0;}",
+            ".metaTubeActorTabButton{white-space:nowrap;}"
+        ].join("");
+        var style = document.createElement("style");
+        style.id = "metatube-library-tabs-style";
+        style.textContent = css;
+        (document.head || document.documentElement).appendChild(style);
+    }
+
+    function freshActorState() {
+        var actressOnly = true;
+        try {
+            var saved = localStorage.getItem("metatube.library.actor.actressOnly");
+            if (saved === "0") {
+                actressOnly = false;
+            }
+        } catch (e) {
+        }
+        return {
+            page: 0,
+            pageSize: 48,
+            query: "",
+            sort: "count",
+            actressOnly: actressOnly,
+            items: [],
+            total: 0,
+            loading: false,
+            seq: 0,
+            loadedFor: ""
+        };
+    }
+
+    function freshGenreState() {
+        var style = "chips";
+        try {
+            var saved = localStorage.getItem("metatube.library.genre.style");
+            if (saved === "list") {
+                style = "list";
+            }
+        } catch (e) {
+        }
+        return {
+            items: [],
+            taxonomy: {},
+            query: "",
+            category: "all",
+            sort: "name",
+            style: style,
+            loading: false,
+            loadedFor: ""
+        };
+    }
+
+    function findGenreButton(slider) {
+        if (!slider) {
+            return null;
+        }
+        return Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button")).filter(function (btn) {
+            return (btn.textContent || "").trim() === "流派";
+        })[0] || null;
+    }
+
+    function createActorPanel(page) {
+        var panel = document.createElement("div");
+        panel.className = "metaTubeLibPanel metaTubeLibActorPanel";
+        panel.setAttribute("data-metatube-panel", "actors");
+        panel.innerHTML =
+            '<div class="mtLibToolbar">' +
+                '<input type="text" class="mtLibInput mtLibActorSearch" placeholder="搜索演员姓名"/>' +
+                '<button type="button" class="mtLibBtn isPrimary mtLibActorSearchBtn">搜索</button>' +
+                '<label class="mtLibToggle"><input type="checkbox" class="mtLibActorActress"/> 只看女演员</label>' +
+                '<select class="mtLibSelect mtLibActorSort">' +
+                    '<option value="count">按数量</option>' +
+                    '<option value="name">按首字母</option>' +
+                    '<option value="plays">按观看次数</option>' +
+                '</select>' +
+            '</div>' +
+            '<div class="mtLibPagerRow">' +
+                '<button type="button" class="mtLibBtn mtLibActorPrev">上一页</button>' +
+                '<span class="mtLibPagerInfo mtLibActorInfo"></span>' +
+                '<button type="button" class="mtLibBtn mtLibActorNext">下一页</button>' +
+            '</div>' +
+            '<div class="mtLibActorGrid"></div>';
+        page.appendChild(panel);
+        return panel;
+    }
+
+    function createGenrePanel(page) {
+        var panel = document.createElement("div");
+        panel.className = "metaTubeLibPanel metaTubeLibGenrePanel";
+        panel.setAttribute("data-metatube-panel", "genres");
+        panel.innerHTML =
+            '<div class="mtLibToolbar">' +
+                '<div class="mtLibToolbarLeft">' +
+                    '<input type="text" class="mtLibInput mtLibGenreSearch" placeholder="查找"/>' +
+                    '<span class="mtLibGenreSummary"></span>' +
+                '</div>' +
+                '<div class="mtLibToolbarRight">' +
+                    '<select class="mtLibSelect mtLibGenreCategory"></select>' +
+                    '<select class="mtLibSelect mtLibGenreSort">' +
+                        '<option value="name">字母排序</option>' +
+                        '<option value="count">数量排序</option>' +
+                    '</select>' +
+                    '<button type="button" class="mtLibBtn mtLibGenreStyleToggle">卡片风格</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="mtLibGenreContent"></div>';
+        page.appendChild(panel);
+        return panel;
+    }
+
+    function actorImageUrl(id, tag) {
+        var url = "/emby/Items/" + encodeURIComponent(id) + "/Images/Primary?maxHeight=180&quality=80";
+        if (tag) {
+            url += "&tag=" + encodeURIComponent(tag);
+        }
+        var token = getToken();
+        if (token) {
+            url += "&api_key=" + encodeURIComponent(token);
+        }
+        return url;
+    }
+
+    function loadActors() {
+        if (!state.page || !state.actor) {
+            return;
+        }
+        var st = state.actor;
+        st.seq++;
+        var seq = st.seq;
+        st.loading = true;
+        var grid = state.page.querySelector(".mtLibActorGrid");
+        if (grid && !st.items.length) {
+            grid.innerHTML = '<div class="mtLibEmpty">加载中…</div>';
+        }
+        apiGet("actors", {
+            userId: getUserId(),
+            parentId: state.parentId,
+            search: st.query,
+            sort: st.sort,
+            actressOnly: st.actressOnly ? "true" : "false",
+            startIndex: st.page * st.pageSize,
+            limit: st.pageSize
+        }).then(function (data) {
+            if (seq !== st.seq) {
+                return;
+            }
+            if (data && data.error) {
+                throw new Error(data.error);
+            }
+            st.loading = false;
+            st.items = (data && data.items) || [];
+            st.total = data && typeof data.total === "number" ? data.total : 0;
+            st.loadedFor = state.parentId;
+            renderActors();
+        }).catch(function (error) {
+            if (seq !== st.seq) {
+                return;
+            }
+            st.loading = false;
+            if (grid) {
+                grid.innerHTML = '<div class="mtLibEmpty">读取演员失败：' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
+            }
+        });
+    }
+
+    function renderActors() {
+        if (!state.page || !state.actor) {
+            return;
+        }
+        var st = state.actor;
+        var panel = state.page.querySelector(".metaTubeLibActorPanel");
+        if (!panel) {
+            return;
+        }
+        var search = panel.querySelector(".mtLibActorSearch");
+        if (search && document.activeElement !== search) {
+            search.value = st.query;
+        }
+        var actress = panel.querySelector(".mtLibActorActress");
+        if (actress) {
+            actress.checked = st.actressOnly;
+        }
+        var sort = panel.querySelector(".mtLibActorSort");
+        if (sort) {
+            sort.value = st.sort;
+        }
+        var grid = panel.querySelector(".mtLibActorGrid");
+        if (!st.items.length) {
+            grid.innerHTML = '<div class="mtLibEmpty">' + (st.query ? "没有找到匹配的演员" : "暂无演员") + '</div>';
+        } else {
+            grid.innerHTML = st.items.map(function (actor) {
+                var id = actor.id;
+                var name = actor.name || "";
+                var count = Number(actor.count) || 0;
+                var plays = Number(actor.plays) || 0;
+                var img = actor.hasImage
+                    ? '<img class="mtLibActorAvatar" loading="lazy" src="' + escapeHtml(actorImageUrl(id, actor.imageTag)) + '" alt=""/>'
+                    : '<div class="mtLibActorAvatarPlaceholder">' + escapeHtml((name || "?").charAt(0)) + '</div>';
+                var meta = count + " 部作品" + (plays > 0 ? " · " + plays + " 次观看" : "");
+                return '<div class="mtLibActorCard" data-id="' + escapeHtml(id) + '" data-name="' + escapeHtml(name) + '">' +
+                    img +
+                    '<div class="mtLibActorName">' + escapeHtml(name) + '</div>' +
+                    '<div class="mtLibActorMeta">' + escapeHtml(meta) + '</div>' +
+                    '</div>';
+            }).join("");
+        }
+        var start = st.page * st.pageSize + 1;
+        var end = st.page * st.pageSize + st.items.length;
+        var info = st.total ? ("第 " + start + "-" + end + " 位 / 共 " + st.total + " 位") : "";
+        var infoEl = panel.querySelector(".mtLibActorInfo");
+        if (infoEl) {
+            infoEl.textContent = info;
+        }
+        var prev = panel.querySelector(".mtLibActorPrev");
+        var next = panel.querySelector(".mtLibActorNext");
+        if (prev) {
+            prev.disabled = st.page <= 0;
+        }
+        if (next) {
+            next.disabled = end >= st.total;
+        }
+    }
+
+    function loadGenres() {
+        if (!state.page || !state.genre) {
+            return;
+        }
+        var st = state.genre;
+        st.loading = true;
+        var list = state.page.querySelector(".metaTubeLibGenrePanel .mtLibGenreContent");
+        if (list && !st.items.length) {
+            list.innerHTML = '<div class="mtLibEmpty">加载中…</div>';
+        }
+        apiGet("library/genres", { userId: getUserId(), parentId: state.parentId }).then(function (data) {
+            if (data && data.error) {
+                throw new Error(data.error);
+            }
+            st.items = buildCanonicalGenres((data && data.items) || []);
+            st.loading = false;
+            st.loadedFor = state.parentId;
+            renderGenres();
+        }).catch(function (error) {
+            st.loading = false;
+            if (list) {
+                list.innerHTML = '<div class="mtLibEmpty">读取流派失败：' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
+            }
+        });
+    }
+
+    function genreCategoryOf(st, name) {
+        return TAXONOMY_TAGS[name] || "";
+    }
+
+    function hexToRgba(hex, alpha) {
+        var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+        if (!m) {
+            return "rgba(128, 128, 128, " + alpha + ")";
+        }
+        var n = parseInt(m[1], 16);
+        return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + alpha + ")";
+    }
+
+    function genreSortCompare(a, b) {
+        function rank(name) {
+            var ch = (name || "").charAt(0);
+            if (ch >= "0" && ch <= "9") {
+                return 0;
+            }
+            if (ch.charCodeAt(0) < 128) {
+                return 1;
+            }
+            return 2;
+        }
+        return (rank(a) - rank(b)) || a.localeCompare(b, "zh-Hans-CN");
+    }
+
+    function renderGenres() {
+        if (!state.page || !state.genre) {
+            return;
+        }
+        var st = state.genre;
+        var panel = state.page.querySelector(".metaTubeLibGenrePanel");
+        if (!panel) {
+            return;
+        }
+        var search = panel.querySelector(".mtLibGenreSearch");
+        if (search && document.activeElement !== search) {
+            search.value = st.query;
+        }
+        var sort = panel.querySelector(".mtLibGenreSort");
+        if (sort) {
+            sort.value = st.sort;
+        }
+        var categorySelect = panel.querySelector(".mtLibGenreCategory");
+        if (categorySelect) {
+            var categoryCounts = {};
+            st.items.forEach(function (item) {
+                var category = genreCategoryOf(st, item.name);
+                if (category) {
+                    categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+                }
+            });
+            var options = ['<option value="all">全部类型</option>'];
+            Object.keys(CATEGORY_LABELS).forEach(function (key) {
+                if (categoryCounts[key]) {
+                    options.push('<option value="' + key + '">' + CATEGORY_LABELS[key] + " (" + categoryCounts[key] + ")</option>");
+                }
+            });
+            categorySelect.innerHTML = options.join("");
+            if (!categorySelect.querySelector('option[value="' + st.category + '"]')) {
+                st.category = "all";
+            }
+            categorySelect.value = st.category;
+        }
+        var toggle = panel.querySelector(".mtLibGenreStyleToggle");
+        if (toggle) {
+            toggle.textContent = st.style === "chips" ? "列表风格" : "卡片风格";
+        }
+
+        var query = (st.query || "").trim().toLowerCase();
+        var category = st.category || "all";
+        var tags = st.items.filter(function (item) {
+            if (category !== "all" && genreCategoryOf(st, item.name) !== category) {
+                return false;
+            }
+            return !query || String(item.name || "").toLowerCase().indexOf(query) >= 0;
+        });
+        tags.sort(function (a, b) {
+            if (st.sort === "count") {
+                return (Number(b.count) - Number(a.count)) || genreSortCompare(a.name, b.name);
+            }
+            return genreSortCompare(a.name, b.name);
+        });
+
+        var list = panel.querySelector(".mtLibGenreContent");
+        var html = [];
+        if (st.style === "chips") {
+            if (tags.length) {
+                html.push('<div class="mtLibGenreChips">' + tags.map(function (item) {
+                    var categoryKey = genreCategoryOf(st, item.name);
+                    var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
+                    var label = CATEGORY_LABELS[categoryKey] || "";
+                    var clickable = Number(item.id) > 0;
+                    return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
+                        (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
+                        ' title="' + escapeHtml(label) + '" style="border-color:' + hexToRgba(color, 0.5) + ';background:' + hexToRgba(color, 0.13) + ';">' +
+                        '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
+                        '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
+                        '</span>';
+                }).join("") + '</div>');
+            } else {
+                html.push('<div class="mtLibEmpty">没有匹配的流派</div>');
+            }
+        } else {
+            if (tags.length) {
+                html.push('<div class="mtLibGenreGroupTitle">流派 <span class="mtLibGenreCount">' + tags.length + '</span></div>');
+                html.push('<div class="mtLibGenreList">');
+                tags.forEach(function (item) {
+                    var categoryKey = genreCategoryOf(st, item.name);
+                    var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
+                    var label = CATEGORY_LABELS[categoryKey] || "";
+                    var clickable = Number(item.id) > 0;
+                    html.push('<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
+                        (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
+                        ' title="' + escapeHtml(label) + '">' +
+                        '<span class="mtLibGenreDot" style="background:' + color + '"></span>' +
+                        '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
+                        '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
+                        '</div>');
+                });
+                html.push('</div>');
+            } else {
+                html.push('<div class="mtLibEmpty">没有匹配的流派</div>');
+            }
+        }
+        list.innerHTML = html.join("");
+
+        var used = st.items.filter(function (item) { return Number(item.count) > 0; }).length;
+        var summary = panel.querySelector(".mtLibGenreSummary");
+        if (summary) {
+            summary.textContent = used + " 个使用中 / " + st.items.length + " 个标签";
+        }
+    }
+
+    function activateCustomTab(kind) {
+        if (!state.page) {
+            return;
+        }
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) {
+            return;
+        }
+        Array.prototype.forEach.call(slider.querySelectorAll(".main-tab-button"), function (btn) {
+            btn.classList.remove("emby-tab-button-active");
+        });
+        var target = kind === "actors"
+            ? slider.querySelector(".metaTubeActorTabButton")
+            : findGenreButton(slider);
+        if (target) {
+            target.classList.add("emby-tab-button-active");
+        }
+        Array.prototype.forEach.call(state.page.querySelectorAll(".tabContent"), function (content) {
+            content.classList.remove("is-active");
+        });
+        Array.prototype.forEach.call(state.page.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+            panel.classList.remove("is-active");
+        });
+        var panel = state.page.querySelector(kind === "actors" ? ".metaTubeLibActorPanel" : ".metaTubeLibGenrePanel");
+        if (panel) {
+            panel.classList.add("is-active");
+        }
+        if (kind === "actors") {
+            if (!state.actor || state.actor.loadedFor !== state.parentId) {
+                loadActors();
+            } else {
+                renderActors();
+            }
+        } else {
+            if (!state.genre || state.genre.loadedFor !== state.parentId) {
+                loadGenres();
+            } else {
+                renderGenres();
+            }
+        }
+    }
+
+    function syncActiveFromEmby() {
+        if (!state.page) {
+            return;
+        }
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) {
+            return;
+        }
+        var actorBtn = slider.querySelector(".metaTubeActorTabButton");
+        var genreBtn = findGenreButton(slider);
+        var actorPanel = state.page.querySelector(".metaTubeLibActorPanel");
+        var genrePanel = state.page.querySelector(".metaTubeLibGenrePanel");
+        if (!actorPanel || !genrePanel) {
+            return;
+        }
+        var actorActive = !!(actorBtn && actorBtn.classList.contains("emby-tab-button-active"));
+        var genreActive = !!(genreBtn && genreBtn.classList.contains("emby-tab-button-active"));
+        if (actorActive) {
+            if (!actorPanel.classList.contains("is-active")) {
+                activateCustomTab("actors");
+            }
+        } else if (genreActive) {
+            if (!genrePanel.classList.contains("is-active")) {
+                activateCustomTab("genres");
+            }
+        } else {
+            actorPanel.classList.remove("is-active");
+            genrePanel.classList.remove("is-active");
+        }
+    }
+
+    function ensure() {
+        if (!window.ApiClient || !getToken() || !getUserId()) {
+            return;
+        }
+        var activePage = Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
+            return !page.classList.contains("hide") && page.querySelector(".tabContent");
+        })[0];
+        if (!activePage) {
+            return;
+        }
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) {
+            return;
+        }
+        var genreBtn = findGenreButton(slider);
+        if (!genreBtn) {
+            return;
+        }
+        var params = parseHashParams();
+        var parentId = params.parentId || "";
+        if (!parentId) {
+            return;
+        }
+        var serverId = params.serverId || "";
+        if (state.page !== activePage || state.parentId !== parentId) {
+            state.page = activePage;
+            state.parentId = parentId;
+            state.serverId = serverId;
+            state.actor = freshActorState();
+            state.genre = freshGenreState();
+            Array.prototype.forEach.call(document.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+                if (panel.closest(".page") !== activePage) {
+                    panel.remove();
+                }
+            });
+            Array.prototype.forEach.call(activePage.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+                panel.remove();
+            });
+        } else if (serverId) {
+            state.serverId = serverId;
+        }
+        if (!slider.querySelector(".metaTubeActorTabButton")) {
+            var actorBtn = document.createElement("button");
+            actorBtn.type = "button";
+            actorBtn.className = "emby-button secondaryText emby-tab-button main-tab-button metaTubeActorTabButton";
+            actorBtn.textContent = "演员";
+            genreBtn.insertAdjacentElement("afterend", actorBtn);
+        }
+        if (!activePage.querySelector(".metaTubeLibActorPanel")) {
+            createActorPanel(activePage);
+        }
+        if (!activePage.querySelector(".metaTubeLibGenrePanel")) {
+            createGenrePanel(activePage);
+        }
+        var tabsElem = slider.closest('[is="emby-tabs"]') || document.querySelector(".headerMiddle [is='emby-tabs']");
+        if (tabsElem && state.tabsElem !== tabsElem) {
+            state.tabsElem = tabsElem;
+            tabsElem.addEventListener("tabchange", function () {
+                setTimeout(syncActiveFromEmby, 0);
+            });
+        }
+        syncActiveFromEmby();
+    }
+
+    document.addEventListener("click", function (event) {
+        var target = event.target;
+        var btn = target && target.closest
+            ? target.closest(".headerMiddle .tabs-viewmenubar-slider .main-tab-button")
+            : null;
+        if (!btn) {
+            return;
+        }
+        if (btn.classList.contains("metaTubeActorTabButton")) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            activateCustomTab("actors");
+            return;
+        }
+        if ((btn.textContent || "").trim() === "流派") {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            activateCustomTab("genres");
+            return;
+        }
+        setTimeout(function () {
+            if (state.page) {
+                Array.prototype.forEach.call(state.page.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+                    panel.classList.remove("is-active");
+                });
+            }
+        }, 0);
+    }, true);
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter") {
+            return;
+        }
+        var target = event.target;
+        if (!target || !target.classList) {
+            return;
+        }
+        if (target.classList.contains("mtLibActorSearch")) {
+            event.preventDefault();
+            if (state.actor) {
+                state.actor.query = target.value || "";
+                state.actor.page = 0;
+                loadActors();
+            }
+        } else if (target.classList.contains("mtLibGenreSearch")) {
+            event.preventDefault();
+            if (state.genre) {
+                state.genre.query = target.value || "";
+                renderGenres();
+            }
+        }
+    });
+
+    var searchTimer = null;
+    document.addEventListener("input", function (event) {
+        var target = event.target;
+        if (!target || !target.classList) {
+            return;
+        }
+        if (target.classList.contains("mtLibActorSearch")) {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                if (state.actor) {
+                    state.actor.query = target.value || "";
+                    state.actor.page = 0;
+                    loadActors();
+                }
+            }, 350);
+        } else if (target.classList.contains("mtLibGenreSearch")) {
+            if (state.genre) {
+                state.genre.query = target.value || "";
+                renderGenres();
+            }
+        }
+    });
+
+    document.addEventListener("change", function (event) {
+        var target = event.target;
+        if (!target || !target.classList) {
+            return;
+        }
+        if (target.classList.contains("mtLibActorSort") && state.actor) {
+            state.actor.sort = target.value || "count";
+            state.actor.page = 0;
+            loadActors();
+        } else if (target.classList.contains("mtLibActorActress") && state.actor) {
+            state.actor.actressOnly = !!target.checked;
+            try {
+                localStorage.setItem("metatube.library.actor.actressOnly", state.actor.actressOnly ? "1" : "0");
+            } catch (e) {
+            }
+            state.actor.page = 0;
+            loadActors();
+        } else if (target.classList.contains("mtLibGenreCategory") && state.genre) {
+            state.genre.category = target.value || "all";
+            renderGenres();
+        } else if (target.classList.contains("mtLibGenreSort") && state.genre) {
+            state.genre.sort = target.value || "name";
+            renderGenres();
+        }
+    });
+
+    document.addEventListener("click", function (event) {
+        var target = event.target;
+        if (!target || !target.closest) {
+            return;
+        }
+        var btn = target.closest(".mtLibBtn");
+        if (btn && btn.classList.contains("mtLibActorSearchBtn") && state.actor) {
+            var panel = btn.closest(".metaTubeLibActorPanel");
+            var input = panel ? panel.querySelector(".mtLibActorSearch") : null;
+            state.actor.query = input ? (input.value || "") : "";
+            state.actor.page = 0;
+            loadActors();
+            return;
+        }
+        if (btn && btn.classList.contains("mtLibActorPrev") && state.actor) {
+            if (state.actor.page > 0) {
+                state.actor.page--;
+                loadActors();
+            }
+            return;
+        }
+        if (btn && btn.classList.contains("mtLibActorNext") && state.actor) {
+            if ((state.actor.page + 1) * state.actor.pageSize < state.actor.total) {
+                state.actor.page++;
+                loadActors();
+            }
+            return;
+        }
+        if (btn && btn.classList.contains("mtLibGenreStyleToggle") && state.genre) {
+            state.genre.style = state.genre.style === "chips" ? "list" : "chips";
+            try {
+                localStorage.setItem("metatube.library.genre.style", state.genre.style);
+            } catch (e) {
+            }
+            renderGenres();
+            return;
+        }
+        var actorCard = target.closest(".mtLibActorCard");
+        if (actorCard) {
+            var actorId = actorCard.getAttribute("data-id");
+            if (actorId) {
+                var serverId = state.serverId || "";
+                var hash = "#!/item?id=" + encodeURIComponent(actorId) + (serverId ? "&serverId=" + encodeURIComponent(serverId) : "");
+                window.location.hash = hash;
+                window.location.reload();
+            }
+            return;
+        }
+        var genreEl = target.closest("[data-genre-id]");
+        if (genreEl) {
+            var genreId = genreEl.getAttribute("data-genre-id");
+            if (genreId && state.parentId) {
+                var server = state.serverId || "";
+                var ghash = "#!/videos?serverId=" + encodeURIComponent(server) +
+                    "&parentId=" + encodeURIComponent(state.parentId) +
+                    "&genreId=" + encodeURIComponent(genreId);
+                window.location.hash = ghash;
+                window.location.reload();
+            }
+        }
+    });
+
+    injectStyle();
+    window.addEventListener("hashchange", function () {
+        setTimeout(ensure, 50);
+    });
+    setInterval(ensure, 600);
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", ensure);
+    } else {
+        ensure();
+    }
+})();
