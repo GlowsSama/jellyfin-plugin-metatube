@@ -119,23 +119,23 @@
             }
         });
 
-        if (config.EnableDetailBeautify !== false) {
+        if (config.EnableDetailBeautify === true) {
             addStyleLink("mt-detail-beautify", assetUrl("metatube-detail-beautify.css"));
         }
 
-        if (config.EnableHomeBeautify !== false) {
+        if (config.EnableHomeBeautify === true) {
             addStyleLink("mt-home-beautify", assetUrl("metatube-home-beautify.css"));
-            if (config.EnableHomeBeautifyLibraryTitle === false) {
+            if (config.EnableHomeBeautifyLibraryTitle !== true) {
                 addStyleText("mt-home-beautify-no-title",
                     ".view:not(.hide) .section0 .cardText{display:none!important;}");
             }
         }
 
         whenAppReady(function () {
-            if (config.EnableHomeBeautify !== false) {
+            if (config.EnableHomeBeautify === true) {
                 addScript("mt-home-beautify-js", assetUrl("metatube-home-beautify.js"));
             }
-            if (config.EnableExternalPlayer !== false) {
+            if (config.EnableExternalPlayer === true) {
                 if (config.ExternalPlayerButtons === "__none__") {
                     window.__metaTubeExternalPlayerFilter = [];
                 } else if (config.ExternalPlayerButtons) {
@@ -144,7 +144,7 @@
                 }
                 addScript("mt-external-player-js", assetUrl("metatube-external-player.js"));
             }
-            if (config.EnableDanmaku !== false) {
+            if (config.EnableDanmaku === true) {
                 addScript("mt-danmaku-js", assetUrl("metatube-danmaku.js"));
             }
             if (config.CustomJs) {
