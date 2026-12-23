@@ -107,55 +107,55 @@ public class PluginConfiguration : BasePluginConfiguration
     [DisplayName("首页演员墙")]
     [Description("在 Emby 首页显示演员墙。")]
 #endif
-    public bool EnableActorWall { get; set; } = true;
+    public bool EnableActorWall { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("演员写真墙")]
     [Description("在 Emby 演员详情页显示写真墙。")]
 #endif
-    public bool EnableActorStills { get; set; } = true;
+    public bool EnableActorStills { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("首页美化")]
     [Description("启用 emby-crx 风格首页美化（横幅、媒体库封面等）。")]
 #endif
-    public bool EnableHomeBeautify { get; set; } = true;
+    public bool EnableHomeBeautify { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("首页美化-媒体库悬浮显示库名")]
     [Description("首页媒体库封面鼠标悬浮时居中显示库名。")]
 #endif
-    public bool EnableHomeBeautifyLibraryTitle { get; set; } = true;
+    public bool EnableHomeBeautifyLibraryTitle { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("详情页美化")]
     [Description("启用详情页圆角、背景模糊、信息标签等样式优化。")]
 #endif
-    public bool EnableDetailBeautify { get; set; } = true;
+    public bool EnableDetailBeautify { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("外置播放器")]
     [Description("在影片详情页添加 PotPlayer/VLC/MPV 等外置播放器按钮。")]
 #endif
-    public bool EnableExternalPlayer { get; set; } = true;
+    public bool EnableExternalPlayer { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("弹幕库")]
     [Description("在视频播放页加载弹弹 Play 弹幕（已适配 Emby 4.10）。")]
 #endif
-    public bool EnableDanmaku { get; set; } = true;
+    public bool EnableDanmaku { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("演员浏览")]
     [Description("启用媒体库演员标签页。")]
 #endif
-    public bool EnableLibraryActorTab { get; set; } = true;
+    public bool EnableLibraryActorTab { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("流派与标签浏览")]
     [Description("启用媒体库流派 / 标签标签页及双风格显示。")]
 #endif
-    public bool EnableLibraryGenreTagTabs { get; set; } = true;
+    public bool EnableLibraryGenreTagTabs { get; set; } = false;
 
 #if __EMBY__
     [DisplayName("外置播放器按钮")]

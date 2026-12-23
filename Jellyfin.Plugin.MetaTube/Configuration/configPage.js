@@ -2748,13 +2748,13 @@ define([], function () {
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
                 $('#txtAvdbApiBaseUrl', page).val(config.AvdbApiBaseUrl || '').change();
                 $('#txtAvdbApiKey', page).val(config.AvdbApiKey || '').change();
-                metaTubeSetChecked(page, '#chkEnableHomeBeautify', config.EnableHomeBeautify !== false);
-                metaTubeSetChecked(page, '#chkEnableHomeBeautifyLibraryTitle', config.EnableHomeBeautifyLibraryTitle !== false);
-                metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
-                metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
-                metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
-                metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab !== false);
-                metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs !== false);
+                metaTubeSetChecked(page, '#chkEnableHomeBeautify', config.EnableHomeBeautify === true);
+                metaTubeSetChecked(page, '#chkEnableHomeBeautifyLibraryTitle', config.EnableHomeBeautifyLibraryTitle === true);
+                metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify === true);
+                metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer === true);
+                metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku === true);
+                metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab === true);
+                metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs === true);
                 metaTubeLoadCustomManager(page, config);
                 metaTubeLoadLibraryTabScan(page);
                 var currentUserId = "";
@@ -2782,9 +2782,9 @@ define([], function () {
                     hiddenLibraryInput.value = JSON.stringify(hiddenLibraryTabs);
                 }
                 metaTubeSetChecked(page, '#chkEnableActorWall',
-                    userEnhance && typeof userEnhance.EnableActorWall === "boolean" ? userEnhance.EnableActorWall : config.EnableActorWall !== false);
+                    userEnhance && typeof userEnhance.EnableActorWall === "boolean" ? userEnhance.EnableActorWall : config.EnableActorWall === true);
                 metaTubeSetChecked(page, '#chkEnableActorStills',
-                    userEnhance && typeof userEnhance.EnableActorStills === "boolean" ? userEnhance.EnableActorStills : config.EnableActorStills !== false);
+                    userEnhance && typeof userEnhance.EnableActorStills === "boolean" ? userEnhance.EnableActorStills : config.EnableActorStills === true);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
