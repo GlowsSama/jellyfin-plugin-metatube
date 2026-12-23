@@ -304,20 +304,20 @@
             ".tabs-viewmenubar:focus-within .metaTubeActorTabButton.emby-tab-button-active:not(:focus){background:0 0;}",
             ".mtHomeActorWall{margin:0 0 1.5em;min-width:0;}",
             ".mtHomeActorWall.is-top{padding-top:5em;}",
-            ".mtHomeActorWallHeading{align-items:center;display:flex;gap:.4em;margin:0 0 .8em;padding:0 3.3%;}",
-            ".mtHomeActorWallHeading h2{font-size:1.5em;font-weight:600;margin:0;}",
+            ".mtHomeActorWallHeading{align-items:center;display:flex;gap:.4em;margin:0 0 .8em;}",
+            ".mtHomeActorWallHeading h2{font-size:1.5em;font-weight:600;margin:0 0 0 0.667rem;}",
             ".mtHomeActorWallNav{display:flex;gap:.15em;margin-left:auto;}",
             ".mtHomeActorWallNav button{background:none;border:0;color:inherit;cursor:pointer;font-size:1.9rem;line-height:1;opacity:.55;padding:.1em .35em;}",
             ".mtHomeActorWallNav button:hover:not(:disabled){opacity:1;}",
             ".mtHomeActorWallNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtHomeActorWallGrid{display:grid;gap:.9em;grid-template-columns:repeat(var(--mt-wall-cols,8),minmax(0,1fr));padding:0 3.3%;}",
+            ".mtHomeActorWallGrid{display:grid;gap:.9em;grid-template-columns:repeat(var(--mt-wall-cols,8),minmax(0,1fr));}",
             ".mtHomeActorWallCard{align-items:center;background:none;border:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;min-width:0;padding:0;text-align:center;}",
             ".mtHomeActorWallAvatar{aspect-ratio:1;background:var(--mt-avatar-bg,rgba(128,128,128,.12));border-radius:50%;display:block;max-width:6.5em;overflow:hidden;width:100%;}",
             ".mtHomeActorWallAvatar img{display:block;height:100%;object-fit:cover;width:100%;}",
             ".mtHomeActorWallName{font-size:.82em;margin-top:.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%;}",
             ".mtActorStillsSection{margin:0 0 1.6em;min-width:0;}",
             ".mtActorStillsHeader{align-items:center;display:flex;gap:.65em;margin-bottom:.8em;min-width:0;}",
-            ".mtActorStillsHeader h2{font-size:1.35em;font-weight:600;margin:0;}",
+            ".mtActorStillsHeader h2{font-size:1.35em;font-weight:600;margin:0 0 0 0.667rem;}",
             ".mtActorStillsCount{font-size:.9em;opacity:.65;}",
             ".mtActorStillsNav{display:flex;gap:.15em;margin-left:auto;}",
             ".mtActorStillsNav button{background:none;border:0;color:inherit;cursor:pointer;font-size:1.8rem;line-height:1;opacity:.55;padding:.1em .35em;}",
@@ -1237,14 +1237,14 @@
         section.className = "verticalSection mtHomeActorWall";
         section.hidden = true;
         section.innerHTML =
-            '<div class="mtHomeActorWallHeading">' +
+            '<div class="mtHomeActorWallHeading padded-left padded-left-page padded-right">' +
                 '<h2>演员墙</h2>' +
                 '<div class="mtHomeActorWallNav">' +
                     '<button type="button" class="mtHomeActorWallPrev" aria-label="上一页演员">‹</button>' +
                     '<button type="button" class="mtHomeActorWallNext" aria-label="下一页演员">›</button>' +
                 '</div>' +
             '</div>' +
-            '<div class="mtHomeActorWallGrid"></div>';
+            '<div class="mtHomeActorWallGrid padded-left padded-left-page padded-right"></div>';
         var grid = section.querySelector(".mtHomeActorWallGrid");
         var prev = section.querySelector(".mtHomeActorWallPrev");
         var next = section.querySelector(".mtHomeActorWallNext");
@@ -1525,7 +1525,7 @@
         var section = document.createElement("section");
         section.className = "verticalSection mtActorStillsSection";
         section.innerHTML =
-            '<div class="mtActorStillsHeader">' +
+            '<div class="mtActorStillsHeader padded-left padded-left-page padded-right">' +
                 '<h2>写真</h2>' +
                 '<span class="mtActorStillsCount"></span>' +
                 '<div class="mtActorStillsNav">' +
@@ -1533,7 +1533,7 @@
                     '<button type="button" class="mtActorStillsNext" aria-label="下一页写真">›</button>' +
                 '</div>' +
             '</div>' +
-            '<div class="mtActorStillsGrid"></div>';
+            '<div class="mtActorStillsGrid padded-left padded-left-page padded-right"></div>';
         var grid = section.querySelector(".mtActorStillsGrid");
         var prev = section.querySelector(".mtActorStillsPrev");
         var next = section.querySelector(".mtActorStillsNext");
