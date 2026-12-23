@@ -116,6 +116,50 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableActorStills { get; set; } = true;
 
 #if __EMBY__
+    [DisplayName("首页美化")]
+    [Description("启用 emby-crx 风格首页美化（横幅、媒体库封面等）。")]
+#endif
+    public bool EnableHomeBeautify { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("首页美化-媒体库悬浮显示库名")]
+    [Description("首页媒体库封面鼠标悬浮时居中显示库名。")]
+#endif
+    public bool EnableHomeBeautifyLibraryTitle { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("详情页美化")]
+    [Description("启用详情页圆角、背景模糊、信息标签等样式优化。")]
+#endif
+    public bool EnableDetailBeautify { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("外置播放器")]
+    [Description("在影片详情页添加 PotPlayer/VLC/MPV 等外置播放器按钮。")]
+#endif
+    public bool EnableExternalPlayer { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("弹幕库")]
+    [Description("在视频播放页加载弹弹 Play 弹幕（已适配 Emby 4.10）。")]
+#endif
+    public bool EnableDanmaku { get; set; } = true;
+
+#if __EMBY__
+    [DisplayName("自定义 CSS")]
+    [Description("个性化管理：在所有页面加载的自定义 CSS。")]
+    [Browsable(false)]
+#endif
+    public string CustomCss { get; set; } = string.Empty;
+
+#if __EMBY__
+    [DisplayName("自定义 JavaScript")]
+    [Description("个性化管理：在所有页面加载的自定义 JavaScript。")]
+    [Browsable(false)]
+#endif
+    public string CustomJs { get; set; } = string.Empty;
+
+#if __EMBY__
     [DisplayName("AVDB 服务地址")]
     [Description("用于演员写真墙的 AVDB 服务地址，例如 http://192.168.2.3:9444。留空则回退 MetaTube 图片。")]
 #endif

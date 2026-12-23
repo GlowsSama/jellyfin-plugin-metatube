@@ -62,6 +62,18 @@
         <EmbeddedResource Include="Configuration\configPage.js"/>
         <None Remove="Web\library-tabs.js"/>
         <EmbeddedResource Include="Web\library-tabs.js"/>
+        <None Remove="Web\enhance.js"/>
+        <EmbeddedResource Include="Web\enhance.js"/>
+        <None Remove="Web\home-beautify.css"/>
+        <EmbeddedResource Include="Web\home-beautify.css"/>
+        <None Remove="Web\home-beautify.js"/>
+        <EmbeddedResource Include="Web\home-beautify.js"/>
+        <None Remove="Web\detail-beautify.css"/>
+        <EmbeddedResource Include="Web\detail-beautify.css"/>
+        <None Remove="Web\external-player.js"/>
+        <EmbeddedResource Include="Web\external-player.js"/>
+        <None Remove="Web\danmaku.js"/>
+        <EmbeddedResource Include="Web\danmaku.js"/>
     </ItemGroup>
 
     <ItemGroup Condition="'$(Configuration)'=='Debug.Emby' or '$(Configuration)'=='Release.Emby' or '$(Configuration)'=='Debug.Emby49' or '$(Configuration)'=='Release.Emby49'">
