@@ -1068,10 +1068,6 @@
             display: flex;
             gap: 10px;
         }
-        .MetaTubeConfigurationPage .metaTubeCodeHint {
-            font-size: 0.8em;
-            opacity: 0.55;
-        }
         .MetaTubeConfigurationPage .metaTubeCodeCard {
             border: 1px solid var(--mt-card-border);
             border-radius: 8px;
@@ -1826,7 +1822,6 @@
                             <input id="chkEnableActorStills" is="emby-checkbox" name="chkEnableActorStills" type="checkbox"/>
                             <span>演员详情显示写真墙</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">在 Emby 演员详情页显示写真图片墙。</div>
                     </div>
                 </div>
 
@@ -1848,7 +1843,6 @@
                         <div class="metaTubeCustomHeader">
                             <h3 class="metaTubeCustomTitle">自定义导航栏标签页</h3>
                         </div>
-                        <div id="libraryTabsScanStatus" class="fieldDescription"></div>
                         <div id="libraryTabsScanList" class="metaTubeLibraryTabsBox"></div>
                         <input type="hidden" id="txtHiddenLibraryTabs" value="[]"/>
                     </div>
@@ -1888,7 +1882,6 @@
                 <div class="verticalSection">
                     <div class="metaTubeCodeHeader">
                         <h2 class="sectionTitle">自定义代码</h2>
-                        <span class="metaTubeCodeHint">仅当前账号生效</span>
                     </div>
                     <div class="metaTubeCodeCard">
                         <div class="metaTubeCodeBlock">
@@ -4710,11 +4703,6 @@
             });
             if (extra.length) {
                 groups.push({ id: "", name: "其他", tabs: extra });
-            }
-            if (status) {
-                status.textContent = groups.length
-                    ? ("已读取 " + libraries.length + " 个媒体库、" + allTabs.length + " 个标签页，点击 × 隐藏")
-                    : "未读取到媒体库标签页";
             }
             host.innerHTML = groups.map(function (group) {
                 var chips = group.tabs.map(function (name) {
