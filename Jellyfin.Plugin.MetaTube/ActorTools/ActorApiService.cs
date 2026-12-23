@@ -8,6 +8,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Services;
+using Jellyfin.Plugin.MetaTube.Configuration;
 
 namespace Jellyfin.Plugin.MetaTube.ActorTools;
 
@@ -836,7 +837,9 @@ public class ActorApiService : IService, IRequiresRequest
                 return new { error = "user not found" };
             }
 
-            var includeActorTab = Plugin.Instance?.Configuration?.EnableLibraryActorTab != false;
+            var configuration = Plugin.Instance?.Configuration;
+            var includeActorTab = ResolveUserBool(configuration, request?.UserId, "EnableLibraryActorTab",
+                configuration != null && configuration.EnableLibraryActorTab);
             var folders = GetVisibleLibraryFolders(libraryManager, user);
             var libraries = new List<object>();
             var allTabs = new List<string>();
@@ -1646,6 +1649,31 @@ public class ActorApiService : IService, IRequiresRequest
         {
             return new { error = exception.Message };
         }
+    }
+
+    private static bool ResolveUserBool(PluginConfiguration configuration, string userId, string key, bool fallback)
+    {
+        if (configuration == null || string.IsNullOrWhiteSpace(userId) ||
+            string.IsNullOrWhiteSpace(configuration.UserEnhanceSettings))
+        {
+            return fallback;
+        }
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(configuration.UserEnhanceSettings);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty(userId, out var user) &&
+                user.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                user.TryGetProperty(key, out var value) &&
+                (value.ValueKind == System.Text.Json.JsonValueKind.True || value.ValueKind == System.Text.Json.JsonValueKind.False))
+            {
+                return value.GetBoolean();
+            }
+        }
+        catch
+        {
+        }
+        return fallback;
     }
 
     private static void SaveConfiguration()

@@ -2336,6 +2336,26 @@ define([], function () {
             }
         }
 
+        function metaTubeUserBool(userEnhance, config, key, fallback) {
+            if (userEnhance && typeof userEnhance[key] === "boolean") {
+                return userEnhance[key];
+            }
+            if (config && typeof config[key] === "boolean") {
+                return config[key];
+            }
+            return fallback === true;
+        }
+
+        function metaTubeUserRaw(userEnhance, config, key, fallback) {
+            if (userEnhance && Object.prototype.hasOwnProperty.call(userEnhance, key) && userEnhance[key] !== undefined && userEnhance[key] !== null) {
+                return userEnhance[key];
+            }
+            if (config && config[key] !== undefined && config[key] !== null) {
+                return config[key];
+            }
+            return fallback;
+        }
+
         function metaTubeCustomState(page) {
             if (!page.__mtCustomEntries) {
                 page.__mtCustomEntries = { js: [], css: [] };
@@ -2705,24 +2725,24 @@ define([], function () {
             }
         }
 
-        function metaTubeLoadCustomManager(page, config) {
+        function metaTubeLoadCustomManager(page, config, userEnhance) {
             var state = metaTubeCustomState(page);
-            state.js = metaTubeParseJson(config.CustomJsEntries, []);
-            if (!state.js.length && config.CustomJs) {
+            state.js = metaTubeParseJson(metaTubeUserRaw(userEnhance, config, "CustomJsEntries", ""), []);
+            if (!state.js.length && metaTubeUserRaw(userEnhance, config, "CustomJs", "")) {
                 state.js = [{
                     name: "自定义 JavaScript",
                     description: "",
-                    content: config.CustomJs,
+                    content: metaTubeUserRaw(userEnhance, config, "CustomJs", ""),
                     state: "on",
                     date: ""
                 }];
             }
-            state.css = metaTubeParseJson(config.CustomCssEntries, []);
-            if (!state.css.length && config.CustomCss) {
+            state.css = metaTubeParseJson(metaTubeUserRaw(userEnhance, config, "CustomCssEntries", ""), []);
+            if (!state.css.length && metaTubeUserRaw(userEnhance, config, "CustomCss", "")) {
                 state.css = [{
                     name: "自定义 CSS",
                     description: "",
-                    content: config.CustomCss,
+                    content: metaTubeUserRaw(userEnhance, config, "CustomCss", ""),
                     state: "on",
                     date: ""
                 }];
@@ -2731,7 +2751,7 @@ define([], function () {
             metaTubeSyncCustomInputs(page);
             metaTubeRenderCustomList(page, "js");
             metaTubeRenderCustomList(page, "css");
-            metaTubeRenderExternalPlayers(page, config.ExternalPlayerButtons || "");
+            metaTubeRenderExternalPlayers(page, metaTubeUserRaw(userEnhance, config, "ExternalPlayerButtons", "") || "");
         }
 
         window.metaTubeInitPage = function (page) {
@@ -2748,15 +2768,6 @@ define([], function () {
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
                 $('#txtAvdbApiBaseUrl', page).val(config.AvdbApiBaseUrl || '').change();
                 $('#txtAvdbApiKey', page).val(config.AvdbApiKey || '').change();
-                metaTubeSetChecked(page, '#chkEnableHomeBeautify', config.EnableHomeBeautify === true);
-                metaTubeSetChecked(page, '#chkEnableHomeBeautifyLibraryTitle', config.EnableHomeBeautifyLibraryTitle === true);
-                metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify === true);
-                metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer === true);
-                metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku === true);
-                metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab === true);
-                metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs === true);
-                metaTubeLoadCustomManager(page, config);
-                metaTubeLoadLibraryTabScan(page);
                 var currentUserId = "";
                 try {
                     currentUserId = (window.ApiClient && ApiClient.getCurrentUserId) ? ApiClient.getCurrentUserId() : "";
@@ -2769,6 +2780,15 @@ define([], function () {
                 var userEnhance = currentUserId && userEnhanceMap[currentUserId] ? userEnhanceMap[currentUserId] : null;
                 page.__mtUserId = currentUserId;
                 page.__mtUserEnhanceMap = userEnhanceMap;
+                metaTubeSetChecked(page, '#chkEnableHomeBeautify', metaTubeUserBool(userEnhance, config, 'EnableHomeBeautify', false));
+                metaTubeSetChecked(page, '#chkEnableHomeBeautifyLibraryTitle', metaTubeUserBool(userEnhance, config, 'EnableHomeBeautifyLibraryTitle', false));
+                metaTubeSetChecked(page, '#chkEnableDetailBeautify', metaTubeUserBool(userEnhance, config, 'EnableDetailBeautify', false));
+                metaTubeSetChecked(page, '#chkEnableExternalPlayer', metaTubeUserBool(userEnhance, config, 'EnableExternalPlayer', false));
+                metaTubeSetChecked(page, '#chkEnableDanmaku', metaTubeUserBool(userEnhance, config, 'EnableDanmaku', false));
+                metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
+                metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
+                metaTubeLoadCustomManager(page, config, userEnhance);
+                metaTubeLoadLibraryTabScan(page);
                 var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
                 if ($('#selectActorWallSort', page).length) {
                     $('#selectActorWallSort', page).val(actorWallSort);
@@ -2781,10 +2801,8 @@ define([], function () {
                 if (hiddenLibraryInput) {
                     hiddenLibraryInput.value = JSON.stringify(hiddenLibraryTabs);
                 }
-                metaTubeSetChecked(page, '#chkEnableActorWall',
-                    userEnhance && typeof userEnhance.EnableActorWall === "boolean" ? userEnhance.EnableActorWall : config.EnableActorWall === true);
-                metaTubeSetChecked(page, '#chkEnableActorStills',
-                    userEnhance && typeof userEnhance.EnableActorStills === "boolean" ? userEnhance.EnableActorStills : config.EnableActorStills === true);
+                metaTubeSetChecked(page, '#chkEnableActorWall', metaTubeUserBool(userEnhance, config, 'EnableActorWall', false));
+                metaTubeSetChecked(page, '#chkEnableActorStills', metaTubeUserBool(userEnhance, config, 'EnableActorStills', false));
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -3260,39 +3278,36 @@ define([], function () {
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
                 config.AvdbApiBaseUrl = ($('#txtAvdbApiBaseUrl', form).val() || '').trim().replace(/\/+$/, '');
                 config.AvdbApiKey = ($('#txtAvdbApiKey', form).val() || '').trim();
-                if ($('#chkEnableHomeBeautify', form).length) {
-                    config.EnableHomeBeautify = $('#chkEnableHomeBeautify', form).prop('checked');
-                    config.EnableHomeBeautifyLibraryTitle = $('#chkEnableHomeBeautifyLibraryTitle', form).prop('checked');
-                    config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
-                    config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
-                    config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
-                    config.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
-                    config.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
-                }
                 var pageEl = form.closest ? form.closest('.MetaTubeConfigurationPage') : null;
-                if (pageEl && pageEl.__mtCustomEntries) {
-                    config.CustomJsEntries = JSON.stringify(pageEl.__mtCustomEntries.js || []);
-                    config.CustomCssEntries = JSON.stringify(pageEl.__mtCustomEntries.css || []);
-                    config.CustomJs = "";
-                    config.CustomCss = "";
-                }
-                if (form.querySelector('#externalPlayerList')) {
-                    var allExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer')).map(function (el) { return el.value; });
-                    var checkedExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer:checked')).map(function (el) { return el.value; });
-                    config.ExternalPlayerButtons = checkedExt.length === allExt.length ? "" : (checkedExt.length === 0 ? "__none__" : checkedExt.join(","));
-                }
                 if (pageEl && $('#chkEnableActorWall', form).length) {
                     var userId = pageEl.__mtUserId || (window.ApiClient && ApiClient.getCurrentUserId ? ApiClient.getCurrentUserId() : "");
-                    var userMap = pageEl.__mtUserEnhanceMap || metaTubeParseJson(config.UserEnhanceSettings, {});
+                    var userMap = metaTubeParseJson(config.UserEnhanceSettings, {});
                     if (!userMap || typeof userMap !== "object") {
                         userMap = {};
                     }
-                    userMap[userId] = {
-                        EnableActorWall: $('#chkEnableActorWall', form).prop('checked'),
-                        EnableActorStills: $('#chkEnableActorStills', form).prop('checked'),
-                        ActorWallSort: $('#selectActorWallSort', form).val() || "random",
-                        HiddenLibraryTabs: Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : []
-                    };
+                    var existingUser = userMap[userId] && typeof userMap[userId] === "object" ? userMap[userId] : {};
+                    var userSettings = Object.assign({}, existingUser);
+                    userSettings.EnableHomeBeautify = $('#chkEnableHomeBeautify', form).prop('checked');
+                    userSettings.EnableHomeBeautifyLibraryTitle = $('#chkEnableHomeBeautifyLibraryTitle', form).prop('checked');
+                    userSettings.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
+                    userSettings.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
+                    userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
+                    userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
+                    userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
+                    userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
+                    userSettings.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
+                    userSettings.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
+                    userSettings.HiddenLibraryTabs = Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : [];
+                    if (form.querySelector('#externalPlayerList')) {
+                        var allExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer')).map(function (el) { return el.value; });
+                        var checkedExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer:checked')).map(function (el) { return el.value; });
+                        userSettings.ExternalPlayerButtons = checkedExt.length === allExt.length ? "" : (checkedExt.length === 0 ? "__none__" : checkedExt.join(","));
+                    }
+                    if (pageEl && pageEl.__mtCustomEntries) {
+                        userSettings.CustomJsEntries = JSON.stringify(pageEl.__mtCustomEntries.js || []);
+                        userSettings.CustomCssEntries = JSON.stringify(pageEl.__mtCustomEntries.css || []);
+                    }
+                    userMap[userId] = userSettings;
                     config.UserEnhanceSettings = JSON.stringify(userMap);
                 }
                 if ($('#chkEnableCollections', form).length) {
