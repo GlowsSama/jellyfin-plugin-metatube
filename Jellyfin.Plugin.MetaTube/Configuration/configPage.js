@@ -2457,13 +2457,19 @@ define([], function () {
         }
 
         function metaTubeRenderCustomList(page, type) {
-            var host = page.querySelector(type === "css" ? "#customCssList" : "#customJsList");
+            var isCss = type === "css";
+            var host = page.querySelector(isCss ? "#customCssList" : "#customJsList");
             if (!host) {
                 return;
             }
             var list = metaTubeCustomList(page, type);
+            var countEl = page.querySelector(isCss ? "#customCssCount" : "#customJsCount");
+            if (countEl) {
+                countEl.textContent = list.length + " 项";
+            }
             if (!list.length) {
-                host.innerHTML = '<div class="metaTubeCustomEmpty">暂无项目</div>';
+                host.innerHTML = '<div class="metaTubeCustomEmpty">' +
+                    (isCss ? "暂无 CSS 样式" : "暂无 JavaScript 脚本") + '</div>';
                 return;
             }
             host.innerHTML = list.map(function (item, index) {
@@ -2471,7 +2477,7 @@ define([], function () {
                 return '<div class="metaTubeCustomItem" data-index="' + index + '">' +
                     '<input type="checkbox" class="metaTubeCustomCheck"' + (enabled ? " checked" : "") + ' title="启用"/>' +
                     '<div class="metaTubeCustomInfo">' +
-                    '<div class="metaTubeCustomName">' + metaTubeCustomEsc(item.name || "未命名项目") + "</div>" +
+                    '<div class="metaTubeCustomName">' + metaTubeCustomEsc(item.name || (isCss ? "未命名样式" : "未命名脚本")) + "</div>" +
                     (item.description ? '<div class="metaTubeCustomDesc">' + metaTubeCustomEsc(item.description) + "</div>" : "") +
                     '<div class="metaTubeCustomDate">' + metaTubeCustomEsc(item.date || "") + "</div>" +
                     "</div>" +
@@ -2514,7 +2520,7 @@ define([], function () {
             host.setAttribute("data-type", type);
             host.setAttribute("data-index", String(index));
             host.querySelector(".metaTubeCustomModalTitle").textContent =
-                (item ? "编辑" : "新建") + (type === "css" ? " CSS" : " JavaScript") + " 项目";
+                (item ? "编辑" : "新建") + (type === "css" ? " CSS 样式" : " JavaScript 脚本");
             host.querySelector(".metaTubeCustomNameInput").value = item ? (item.name || "") : "";
             host.querySelector(".metaTubeCustomDescInput").value = item ? (item.description || "") : "";
             host.querySelector(".metaTubeCustomEnabledInput").checked = item ? item.state !== "off" : true;
@@ -2543,7 +2549,7 @@ define([], function () {
             var type = host.getAttribute("data-type") === "css" ? "css" : "js";
             var index = parseInt(host.getAttribute("data-index") || "-1", 10);
             var list = metaTubeCustomList(page, type);
-            var name = (host.querySelector(".metaTubeCustomNameInput").value || "").trim() || "未命名项目";
+            var name = (host.querySelector(".metaTubeCustomNameInput").value || "").trim() || (type === "css" ? "未命名样式" : "未命名脚本");
             var description = (host.querySelector(".metaTubeCustomDescInput").value || "").trim();
             var content = host.querySelector(".metaTubeCustomContentInput").value || "";
             var enabled = host.querySelector(".metaTubeCustomEnabledInput").checked;
@@ -2657,7 +2663,7 @@ define([], function () {
                         metaTubeOpenCustomModal(page, type, index);
                     } else if (index >= 0) {
                         var item = list[index];
-                        if (window.confirm("删除项目「" + ((item && item.name) || "") + "」？")) {
+                        if (window.confirm("删除" + (type === "css" ? "样式" : "脚本") + "「" + ((item && item.name) || "") + "」？")) {
                             list.splice(index, 1);
                             metaTubeSyncCustomInputs(page);
                             metaTubeRenderCustomList(page, type);

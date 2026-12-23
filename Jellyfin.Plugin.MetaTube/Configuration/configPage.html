@@ -1063,6 +1063,48 @@
             font-weight: 600;
             margin: 0;
         }
+        .MetaTubeConfigurationPage .metaTubeCodeHeader {
+            align-items: center;
+            display: flex;
+            gap: 10px;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeHint {
+            font-size: 0.8em;
+            opacity: 0.55;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeCard {
+            border: 1px solid var(--mt-card-border);
+            border-radius: 8px;
+            margin-top: 8px;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock {
+            padding: 12px 14px;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock + .metaTubeCodeBlock {
+            border-top: 1px solid var(--mt-card-border);
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock .metaTubeCustomHeader {
+            margin: 0 0 6px;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock .metaTubeCustomAdd {
+            margin-left: auto;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeCount {
+            font-size: 0.78em;
+            font-weight: 400;
+            margin-left: 7px;
+            opacity: 0.6;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock .metaTubeCustomList {
+            border-top: 1px solid var(--mt-card-border);
+            margin-top: 6px;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock .metaTubeCustomItem:last-child {
+            border-bottom: 0;
+        }
+        .MetaTubeConfigurationPage .metaTubeCodeBlock .metaTubeCustomEmpty {
+            padding: 10px 2px 2px;
+        }
         .MetaTubeConfigurationPage .metaTubeCustomAdd {
             background: rgba(128, 128, 128, 0.18);
             border: 0;
@@ -1844,17 +1886,26 @@
                 </div>
 
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">个性化管理</h2>
-                    <div class="metaTubeCustomHeader">
-                        <h3 class="metaTubeCustomTitle">自定义 JavaScript</h3>
-                        <button type="button" class="metaTubeCustomAdd" id="btnCustomJsAdd">＋ 添加</button>
+                    <div class="metaTubeCodeHeader">
+                        <h2 class="sectionTitle">自定义代码</h2>
+                        <span class="metaTubeCodeHint">仅当前账号生效</span>
                     </div>
-                    <div id="customJsList" class="metaTubeCustomList"></div>
-                    <div class="metaTubeCustomHeader">
-                        <h3 class="metaTubeCustomTitle">自定义 CSS</h3>
-                        <button type="button" class="metaTubeCustomAdd" id="btnCustomCssAdd">＋ 添加</button>
+                    <div class="metaTubeCodeCard">
+                        <div class="metaTubeCodeBlock">
+                            <div class="metaTubeCustomHeader">
+                                <h3 class="metaTubeCustomTitle">JavaScript 脚本<span class="metaTubeCodeCount" id="customJsCount">0 项</span></h3>
+                                <button type="button" class="metaTubeCustomAdd" id="btnCustomJsAdd">＋ 添加脚本</button>
+                            </div>
+                            <div id="customJsList" class="metaTubeCustomList"></div>
+                        </div>
+                        <div class="metaTubeCodeBlock">
+                            <div class="metaTubeCustomHeader">
+                                <h3 class="metaTubeCustomTitle">CSS 样式<span class="metaTubeCodeCount" id="customCssCount">0 项</span></h3>
+                                <button type="button" class="metaTubeCustomAdd" id="btnCustomCssAdd">＋ 添加样式</button>
+                            </div>
+                            <div id="customCssList" class="metaTubeCustomList"></div>
+                        </div>
                     </div>
-                    <div id="customCssList" class="metaTubeCustomList"></div>
                     <input type="hidden" id="txtCustomJsEntries" value=""/>
                     <input type="hidden" id="txtCustomCssEntries" value=""/>
                 </div>
@@ -4355,13 +4406,19 @@
         }
 
         function metaTubeRenderCustomList(page, type) {
-            var host = page.querySelector(type === "css" ? "#customCssList" : "#customJsList");
+            var isCss = type === "css";
+            var host = page.querySelector(isCss ? "#customCssList" : "#customJsList");
             if (!host) {
                 return;
             }
             var list = metaTubeCustomList(page, type);
+            var countEl = page.querySelector(isCss ? "#customCssCount" : "#customJsCount");
+            if (countEl) {
+                countEl.textContent = list.length + " 项";
+            }
             if (!list.length) {
-                host.innerHTML = '<div class="metaTubeCustomEmpty">暂无项目</div>';
+                host.innerHTML = '<div class="metaTubeCustomEmpty">' +
+                    (isCss ? "暂无 CSS 样式" : "暂无 JavaScript 脚本") + '</div>';
                 return;
             }
             host.innerHTML = list.map(function (item, index) {
@@ -4369,7 +4426,7 @@
                 return '<div class="metaTubeCustomItem" data-index="' + index + '">' +
                     '<input type="checkbox" class="metaTubeCustomCheck"' + (enabled ? " checked" : "") + ' title="启用"/>' +
                     '<div class="metaTubeCustomInfo">' +
-                    '<div class="metaTubeCustomName">' + metaTubeCustomEsc(item.name || "未命名项目") + "</div>" +
+                    '<div class="metaTubeCustomName">' + metaTubeCustomEsc(item.name || (isCss ? "未命名样式" : "未命名脚本")) + "</div>" +
                     (item.description ? '<div class="metaTubeCustomDesc">' + metaTubeCustomEsc(item.description) + "</div>" : "") +
                     '<div class="metaTubeCustomDate">' + metaTubeCustomEsc(item.date || "") + "</div>" +
                     "</div>" +
@@ -4412,7 +4469,7 @@
             host.setAttribute("data-type", type);
             host.setAttribute("data-index", String(index));
             host.querySelector(".metaTubeCustomModalTitle").textContent =
-                (item ? "编辑" : "新建") + (type === "css" ? " CSS" : " JavaScript") + " 项目";
+                (item ? "编辑" : "新建") + (type === "css" ? " CSS 样式" : " JavaScript 脚本");
             host.querySelector(".metaTubeCustomNameInput").value = item ? (item.name || "") : "";
             host.querySelector(".metaTubeCustomDescInput").value = item ? (item.description || "") : "";
             host.querySelector(".metaTubeCustomEnabledInput").checked = item ? item.state !== "off" : true;
@@ -4441,7 +4498,7 @@
             var type = host.getAttribute("data-type") === "css" ? "css" : "js";
             var index = parseInt(host.getAttribute("data-index") || "-1", 10);
             var list = metaTubeCustomList(page, type);
-            var name = (host.querySelector(".metaTubeCustomNameInput").value || "").trim() || "未命名项目";
+            var name = (host.querySelector(".metaTubeCustomNameInput").value || "").trim() || (type === "css" ? "未命名样式" : "未命名脚本");
             var description = (host.querySelector(".metaTubeCustomDescInput").value || "").trim();
             var content = host.querySelector(".metaTubeCustomContentInput").value || "";
             var enabled = host.querySelector(".metaTubeCustomEnabledInput").checked;
@@ -4555,7 +4612,7 @@
                         metaTubeOpenCustomModal(page, type, index);
                     } else if (index >= 0) {
                         var item = list[index];
-                        if (window.confirm("删除项目「" + ((item && item.name) || "") + "」？")) {
+                        if (window.confirm("删除" + (type === "css" ? "样式" : "脚本") + "「" + ((item && item.name) || "") + "」？")) {
                             list.splice(index, 1);
                             metaTubeSyncCustomInputs(page);
                             metaTubeRenderCustomList(page, type);
