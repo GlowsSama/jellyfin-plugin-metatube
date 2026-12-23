@@ -28,6 +28,7 @@ public static class WebAssetInstaller
             var version = assembly.GetName().Version?.ToString() ?? "0";
             var assets = new Dictionary<string, string>
             {
+                { "Web.jquery.js", "metatube-jquery.js" },
                 { "Web.library-tabs.js", "metatube-library-tabs.js" },
                 { "Web.enhance.js", "metatube-enhance.js" },
                 { "Web.home-beautify.css", "metatube-home-beautify.css" },
@@ -78,8 +79,9 @@ public static class WebAssetInstaller
             html = Regex.Replace(html, "<script[^>]*emby-crx/[^>]*>\\s*</script>\\s*", string.Empty, RegexOptions.IgnoreCase);
             html = Regex.Replace(html, "<script[^>]*danmaku\\.min\\.js[^>]*>\\s*</script>\\s*", string.Empty, RegexOptions.IgnoreCase);
 
-            var updated = UpsertScriptTag(html, "metatube-library-tabs.js", version);
-            updated = UpsertScriptTag(updated, "metatube-enhance.js", version);
+            var updated = EnsureScriptTags(html,
+                new[] { "metatube-jquery.js", "metatube-library-tabs.js", "metatube-enhance.js" },
+                version);
 
             if (!string.Equals(updated, html, StringComparison.Ordinal))
             {
@@ -92,16 +94,20 @@ public static class WebAssetInstaller
             log?.Invoke("Install library tabs web asset failed: " + exception.Message);
         }
     }
-    private static string UpsertScriptTag(string html, string fileName, string version)
+    private static string EnsureScriptTags(string html, string[] fileNames, string version)
     {
-        var tag = "<script src=\"" + fileName + "?v=" + version + "\"></script>";
-        var pattern = new Regex("<script[^>]*" + Regex.Escape(fileName) + "[^>]*>\\s*</script>", RegexOptions.IgnoreCase);
-        if (pattern.IsMatch(html))
+        foreach (var fileName in fileNames)
         {
-            return pattern.Replace(html, tag);
+            var pattern = new Regex("<script[^>]*" + Regex.Escape(fileName) + "[^>]*>\\s*</script>\\s*", RegexOptions.IgnoreCase);
+            html = pattern.Replace(html, string.Empty);
+        }
+        var tags = new StringBuilder();
+        foreach (var fileName in fileNames)
+        {
+            tags.Append("<script src=\"").Append(fileName).Append("?v=").Append(version).Append("\"></script>\n");
         }
         var idx = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-        return idx >= 0 ? html.Insert(idx, tag + "\n") : html + "\n" + tag;
+        return idx >= 0 ? html.Insert(idx, tags.ToString()) : html + "\n" + tags;
     }
 
 }
