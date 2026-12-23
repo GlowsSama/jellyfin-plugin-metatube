@@ -1044,7 +1044,6 @@
                         <button type="button" class="metaTubeDockTab" data-tab="tag">流派</button>
                         <button type="button" class="metaTubeDockTab" data-tab="favorite">收藏</button>
                         <button type="button" class="metaTubeDockTab" data-tab="enhance">增强</button>
-                        <button type="button" class="metaTubeDockTab" data-tab="translate">翻译</button>
                         <button type="button" class="metaTubeDockTab" data-tab="about">关于</button>
                     </nav>
                 </div>
@@ -1081,6 +1080,31 @@
                     </div>
                     -->
 
+                </div>
+
+
+                <div class="verticalSection">
+                    <h2>AI 设置</h2>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtOpenAiApiKey">API 密钥：</label>
+                            <input id="txtOpenAiApiKey" is="emby-input" name="txtOpenAiApiKey" type="text"/>
+                            <div class="fieldDescription"></div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtOpenAiApiUrl">API 地址：</label>
+                            <input id="txtOpenAiApiUrl" is="emby-input" name="txtOpenAiApiUrl" type="text"/>
+                            <div class="fieldDescription">第三方模型服务的 API 地址。（可选）</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="txtOpenAiModel">模型：</label>
+                            <input id="txtOpenAiModel" is="emby-input" name="txtOpenAiModel" type="text"/>
+                            <div class="fieldDescription">第三方模型服务的模型名称。（可选）</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtOpenAiPrompt">自定义提示词：</label>
+                            <textarea class="emby-input" id="txtOpenAiPrompt" is="emby-input" name="txtOpenAiPrompt" rows="8"></textarea>
+                            <div class="fieldDescription">用于翻译的自定义系统提示词。留空时使用服务器默认提示词。</div>
+                        </div>
                 </div>
 
                 </div>
@@ -1432,8 +1456,6 @@
                         <div class="fieldDescription">访问 AVDB 演员写真索引的 API Key；可在 AVDB / Magic Tools 配置中获取。</div>
                     </div>
                 </div>
-                </div>
-                <div class="metaTubeTabPanel" data-tab="translate">
                 <div class="verticalSection">
                     <h2 class="sectionTitle">翻译</h2>
 
@@ -1499,32 +1521,9 @@
                             </div>
                         </div>
 
-                        <div class="selectTranslationEngineOpenAi">
-                            <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtOpenAiApiKey">API 密钥：</label>
-                                <input id="txtOpenAiApiKey" is="emby-input" name="txtOpenAiApiKey" type="text"/>
-                                <div class="fieldDescription"></div>
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtOpenAiApiUrl">API 地址：</label>
-                                <input id="txtOpenAiApiUrl" is="emby-input" name="txtOpenAiApiUrl" type="text"/>
-                                <div class="fieldDescription">第三方模型服务的 API 地址。（可选）</div>
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="txtOpenAiModel">模型：</label>
-                                <input id="txtOpenAiModel" is="emby-input" name="txtOpenAiModel" type="text"/>
-                                <div class="fieldDescription">第三方模型服务的模型名称。（可选）</div>
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtOpenAiPrompt">自定义提示词：</label>
-                                <textarea class="emby-input" id="txtOpenAiPrompt" is="emby-input" name="txtOpenAiPrompt" rows="8"></textarea>
-                                <div class="fieldDescription">用于翻译的自定义系统提示词。留空时使用服务器默认提示词。</div>
-                            </div>
                         </div>
                     </div>
                 </div>
-
-                <!-- Temporarily hidden until substitution configuration is ready. -->
                 </div>
 
                 <div class="metaTubeTabPanel" data-tab="about">
