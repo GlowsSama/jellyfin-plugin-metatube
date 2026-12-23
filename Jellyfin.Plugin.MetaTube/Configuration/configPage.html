@@ -1193,41 +1193,55 @@
             opacity: 1;
         }
 
+        .MetaTubeConfigurationPage .metaTubeLibraryTabsBox {
+            border: 1px solid rgba(128, 128, 128, 0.45);
+            border-radius: 6px;
+            margin-top: 8px;
+            max-height: 16em;
+            overflow-y: auto;
+            padding: 2px 12px;
+        }
+        .MetaTubeConfigurationPage .metaTubeLibraryTabsBox:empty {
+            display: none;
+        }
         .MetaTubeConfigurationPage .metaTubeLibraryTabGroup {
-            align-items: start;
+            align-items: center;
             border-bottom: 1px solid var(--mt-card-border);
             display: grid;
-            gap: 4px 14px;
-            grid-template-columns: minmax(9em, 13em) 1fr;
-            padding: 9px 0;
+            gap: 6px 10px;
+            grid-template-columns: minmax(6em, 12em) minmax(0, 1fr);
+            padding: 7px 0;
         }
         .MetaTubeConfigurationPage .metaTubeLibraryTabGroup:last-child {
             border-bottom: 0;
         }
         .MetaTubeConfigurationPage .metaTubeLibraryTabGroupName {
-            font-size: 0.9em;
+            font-size: 0.84em;
             font-weight: 600;
-            overflow-wrap: anywhere;
-            padding-top: 4px;
-        }
-        @media (max-width: 640px) {
-            .MetaTubeConfigurationPage .metaTubeLibraryTabGroup {
-                grid-template-columns: 1fr;
-            }
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .MetaTubeConfigurationPage .metaTubeScannedTabs {
             display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
+            flex-wrap: nowrap;
+            gap: 4px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .MetaTubeConfigurationPage .metaTubeScannedTabs::-webkit-scrollbar {
+            display: none;
         }
         .MetaTubeConfigurationPage .metaTubeScannedTab {
             align-items: center;
             border: 1px solid var(--mt-card-border);
             border-radius: 999px;
             display: inline-flex;
-            font-size: 0.88em;
-            gap: 5px;
-            padding: 4px 6px 4px 12px;
+            flex: 0 0 auto;
+            font-size: 0.8em;
+            gap: 2px;
+            padding: 2px 4px 2px 8px;
+            white-space: nowrap;
         }
         .MetaTubeConfigurationPage .metaTubeScannedTab.isHidden {
             opacity: 0.45;
@@ -1239,8 +1253,8 @@
             border-radius: 999px;
             color: inherit;
             cursor: pointer;
-            font-size: 0.95em;
-            padding: 2px 7px;
+            font-size: 0.9em;
+            padding: 1px 5px;
         }
         .MetaTubeConfigurationPage .metaTubeScannedTabBtn:hover {
             background: rgba(128, 128, 128, 0.2);
@@ -1793,7 +1807,7 @@
                             <h3 class="metaTubeCustomTitle">自定义导航栏标签页</h3>
                         </div>
                         <div id="libraryTabsScanStatus" class="fieldDescription"></div>
-                        <div id="libraryTabsScanList" class="metaTubeScannedTabs"></div>
+                        <div id="libraryTabsScanList" class="metaTubeLibraryTabsBox"></div>
                         <input type="hidden" id="txtHiddenLibraryTabs" value="[]"/>
                     </div>
                 </div>
