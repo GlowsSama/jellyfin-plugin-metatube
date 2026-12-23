@@ -216,14 +216,13 @@
     }
 
     function whenApiReady(callback) {
-        var started = Date.now();
         (function check() {
             var token = getToken();
-            if (token || Date.now() - started > 20000) {
+            if (token) {
                 callback(token);
                 return;
             }
-            setTimeout(check, 120);
+            setTimeout(check, 300);
         })();
     }
 

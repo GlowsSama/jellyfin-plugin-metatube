@@ -95,12 +95,20 @@ class Home {
 			items: undefined,
 			item: new Map(),
 		};
-		this.itemQuery = { ImageTypes: "Backdrop", EnableImageTypes: "Logo,Backdrop", IncludeItemTypes: "Movie,Series", SortBy: "ProductionYear, PremiereDate, SortName", Recursive: true, ImageTypeLimit: 1, Limit: 10, Fields: "ProductionYear", SortOrder: "Descending", EnableUserData: false, EnableTotalRecordCount: false };
+		this.itemQuery = { ImageTypes: "Backdrop", EnableImageTypes: "Logo,Backdrop", IncludeItemTypes: "Movie,Series", SortBy: "ProductionYear,PremiereDate,SortName", Recursive: true, ImageTypeLimit: 1, Limit: 10, Fields: "ProductionYear", SortOrder: "Descending", EnableUserData: false, EnableTotalRecordCount: false };
 		this.coverOptions = { type: "Backdrop", maxWidth: 3000 };
 		this.logoOptions = { type: "Logo", maxWidth: 3000 };
 		this.initStart = false;
 		setInterval(() => {
 			if (window.location.href.indexOf("!/home") != -1) {
+				if ($(".view:not(.hide) .section0").length == 0) {
+					var $firstSection = $(".view:not(.hide) .homeSectionsContainer .verticalSection:not(.hide)").filter(function () {
+						return $(this).find(".card").length > 0;
+					}).first();
+					if ($firstSection.length) {
+						$firstSection.addClass("section0");
+					}
+				}
 				if ($(".view:not(.hide) .misty-banner").length == 0 && $(".misty-loading").length == 0) {
 					this.initStart = false;
 					this.initLoading();
@@ -214,7 +222,12 @@ class Home {
 			</div>
 		</div>
 		`;
-		$(".view:not(.hide) .homeSectionsContainer").prepend(banner);
+		const $bannerContainer = $(".view:not(.hide) .homeSectionsContainer .scrollSlider.sections").first();
+		if ($bannerContainer.length) {
+			$bannerContainer.prepend(banner);
+		} else {
+			$(".view:not(.hide) .homeSectionsContainer").prepend(banner);
+		}
 		// $(".view:not(.hide) .section0").detach().appendTo(".view:not(.hide) .misty-banner-library");
 
 		// 插入数据
