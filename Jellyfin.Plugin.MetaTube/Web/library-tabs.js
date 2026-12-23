@@ -452,6 +452,9 @@
         if (value === "演员" || value === "actors" || value === "actor") {
             return "演员";
         }
+        if (value === "收藏" || value === "收藏夹" || value === "favorites" || value === "favourites" || value === "favorite" || value === "favourite") {
+            return "收藏夹";
+        }
         return value;
     }
 
@@ -2061,6 +2064,12 @@
         }
     }
 
+    function getActiveLibraryPage() {
+        return Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
+            return !page.classList.contains("hide") && page.querySelector(".tabContent");
+        })[0] || null;
+    }
+
     function ensure() {
         if (!window.ApiClient || !getToken() || !getUserId()) {
             return;
@@ -2077,9 +2086,7 @@
         var config = state.configData || {};
         var showActorTab = userEnhanceSetting(config, "EnableLibraryActorTab", false) === true;
         var showGenreTagTabs = userEnhanceSetting(config, "EnableLibraryGenreTagTabs", false) === true;
-        var activePage = Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
-            return !page.classList.contains("hide") && page.querySelector(".tabContent");
-        })[0];
+        var activePage = getActiveLibraryPage();
         if (!activePage) {
             return;
         }
@@ -2206,7 +2213,11 @@
             return;
         }
         var tabLabel = canonicalTabLabel(btn.textContent);
-        if (tabLabel === "流派" && clickGenreTagTabs) {
+        var clickPage = getActiveLibraryPage();
+        var clickSlider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        var canUseGenrePanel = clickGenreTagTabs && state.page === clickPage && clickPage &&
+            clickPage.querySelector(".metaTubeLibGenrePanel") && clickSlider && findGenreButton(clickSlider);
+        if (tabLabel === "流派" && canUseGenrePanel) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -2214,7 +2225,9 @@
             activateCustomTab("genres");
             return;
         }
-        if (tabLabel === "标签" && clickGenreTagTabs) {
+        var canUseTagPanel = clickGenreTagTabs && state.page === clickPage && clickPage &&
+            clickPage.querySelector(".metaTubeLibTagPanel") && clickSlider && findTabButton(clickSlider, "标签");
+        if (tabLabel === "标签" && canUseTagPanel) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
