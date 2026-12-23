@@ -106,6 +106,7 @@ internal sealed class ActorEntry
     public int Plays { get; set; }
     public bool HasImage { get; set; }
     public string ImageTag { get; set; } = string.Empty;
+    public long Updated { get; set; }
 }
 
 internal sealed class GenreEntry
@@ -256,6 +257,19 @@ public class ActorApiService : IService, IRequiresRequest
             {
                 ordered = filtered
                     .OrderByDescending(a => a.Plays)
+                    .ThenByDescending(a => a.Count)
+                    .ThenBy(a => a.Name, nameComparer);
+            }
+            else if (sort == "random")
+            {
+                ordered = filtered
+                    .OrderBy(a => StableHash(a.Name))
+                    .ThenBy(a => a.Name, nameComparer);
+            }
+            else if (sort == "recent" || sort == "updated")
+            {
+                ordered = filtered
+                    .OrderByDescending(a => a.Updated > 0 ? a.Updated : ParseLong(a.ImageTag))
                     .ThenByDescending(a => a.Count)
                     .ThenBy(a => a.Name, nameComparer);
             }
@@ -607,6 +621,53 @@ public class ActorApiService : IService, IRequiresRequest
         }
     }
 
+    private static uint StableHash(string value)
+    {
+        unchecked
+        {
+            uint hash = 2166136261;
+            foreach (var ch in value ?? string.Empty)
+            {
+                hash ^= ch;
+                hash *= 16777619;
+            }
+            return hash;
+        }
+    }
+
+    private static long ParseLong(string value)
+    {
+        return long.TryParse(value, out var result) ? result : 0;
+    }
+
+    private static long GetItemUpdatedUnix(BaseItem item)
+    {
+        try
+        {
+            if (item == null)
+            {
+                return 0;
+            }
+#if __EMBY__
+            var modified = item.DateModified.UtcDateTime;
+            var created = item.DateCreated.UtcDateTime;
+#else
+            var modified = item.DateModified;
+            var created = item.DateCreated;
+#endif
+            var value = modified != default ? modified : created;
+            if (value == default)
+            {
+                return 0;
+            }
+            return new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeSeconds();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     private static List<ActorEntry> BuildActorIndex(ILibraryManager libraryManager, User user, string parentId)
     {
         var actorMap = new Dictionary<string, ActorEntry>(StringComparer.OrdinalIgnoreCase);
@@ -628,6 +689,7 @@ public class ActorApiService : IService, IRequiresRequest
             try
             {
                 scanned++;
+                var itemUpdated = GetItemUpdatedUnix(item);
                 var plays = 0;
                 if (user != null && userDataManager != null)
                 {
@@ -677,6 +739,10 @@ public class ActorApiService : IService, IRequiresRequest
 
                     entry.Count++;
                     entry.Plays += plays;
+                    if (itemUpdated > entry.Updated)
+                    {
+                        entry.Updated = itemUpdated;
+                    }
                 }
             }
             catch (Exception exception)

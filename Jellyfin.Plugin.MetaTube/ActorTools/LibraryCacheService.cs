@@ -43,6 +43,7 @@ internal static class LibraryCacheService
     private sealed class KeyAccumulator
     {
         public Dictionary<string, int> ActorCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, long> ActorUpdated { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Dictionary<string, int>> PlaysByUser { get; } =
             new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, int> GenreCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -527,6 +528,7 @@ internal static class LibraryCacheService
                     folderIds = new List<long>();
                 }
 
+                var itemUpdated = GetItemUpdatedUnix(item);
                 var actorNames = new List<string>();
                 try
                 {
@@ -616,7 +618,7 @@ internal static class LibraryCacheService
                         folderAccs[folderId] = acc;
                     }
 
-                    AddItem(acc, actorNames, genreNames, tagNames, playsByUser, null);
+                    AddItem(acc, actorNames, genreNames, tagNames, playsByUser, null, itemUpdated);
                 }
 
                 foreach (var user in users)
@@ -638,7 +640,7 @@ internal static class LibraryCacheService
                         continue;
                     }
 
-                    AddItem(allAcc, actorNames, genreNames, tagNames, playsByUser, uid);
+                    AddItem(allAcc, actorNames, genreNames, tagNames, playsByUser, uid, itemUpdated);
                 }
             }
             catch
@@ -719,12 +721,17 @@ internal static class LibraryCacheService
     }
 
     private static void AddItem(KeyAccumulator acc, List<string> actorNames, List<string> genreNames,
-        List<string> tagNames, Dictionary<string, int> playsByUser, string playsOnlyUser)
+        List<string> tagNames, Dictionary<string, int> playsByUser, string playsOnlyUser, long itemUpdated)
     {
         foreach (var name in actorNames)
         {
             acc.ActorCounts.TryGetValue(name, out var count);
             acc.ActorCounts[name] = count + 1;
+            acc.ActorUpdated.TryGetValue(name, out var updated);
+            if (itemUpdated > updated)
+            {
+                acc.ActorUpdated[name] = itemUpdated;
+            }
             if (!string.IsNullOrEmpty(playsOnlyUser))
             {
                 if (playsByUser.TryGetValue(playsOnlyUser, out var plays))
@@ -751,6 +758,29 @@ internal static class LibraryCacheService
         {
             acc.TagCounts.TryGetValue(tag, out var count);
             acc.TagCounts[tag] = count + 1;
+        }
+    }
+
+    private static long GetItemUpdatedUnix(BaseItem item)
+    {
+        try
+        {
+            if (item == null)
+            {
+                return 0;
+            }
+            var modified = item.DateModified.UtcDateTime;
+            var created = item.DateCreated.UtcDateTime;
+            var value = modified != default ? modified : created;
+            if (value == default)
+            {
+                return 0;
+            }
+            return new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeSeconds();
+        }
+        catch
+        {
+            return 0;
         }
     }
 
@@ -794,6 +824,7 @@ internal static class LibraryCacheService
                 playsMap.TryGetValue(pair.Key, out plays);
             }
 
+            acc.ActorUpdated.TryGetValue(pair.Key, out var updated);
             list.Add(new ActorEntry
             {
                 Id = id,
@@ -801,7 +832,8 @@ internal static class LibraryCacheService
                 Count = pair.Value,
                 Plays = plays,
                 HasImage = hasImage,
-                ImageTag = imageTag
+                ImageTag = imageTag,
+                Updated = updated
             });
         }
 

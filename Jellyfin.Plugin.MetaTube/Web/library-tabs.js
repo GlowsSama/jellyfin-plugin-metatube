@@ -273,7 +273,7 @@
             ".mtLibBtn{background:rgba(128,128,128,.18);border:1px solid rgba(128,128,128,.35);border-radius:8px;color:inherit;cursor:pointer;font:inherit;font-size:.95em;padding:.48em .95em;}",
             ".mtLibBtn:hover{background:rgba(128,128,128,.28);}",
             ".mtLibBtn:disabled{opacity:.45;cursor:default;}",
-            ".mtLibBtn.isPrimary{background:var(--theme-primary-color,#7357c8);border-color:transparent;color:#fff;}",
+            ".mtLibBtn.isPrimary{background:var(--theme-accent-text-color,#7357c8);border-color:transparent;color:#fff;}",
             ".mtLibToggle{align-items:center;display:inline-flex;font-size:.95em;gap:.4em;opacity:.9;}",
             ".mtLibPagerRow{align-items:center;display:flex;flex-wrap:wrap;gap:.55em;margin:0 0 1em;}",
             ".mtLibPagerInfo{font-size:.85em;opacity:.65;}",
@@ -291,7 +291,8 @@
             ".mtLibGenreChip.isClickable:hover{filter:brightness(1.15);}",
             ".mtLibGenreChip .mtLibGenreName{flex:0 0 auto;}",
             ".mtLibGenreChip .mtLibGenreCount{font-size:.9em;opacity:.65;}",
-            ".mtLibGenreGroupTitle{font-size:1.33em;font-weight:600;margin:1.04em 0 .39em;opacity:.85;}",
+            ".mtLibGenreGroupTitle,.mtLibGenreCategoryTitle{font-size:1.33em;font-weight:600;margin:1.04em 0 .39em;opacity:.85;}",
+            ".mtLibGenreCategorySection{margin-bottom:1.1em;}",
             ".mtLibGenreList{display:grid;gap:.2em 1.75em;grid-template-columns:repeat(auto-fill,minmax(24em,1fr));}",
             ".mtLibGenreRow{align-items:center;border-radius:10px;display:flex;gap:.65em;min-height:3.05em;padding:.46em .65em;}",
             ".mtLibGenreRow.isClickable:hover{background:rgba(128,128,128,.14);}",
@@ -449,14 +450,20 @@
         panel.setAttribute("data-metatube-panel", "actors");
         panel.innerHTML =
             '<div class="mtLibToolbar">' +
-                '<input type="text" class="mtLibInput mtLibActorSearch" placeholder="搜索演员姓名"/>' +
-                '<button type="button" class="mtLibBtn isPrimary mtLibActorSearchBtn">搜索</button>' +
-                '<label class="mtLibToggle"><input type="checkbox" class="mtLibActorActress"/> 只看女演员</label>' +
-                '<select class="mtLibSelect mtLibActorSort">' +
-                    '<option value="count">按数量</option>' +
-                    '<option value="name">按首字母</option>' +
-                    '<option value="plays">按观看次数</option>' +
-                '</select>' +
+                '<div class="mtLibToolbarLeft">' +
+                    '<input type="text" class="mtLibInput mtLibActorSearch" placeholder="搜索演员姓名"/>' +
+                    '<button type="button" class="mtLibBtn isPrimary mtLibActorSearchBtn">搜索</button>' +
+                '</div>' +
+                '<div class="mtLibToolbarRight">' +
+                    '<label class="mtLibToggle"><input type="checkbox" class="mtLibActorActress"/> 只看女演员</label>' +
+                    '<select class="mtLibSelect mtLibActorSort">' +
+                        '<option value="random">随机</option>' +
+                        '<option value="recent">最近更新</option>' +
+                        '<option value="count">按作品数量</option>' +
+                        '<option value="name">按首字母</option>' +
+                        '<option value="plays">按观看次数</option>' +
+                    '</select>' +
+                '</div>' +
             '</div>' +
             '<div class="mtLibPagerRow">' +
                 '<button type="button" class="mtLibBtn mtLibActorPrev">上一页</button>' +
@@ -483,6 +490,7 @@
                     '<select class="mtLibSelect mtLibGenreSort">' +
                         '<option value="name">字母排序</option>' +
                         '<option value="count">数量排序</option>' +
+                        '<option value="category">类型展开</option>' +
                     '</select>' +
                     '<button type="button" class="mtLibBtn mtLibGenreStyleToggle">卡片风格</button>' +
                 '</div>' +
@@ -710,6 +718,33 @@
         return (rank(a) - rank(b)) || a.localeCompare(b, "zh-Hans-CN");
     }
 
+    function genreChipHtml(st, item) {
+        var categoryKey = genreCategoryOf(st, item.name);
+        var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
+        var label = CATEGORY_LABELS[categoryKey] || "";
+        var clickable = !!item.id;
+        return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
+            (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
+            ' title="' + escapeHtml(label) + '" style="border-color:' + hexToRgba(color, 0.5) + ';background:' + hexToRgba(color, 0.13) + ';">' +
+            '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
+            '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
+            '</span>';
+    }
+
+    function genreRowHtml(st, item) {
+        var categoryKey = genreCategoryOf(st, item.name);
+        var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
+        var label = CATEGORY_LABELS[categoryKey] || "";
+        var clickable = !!item.id;
+        return '<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
+            (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
+            ' title="' + escapeHtml(label) + '">' +
+            '<span class="mtLibGenreDot" style="background:' + color + '"></span>' +
+            '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
+            '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
+            '</div>';
+    }
+
     function renderGenres() {
         if (!state.page || !state.genre) {
             return;
@@ -770,19 +805,47 @@
 
         var list = panel.querySelector(".mtLibGenreContent");
         var html = [];
-        if (st.style === "chips") {
+        if (st.sort === "category" && tags.length) {
+            var groups = {};
+            tags.forEach(function (item) {
+                var key = genreCategoryOf(st, item.name) || "other";
+                if (!groups[key]) {
+                    groups[key] = [];
+                }
+                groups[key].push(item);
+            });
+            var categoryOrder = Object.keys(CATEGORY_LABELS);
+            var groupKeys = categoryOrder.filter(function (key) {
+                return groups[key] && groups[key].length;
+            });
+            if (groups.other && groups.other.length) {
+                groupKeys.push("other");
+            }
+            groupKeys.forEach(function (key) {
+                var items = groups[key];
+                var label = CATEGORY_LABELS[key] || "未分类";
+                if (st.style === "chips") {
+                    html.push('<div class="mtLibGenreCategorySection">');
+                    html.push('<div class="mtLibGenreCategoryTitle">' + escapeHtml(label) +
+                        ' <span class="mtLibGenreCount">(' + items.length + ')</span></div>');
+                    html.push('<div class="mtLibGenreChips">' + items.map(function (item) {
+                        return genreChipHtml(st, item);
+                    }).join("") + '</div>');
+                    html.push('</div>');
+                } else {
+                    html.push('<div class="mtLibGenreCategorySection">');
+                    html.push('<div class="mtLibGenreGroupTitle">' + escapeHtml(label) +
+                        ' <span class="mtLibGenreCount">(' + items.length + ')</span></div>');
+                    html.push('<div class="mtLibGenreList">' + items.map(function (item) {
+                        return genreRowHtml(st, item);
+                    }).join("") + '</div>');
+                    html.push('</div>');
+                }
+            });
+        } else if (st.style === "chips") {
             if (tags.length) {
                 html.push('<div class="mtLibGenreChips">' + tags.map(function (item) {
-                    var categoryKey = genreCategoryOf(st, item.name);
-                    var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
-                    var label = CATEGORY_LABELS[categoryKey] || "";
-                    var clickable = !!item.id;
-                    return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
-                        (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
-                        ' title="' + escapeHtml(label) + '" style="border-color:' + hexToRgba(color, 0.5) + ';background:' + hexToRgba(color, 0.13) + ';">' +
-                        '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
-                        '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
-                        '</span>';
+                    return genreChipHtml(st, item);
                 }).join("") + '</div>');
             } else {
                 html.push('<div class="mtLibEmpty">没有匹配的流派</div>');
@@ -792,17 +855,7 @@
                 html.push('<div class="mtLibGenreGroupTitle">流派 <span class="mtLibGenreCount">' + tags.length + '</span></div>');
                 html.push('<div class="mtLibGenreList">');
                 tags.forEach(function (item) {
-                    var categoryKey = genreCategoryOf(st, item.name);
-                    var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
-                    var label = CATEGORY_LABELS[categoryKey] || "";
-                    var clickable = !!item.id;
-                    html.push('<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
-                        (clickable ? ' data-genre-id="' + escapeHtml(item.id) + '"' : "") +
-                        ' title="' + escapeHtml(label) + '">' +
-                        '<span class="mtLibGenreDot" style="background:' + color + '"></span>' +
-                        '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
-                        '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
-                        '</div>');
+                    html.push(genreRowHtml(st, item));
                 });
                 html.push('</div>');
             } else {
