@@ -312,7 +312,7 @@
             ".mtHomeActorWallNav button:disabled{opacity:.18;cursor:default;}",
             ".mtHomeActorWallGrid{display:grid;gap:.9em;grid-template-columns:repeat(var(--mt-wall-cols,8),minmax(0,1fr));}",
             ".mtHomeActorWallCard{align-items:center;background:none;border:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;min-width:0;padding:0;text-align:center;}",
-            ".mtHomeActorWallAvatar{aspect-ratio:1;background:var(--mt-avatar-bg,rgba(128,128,128,.12));border-radius:50%;display:block;max-width:6.5em;overflow:hidden;width:100%;}",
+            ".mtHomeActorWallAvatar{aspect-ratio:1;background:var(--mt-avatar-bg,rgba(128,128,128,.12));border-radius:50%;display:block;max-width:var(--mt-wall-avatar-max,6.5em);overflow:hidden;width:100%;}",
             ".mtHomeActorWallAvatar img{display:block;height:100%;object-fit:cover;width:100%;}",
             ".mtHomeActorWallName{font-size:.82em;margin-top:.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%;}",
             ".mtActorStillsSection{margin:0 0 1.6em;min-width:0;}",
@@ -1095,16 +1095,26 @@
             });
     }
 
-    function actorWallColumnCount(width) {
-        if (width >= 2200) return 20;
-        if (width >= 1920) return 18;
-        if (width >= 1680) return 16;
-        if (width >= 1440) return 14;
-        if (width >= 1200) return 12;
-        if (width >= 1024) return 10;
-        if (width >= 820) return 8;
-        if (width >= 640) return 6;
-        return 5;
+    function actorWallLayout(width) {
+        if (width >= 1100) return { cols: 12, rows: 1 };
+        if (width >= 640) return { cols: 6, rows: 2 };
+        return { cols: 4, rows: 3 };
+    }
+
+    function userEnhanceSetting(config, key, fallback) {
+        try {
+            var userId = getUserId();
+            var map = JSON.parse((config && config.UserEnhanceSettings) || "{}") || {};
+            var user = userId && map[userId] ? map[userId] : null;
+            if (user && typeof user[key] === "boolean") {
+                return user[key];
+            }
+        } catch (e) {
+        }
+        if (config && typeof config[key] === "boolean") {
+            return config[key];
+        }
+        return fallback;
     }
 
     function shuffleArray(items) {
@@ -1297,8 +1307,9 @@
             return;
         }
         var width = (hw.section.parentElement && hw.section.parentElement.clientWidth) || window.innerWidth || 1200;
-        var cols = actorWallColumnCount(width);
-        var rows = 2;
+        var layout = actorWallLayout(width);
+        var cols = layout.cols;
+        var rows = layout.rows;
         var pageSize = cols * rows;
         var maxPage = Math.max(0, Math.ceil(hw.actors.length / pageSize) - 1);
         if (hw.page > maxPage) {
@@ -1314,6 +1325,7 @@
         hw.renderKey = renderKey;
         hw.section.hidden = false;
         hw.section.style.setProperty("--mt-wall-cols", String(cols));
+        hw.section.style.setProperty("--mt-wall-avatar-max", cols >= 12 ? "6.5em" : (cols >= 6 ? "7.5em" : "8.5em"));
         var grid = hw.section.querySelector(".mtHomeActorWallGrid");
         var prev = hw.section.querySelector(".mtHomeActorWallPrev");
         var next = hw.section.querySelector(".mtHomeActorWallNext");
@@ -1373,7 +1385,7 @@
             }
             return;
         }
-        if (state.configData.EnableActorWall === false) {
+        if (!userEnhanceSetting(state.configData, "EnableActorWall", true)) {
             if (hw.section) {
                 hw.section.remove();
                 hw.section = null;
@@ -1688,7 +1700,7 @@
             st.renderKey = "";
             st.loadingKey = "";
         }
-        if (state.configData.EnableActorStills === false) {
+        if (!userEnhanceSetting(state.configData, "EnableActorStills", true)) {
             removeActorStillsSection(st);
             return;
         }
