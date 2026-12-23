@@ -77,6 +77,23 @@ define([], function () {
             return providers;
         }
 
+        function metaTubeUpdateActorWallSortState(page) {
+            if (!page) {
+                return;
+            }
+            var chk = page.querySelector("#chkEnableActorWall");
+            var sel = page.querySelector("#selectActorWallSort");
+            if (!sel) {
+                return;
+            }
+            var enabled = chk ? chk.checked : false;
+            sel.disabled = !enabled;
+            var container = sel.closest ? sel.closest(".selectContainer") : null;
+            if (container) {
+                container.style.opacity = enabled ? "" : "0.5";
+            }
+        }
+
         function metaTubeSetChecked(page, selector, checked) {
             var el = page.querySelector(selector);
             if (el) {
@@ -2214,6 +2231,9 @@ define([], function () {
             metaTubeActorLoad(page);
         });
 
+        $(document).on("change", "#chkEnableActorWall", function () {
+            metaTubeUpdateActorWallSortState($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
         $(document).on("change", "#chkActorActress", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             var value = $(this).prop("checked");
@@ -2504,6 +2524,7 @@ define([], function () {
                     '<label class="metaTubeCustomEnable"><input type="checkbox" class="metaTubeCustomEnabledInput"/><span>启用</span></label>' +
                     '<div class="inputContainer"><label class="inputLabel inputLabelUnfocused">代码：</label>' +
                         '<textarea class="emby-input metaTubeCustomContentInput" is="emby-input" rows="18" style="font-family:monospace;"></textarea></div>' +
+                    '<div class="metaTubeCustomError"></div>' +
                     '<div class="metaTubeCustomModalActions">' +
                         '<button type="button" class="metaTubeCustomBtn metaTubeCustomCancel">取消</button>' +
                         '<button type="button" class="metaTubeCustomBtn isPrimary metaTubeCustomSubmit">保存</button>' +
@@ -2525,6 +2546,11 @@ define([], function () {
             host.querySelector(".metaTubeCustomDescInput").value = item ? (item.description || "") : "";
             host.querySelector(".metaTubeCustomEnabledInput").checked = item ? item.state !== "off" : true;
             host.querySelector(".metaTubeCustomContentInput").value = item ? (item.content || "") : "";
+            var errorEl = host.querySelector(".metaTubeCustomError");
+            if (errorEl) {
+                errorEl.textContent = "";
+                errorEl.style.display = "none";
+            }
             host.classList.add("isOpen");
             setTimeout(function () {
                 var input = host.querySelector(".metaTubeCustomNameInput");
@@ -2552,6 +2578,14 @@ define([], function () {
             var name = (host.querySelector(".metaTubeCustomNameInput").value || "").trim() || (type === "css" ? "未命名样式" : "未命名脚本");
             var description = (host.querySelector(".metaTubeCustomDescInput").value || "").trim();
             var content = host.querySelector(".metaTubeCustomContentInput").value || "";
+            if (!content.trim()) {
+                var errorEl = host.querySelector(".metaTubeCustomError");
+                if (errorEl) {
+                    errorEl.textContent = "请输入代码内容";
+                    errorEl.style.display = "block";
+                }
+                return;
+            }
             var enabled = host.querySelector(".metaTubeCustomEnabledInput").checked;
             var date = new Date().toLocaleString("zh-CN", { hour12: false });
             var entry = {
@@ -2892,6 +2926,7 @@ define([], function () {
                 }
                 metaTubeSetChecked(page, '#chkEnableActorWall', metaTubeUserBool(userEnhance, config, 'EnableActorWall', false));
                 metaTubeSetChecked(page, '#chkEnableActorStills', metaTubeUserBool(userEnhance, config, 'EnableActorStills', false));
+                metaTubeUpdateActorWallSortState(page);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
