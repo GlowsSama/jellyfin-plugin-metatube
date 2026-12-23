@@ -441,6 +441,47 @@
         }
     }
 
+    function customTabLabel(kind) {
+        if (kind === "actors") {
+            return "演员";
+        }
+        if (kind === "genres") {
+            return "流派";
+        }
+        if (kind === "tags") {
+            return "标签";
+        }
+        return "";
+    }
+
+    function getCachedLibraryGuid(parentId) {
+        parentId = String(parentId || state.parentId || "").toLowerCase();
+        if (!parentId) {
+            return "";
+        }
+        if (libraryGuidCache[parentId]) {
+            return libraryGuidCache[parentId];
+        }
+        try {
+            return sessionStorage.getItem("metatube.library.guid." + parentId) || "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function isLibraryTabHiddenByName(label, parentId, guid) {
+        label = String(label || "").trim().toLowerCase();
+        if (!label) {
+            return false;
+        }
+        var hidden = hiddenLibraryTabNames().map(function (x) { return String(x).toLowerCase(); });
+        parentId = String(parentId || state.parentId || "").toLowerCase();
+        guid = String(guid || getCachedLibraryGuid(parentId)).toLowerCase();
+        return hidden.indexOf(label) !== -1 ||
+            (!!parentId && hidden.indexOf(parentId + "|" + label) !== -1) ||
+            (!!guid && hidden.indexOf(guid + "|" + label) !== -1);
+    }
+
     function findTabButton(slider, text) {
         if (!slider) {
             return null;
@@ -1045,6 +1086,11 @@
         if (!state.page) {
             return;
         }
+        var label = customTabLabel(kind);
+        if (label && isLibraryTabHiddenByName(label, state.parentId, getCachedLibraryGuid(state.parentId))) {
+            storeLibraryTab("");
+            return;
+        }
         if (kind === "actors" || kind === "genres" || kind === "tags") {
             storeLibraryTab(kind);
         }
@@ -1245,18 +1291,56 @@
     var libraryGuidCache = {};
     var libraryGuidRequested = {};
 
+    function deactivateHiddenCustomTab(parentId, guid) {
+        if (!state.page) {
+            return;
+        }
+        var activePanel = state.page.querySelector(".metaTubeLibPanel.is-active");
+        if (!activePanel) {
+            return;
+        }
+        var label = activePanel.classList.contains("metaTubeLibActorPanel")
+            ? "演员"
+            : (activePanel.classList.contains("metaTubeLibTagPanel")
+                ? "标签"
+                : (activePanel.classList.contains("metaTubeLibGenrePanel") ? "流派" : ""));
+        if (!label || !isLibraryTabHiddenByName(label, parentId, guid)) {
+            return;
+        }
+        storeLibraryTab("");
+        Array.prototype.forEach.call(state.page.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+            panel.classList.remove("is-active");
+        });
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) {
+            return;
+        }
+        var buttons = Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button"));
+        var firstVisible = null;
+        for (var i = 0; i < buttons.length; i++) {
+            var btn = buttons[i];
+            if (btn.classList.contains("mtLibTabHidden") || btn.classList.contains("metaTubeActorTabButton") || btn.style.display === "none") {
+                continue;
+            }
+            firstVisible = btn;
+            break;
+        }
+        if (firstVisible) {
+            try {
+                firstVisible.click();
+            } catch (e) {
+            }
+        }
+    }
+
     function applyHiddenLibraryTabsWithGuid(parentId, guid) {
-        var hidden = hiddenLibraryTabNames().map(function (x) { return String(x).toLowerCase(); });
         var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
         if (!slider) {
             return;
         }
         Array.prototype.forEach.call(slider.querySelectorAll(".main-tab-button"), function (btn) {
             var text = (btn.textContent || "").trim();
-            var lowerText = text.toLowerCase();
-            var hide = !!text && (hidden.indexOf(lowerText) !== -1 ||
-                (!!parentId && hidden.indexOf(parentId + "|" + lowerText) !== -1) ||
-                (!!guid && hidden.indexOf(guid + "|" + lowerText) !== -1));
+            var hide = !!text && isLibraryTabHiddenByName(text, parentId, guid);
             if (hide) {
                 btn.style.display = "none";
                 btn.classList.add("mtLibTabHidden");
@@ -1265,6 +1349,7 @@
                 btn.classList.remove("mtLibTabHidden");
             }
         });
+        deactivateHiddenCustomTab(parentId, guid);
     }
 
     function applyHiddenLibraryTabs() {
@@ -2045,11 +2130,24 @@
         applyHiddenLibraryTabs();
         if (!params.genreId) {
             var storedTab = readStoredLibraryTab();
+            if (storedTab && storedTab !== "actors" && storedTab !== "genres" && storedTab !== "tags") {
+                storeLibraryTab("");
+                storedTab = "";
+            }
+            if (storedTab) {
+                var storedLabel = customTabLabel(storedTab);
+                if (storedLabel && isLibraryTabHiddenByName(storedLabel, state.parentId, getCachedLibraryGuid(state.parentId))) {
+                    storeLibraryTab("");
+                    storedTab = "";
+                }
+            }
             var storedPanel = storedTab === "actors"
                 ? (showActorTab ? state.page.querySelector(".metaTubeLibActorPanel") : null)
-                : (showGenreTagTabs
-                    ? state.page.querySelector(storedTab === "tags" ? ".metaTubeLibTagPanel" : ".metaTubeLibGenrePanel")
-                    : null);
+                : (storedTab === "genres"
+                    ? (showGenreTagTabs ? state.page.querySelector(".metaTubeLibGenrePanel") : null)
+                    : (storedTab === "tags"
+                        ? (showGenreTagTabs ? state.page.querySelector(".metaTubeLibTagPanel") : null)
+                        : null));
             if (storedTab && storedPanel && !state.page.querySelector(".metaTubeLibPanel.is-active")) {
                 activateCustomTab(storedTab);
             }
