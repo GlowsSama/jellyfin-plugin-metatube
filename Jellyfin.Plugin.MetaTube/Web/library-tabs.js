@@ -1205,17 +1205,21 @@
         return [];
     }
 
-    function applyHiddenLibraryTabs() {
-        var hidden = hiddenLibraryTabNames();
+    var libraryGuidCache = {};
+    var libraryGuidRequested = {};
+
+    function applyHiddenLibraryTabsWithGuid(parentId, guid) {
+        var hidden = hiddenLibraryTabNames().map(function (x) { return String(x).toLowerCase(); });
         var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
         if (!slider) {
             return;
         }
-        var parentId = String(state.parentId || "").toLowerCase();
         Array.prototype.forEach.call(slider.querySelectorAll(".main-tab-button"), function (btn) {
             var text = (btn.textContent || "").trim();
-            var hide = !!text && (hidden.indexOf(text) !== -1 ||
-                (!!parentId && hidden.indexOf(parentId + "|" + text) !== -1));
+            var lowerText = text.toLowerCase();
+            var hide = !!text && (hidden.indexOf(lowerText) !== -1 ||
+                (!!parentId && hidden.indexOf(parentId + "|" + lowerText) !== -1) ||
+                (!!guid && hidden.indexOf(guid + "|" + lowerText) !== -1));
             if (hide) {
                 btn.style.display = "none";
                 btn.classList.add("mtLibTabHidden");
@@ -1224,6 +1228,51 @@
                 btn.classList.remove("mtLibTabHidden");
             }
         });
+    }
+
+    function applyHiddenLibraryTabs() {
+        var hidden = hiddenLibraryTabNames();
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) {
+            return;
+        }
+        var parentId = String(state.parentId || "").toLowerCase();
+        var hasScoped = hidden.some(function (x) { return String(x).indexOf("|") !== -1; });
+        var guid = "";
+        if (parentId) {
+            guid = libraryGuidCache[parentId] || "";
+            if (!guid) {
+                try {
+                    guid = sessionStorage.getItem("metatube.library.guid." + parentId) || "";
+                } catch (e) {
+                }
+            }
+        }
+        if (hasScoped && parentId && !guid && !libraryGuidRequested[parentId]) {
+            libraryGuidRequested[parentId] = true;
+            var token = getToken();
+            var userId = getUserId();
+            if (token && userId) {
+                fetch("/emby/Users/" + encodeURIComponent(userId) + "/Items/" + encodeURIComponent(parentId), {
+                    headers: { Accept: "application/json", "X-Emby-Token": token }
+                }).then(function (response) {
+                    return response.ok ? response.json() : null;
+                }).then(function (item) {
+                    var value = item && item.Guid ? String(item.Guid).replace(/-/g, "").toLowerCase() : "";
+                    if (!value) {
+                        return;
+                    }
+                    libraryGuidCache[parentId] = value;
+                    try {
+                        sessionStorage.setItem("metatube.library.guid." + parentId, value);
+                    } catch (e) {
+                    }
+                    applyHiddenLibraryTabsWithGuid(parentId, value);
+                }).catch(function () {
+                });
+            }
+        }
+        applyHiddenLibraryTabsWithGuid(parentId, guid);
     }
 
     function shuffleArray(items) {
