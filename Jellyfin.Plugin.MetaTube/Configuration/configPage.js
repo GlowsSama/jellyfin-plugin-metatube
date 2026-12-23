@@ -2587,13 +2587,38 @@ define([], function () {
                 if (scannedBtn) {
                     var chip = scannedBtn.closest(".metaTubeScannedTab");
                     var tabName = chip ? (chip.getAttribute("data-tab-name") || "") : "";
-                    if (tabName) {
+                    var tabKey = chip ? (chip.getAttribute("data-tab-key") || tabName) : "";
+                    var libraryId = chip ? (chip.getAttribute("data-library-id") || "") : "";
+                    if (tabKey) {
                         var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
-                        var idx = hidden.indexOf(tabName);
+                        var idx = hidden.indexOf(tabKey);
                         if (idx >= 0) {
                             hidden.splice(idx, 1);
                         } else {
-                            hidden.push(tabName);
+                            var globalIdx = tabName ? hidden.indexOf(tabName) : -1;
+                            if (globalIdx >= 0 && libraryId) {
+                                // 旧版全局隐藏：拆分为按媒体库隐藏，仅恢复当前媒体库的该标签页。
+                                hidden.splice(globalIdx, 1);
+                                var libraries = Array.isArray(page.__mtLibraryTabLibraries) ? page.__mtLibraryTabLibraries : [];
+                                libraries.forEach(function (library) {
+                                    if (!library || !library.id) {
+                                        return;
+                                    }
+                                    var otherId = String(library.id).toLowerCase();
+                                    if (otherId === libraryId) {
+                                        return;
+                                    }
+                                    var otherTabs = Array.isArray(library.tabs) ? library.tabs : [];
+                                    if (otherTabs.indexOf(tabName) !== -1) {
+                                        var otherKey = otherId + "|" + tabName;
+                                        if (hidden.indexOf(otherKey) === -1) {
+                                            hidden.push(otherKey);
+                                        }
+                                    }
+                                });
+                            } else {
+                                hidden.push(tabKey);
+                            }
                         }
                         page.__mtHiddenLibraryTabs = hidden;
                         var hiddenInput = page.querySelector("#txtHiddenLibraryTabs");
@@ -2681,25 +2706,79 @@ define([], function () {
             }
             var status = page.querySelector("#libraryTabsScanStatus");
             var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
-            var tabs = Array.isArray(page.__mtScannedLibraryTabs) ? page.__mtScannedLibraryTabs.slice() : [];
-            hidden.forEach(function (name) {
-                if (tabs.indexOf(name) === -1) {
-                    tabs.push(name);
+            var libraries = Array.isArray(page.__mtLibraryTabLibraries) ? page.__mtLibraryTabLibraries : [];
+            var fallbackTabs = Array.isArray(page.__mtScannedLibraryTabs) ? page.__mtScannedLibraryTabs : [];
+            var groups = [];
+            var seen = {};
+            var allTabs = [];
+            function addUnique(list, name) {
+                name = String(name || "").trim();
+                if (name && list.indexOf(name) === -1) {
+                    list.push(name);
+                }
+            }
+            libraries.forEach(function (library) {
+                if (!library) {
+                    return;
+                }
+                var tabs = [];
+                (Array.isArray(library.tabs) ? library.tabs : []).forEach(function (name) {
+                    addUnique(tabs, name);
+                });
+                if (!tabs.length) {
+                    return;
+                }
+                groups.push({
+                    id: String(library.id || "").toLowerCase(),
+                    name: String(library.name || "未命名媒体库"),
+                    tabs: tabs
+                });
+                tabs.forEach(function (name) {
+                    seen[name] = true;
+                    addUnique(allTabs, name);
+                });
+            });
+            var extra = [];
+            fallbackTabs.forEach(function (name) {
+                name = String(name || "").trim();
+                if (name && !seen[name]) {
+                    addUnique(extra, name);
+                    addUnique(allTabs, name);
                 }
             });
-            if (status) {
-                status.textContent = tabs.length
-                    ? ("已读取 " + tabs.length + " 个标签页，点击 × 隐藏")
-                    : "";
+            hidden.forEach(function (name) {
+                name = String(name || "").trim();
+                if (name && name.indexOf("|") === -1 && !seen[name]) {
+                    addUnique(extra, name);
+                    addUnique(allTabs, name);
+                }
+            });
+            if (extra.length) {
+                groups.push({ id: "", name: "其他", tabs: extra });
             }
-            host.innerHTML = tabs.map(function (name) {
-                var isHidden = hidden.indexOf(name) !== -1;
-                return '<span class="metaTubeScannedTab' + (isHidden ? " isHidden" : "") +
-                    '" data-tab-name="' + metaTubeCustomEsc(name) + '">' +
-                    metaTubeCustomEsc(name) +
-                    '<button type="button" class="metaTubeScannedTabBtn" title="' +
-                    (isHidden ? "恢复显示" : "隐藏该标签页") + '">' +
-                    (isHidden ? "恢复" : "×") + "</button></span>";
+            if (status) {
+                status.textContent = groups.length
+                    ? ("已读取 " + libraries.length + " 个媒体库、" + allTabs.length + " 个标签页，点击 × 隐藏")
+                    : "未读取到媒体库标签页";
+            }
+            host.innerHTML = groups.map(function (group) {
+                var chips = group.tabs.map(function (name) {
+                    var tabKey = group.id ? (group.id + "|" + name) : name;
+                    var isHidden = hidden.indexOf(tabKey) !== -1 ||
+                        (!!group.id && hidden.indexOf(name) !== -1);
+                    return '<span class="metaTubeScannedTab' + (isHidden ? " isHidden" : "") +
+                        '" data-tab-name="' + metaTubeCustomEsc(name) +
+                        '" data-tab-key="' + metaTubeCustomEsc(tabKey) +
+                        '" data-library-id="' + metaTubeCustomEsc(group.id) + '">' +
+                        metaTubeCustomEsc(name) +
+                        '<button type="button" class="metaTubeScannedTabBtn" title="' +
+                        (isHidden ? "恢复显示" : "隐藏该标签页") + '">' +
+                        (isHidden ? "恢复" : "×") + '</button></span>';
+                }).join("");
+                return '<div class="metaTubeLibraryTabGroup">' +
+                    '<div class="metaTubeLibraryTabGroupName">' + metaTubeCustomEsc(group.name) + '</div>' +
+                    '<div class="metaTubeScannedTabs">' + chips + '</div>' +
+                    '</div>';
             }).join("");
         }
 

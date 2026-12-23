@@ -1211,9 +1211,11 @@
         if (!slider) {
             return;
         }
+        var parentId = String(state.parentId || "").toLowerCase();
         Array.prototype.forEach.call(slider.querySelectorAll(".main-tab-button"), function (btn) {
             var text = (btn.textContent || "").trim();
-            var hide = !!text && hidden.indexOf(text) !== -1;
+            var hide = !!text && (hidden.indexOf(text) !== -1 ||
+                (!!parentId && hidden.indexOf(parentId + "|" + text) !== -1));
             if (hide) {
                 btn.style.display = "none";
                 btn.classList.add("mtLibTabHidden");
