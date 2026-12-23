@@ -417,12 +417,9 @@ define([], function () {
                 }
             });
 
-        $(document).on('change', '.selectTranslationMode', function (_) {
-            if (this.value === "Disabled") {
-                $('.selectTranslationModeEnabled').css('display', 'none');
-            } else {
-                $('.selectTranslationModeEnabled').css('display', 'inherit');
-            }
+        $(document).on('change', '#chkTranslateTitle, #chkTranslateSummary', function () {
+            var enabled = $('#chkTranslateTitle').prop('checked') || $('#chkTranslateSummary').prop('checked');
+            $('.selectTranslationModeEnabled').css('display', enabled ? 'inherit' : 'none');
         });
 
         $(document).on('change', '.selectTranslationEngine', function (_) {
@@ -2362,6 +2359,33 @@ define([], function () {
             }
         }
 
+        function metaTubeUpdateExternalPlayerState(page) {
+            var all = Array.prototype.slice.call(page.querySelectorAll(".chkExternalPlayer"));
+            var checked = all.filter(function (el) { return el.checked; });
+            var summary = page.querySelector("#externalPlayerSummary");
+            var count = page.querySelector("#externalPlayerCount");
+            var allChk = page.querySelector("#chkAllExternalPlayers");
+            if (summary) {
+                if (checked.length === 0) {
+                    summary.textContent = "未选择";
+                } else if (checked.length === all.length) {
+                    summary.textContent = "全部播放器";
+                } else {
+                    summary.textContent = checked.map(function (el) {
+                        var item = MetaTubeExternalPlayers.filter(function (x) { return x.id === el.value; })[0];
+                        return item ? item.title : el.value;
+                    }).join("、");
+                }
+            }
+            if (count) {
+                count.textContent = "已选择 " + checked.length + " 个";
+            }
+            if (allChk) {
+                allChk.checked = all.length > 0 && checked.length === all.length;
+                allChk.indeterminate = checked.length > 0 && checked.length < all.length;
+            }
+        }
+
         function metaTubeRenderExternalPlayers(page, selectedRaw) {
             var host = page.querySelector("#externalPlayerList");
             if (!host) {
@@ -2373,12 +2397,34 @@ define([], function () {
             } else if (selectedRaw) {
                 selected = String(selectedRaw).split(",").map(function (x) { return x.trim(); }).filter(Boolean);
             }
-            host.innerHTML = MetaTubeExternalPlayers.map(function (item) {
-                var checked = !selected || selected.indexOf(item.id) !== -1;
-                return '<label class="metaTubeExtItem"><input type="checkbox" class="chkExternalPlayer" value="' +
-                    metaTubeCustomEsc(item.id) + '"' + (checked ? " checked" : "") + '/><span>' +
-                    metaTubeCustomEsc(item.title) + "</span></label>";
-            }).join("");
+            host.innerHTML = "";
+
+            var selectAllLabel = document.createElement("label");
+            selectAllLabel.className = "metaTubeProviderFilterOption metaTubeProviderSelectAll emby-checkbox-label";
+            var selectAll = document.createElement("input", { is: "emby-checkbox" });
+            selectAll.type = "checkbox";
+            selectAll.id = "chkAllExternalPlayers";
+            var selectAllText = document.createElement("span");
+            selectAllText.textContent = "全选";
+            selectAllLabel.appendChild(selectAll);
+            selectAllLabel.appendChild(selectAllText);
+            host.appendChild(selectAllLabel);
+
+            MetaTubeExternalPlayers.forEach(function (item) {
+                var label = document.createElement("label");
+                label.className = "metaTubeProviderFilterOption emby-checkbox-label";
+                var input = document.createElement("input", { is: "emby-checkbox" });
+                input.type = "checkbox";
+                input.className = "chkExternalPlayer";
+                input.value = item.id;
+                input.checked = !selected || selected.indexOf(item.id) !== -1;
+                var text = document.createElement("span");
+                text.textContent = item.title;
+                label.appendChild(input);
+                label.appendChild(text);
+                host.appendChild(label);
+            });
+            metaTubeUpdateExternalPlayerState(page);
         }
 
         function metaTubeRenderCustomList(page, type) {
@@ -2546,7 +2592,21 @@ define([], function () {
             });
             page.addEventListener("change", function (event) {
                 var target = event.target;
-                if (!target || !target.classList || !target.classList.contains("metaTubeCustomCheck")) {
+                if (!target || !target.classList) {
+                    return;
+                }
+                if (target.id === "chkAllExternalPlayers") {
+                    Array.prototype.forEach.call(page.querySelectorAll(".chkExternalPlayer"), function (el) {
+                        el.checked = target.checked;
+                    });
+                    metaTubeUpdateExternalPlayerState(page);
+                    return;
+                }
+                if (target.classList.contains("chkExternalPlayer")) {
+                    metaTubeUpdateExternalPlayerState(page);
+                    return;
+                }
+                if (!target.classList.contains("metaTubeCustomCheck")) {
                     return;
                 }
                 var itemNode = target.closest(".metaTubeCustomItem");
@@ -2612,6 +2672,9 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
                 metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
                 metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
+                metaTubeSetChecked(page, '#chkEnableLibraryNavTabs', config.EnableLibraryNavTabs !== false);
+                metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab !== false);
+                metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs !== false);
                 metaTubeLoadCustomManager(page, config);
                 var currentUserId = "";
                 try {
@@ -2669,7 +2732,10 @@ define([], function () {
                 page.querySelector('#chkEnableTemplate').checked = config.EnableTemplate;
                 $('#txtNameTemplate', page).val(config.NameTemplate).change();
                 $('#txtTaglineTemplate', page).val(config.TaglineTemplate).change();
-                $('#selectTranslationMode', page).val(config.TranslationMode).change();
+                var translationMode = config.TranslationMode || "Disabled";
+                metaTubeSetChecked(page, '#chkTranslateTitle', translationMode === "Title" || translationMode === "Both");
+                metaTubeSetChecked(page, '#chkTranslateSummary', translationMode === "Summary" || translationMode === "Both");
+                $('#chkTranslateTitle', page).change();
                 $('#selectTranslationEngine', page).val(config.TranslationEngine).change();
                 $('#txtBaiduAppId', page).val(config.BaiduAppId).change();
                 $('#txtBaiduAppKey', page).val(config.BaiduAppKey).change();
@@ -3107,6 +3173,9 @@ define([], function () {
                     config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
+                    config.EnableLibraryNavTabs = $('#chkEnableLibraryNavTabs', form).prop('checked');
+                    config.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
+                    config.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                 }
                 var pageEl = form.closest ? form.closest('.MetaTubeConfigurationPage') : null;
                 if (pageEl && pageEl.__mtCustomEntries) {
@@ -3174,7 +3243,9 @@ define([], function () {
                 config.EnableTemplate = $('#chkEnableTemplate', form).prop('checked');
                 config.NameTemplate = $('#txtNameTemplate', form).val();
                 config.TaglineTemplate = $('#txtTaglineTemplate', form).val();
-                config.TranslationMode = $('#selectTranslationMode', form).val();
+                var trTitle = $('#chkTranslateTitle', form).prop('checked');
+                var trSummary = $('#chkTranslateSummary', form).prop('checked');
+                config.TranslationMode = trTitle && trSummary ? "Both" : (trTitle ? "Title" : (trSummary ? "Summary" : "Disabled"));
                 config.TranslationEngine = $('#selectTranslationEngine', form).val();
                 config.BaiduAppId = $('#txtBaiduAppId', form).val();
                 config.BaiduAppKey = $('#txtBaiduAppKey', form).val();
