@@ -1941,6 +1941,11 @@
                 panel.remove();
             });
         }
+        var storedKind = readStoredLibraryTab();
+        if ((storedKind === "actors" && !showActorTab) ||
+            ((storedKind === "genres" || storedKind === "tags") && !showGenreTagTabs)) {
+            storeLibraryTab("");
+        }
         var tabsElem = slider.closest('[is="emby-tabs"]') || document.querySelector(".headerMiddle [is='emby-tabs']");
         if (tabsElem && state.tabsElem !== tabsElem) {
             state.tabsElem = tabsElem;
@@ -1983,10 +1988,8 @@
             activateCustomTab("actors");
             return;
         }
-        if ((btn.textContent || "").trim() === "流派") {
-            if (clickConfig.EnableLibraryGenreTagTabs !== true) {
-                return;
-            }
+        var tabLabel = (btn.textContent || "").trim();
+        if (tabLabel === "流派" && clickConfig.EnableLibraryGenreTagTabs === true) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -1994,16 +1997,19 @@
             activateCustomTab("genres");
             return;
         }
-        if ((btn.textContent || "").trim() === "标签") {
-            if (clickConfig.EnableLibraryGenreTagTabs !== true) {
-                return;
-            }
+        if (tabLabel === "标签" && clickConfig.EnableLibraryGenreTagTabs === true) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
             storeLibraryTab("tags");
             activateCustomTab("tags");
             return;
+        }
+        // Native tab click: clear custom actor button state so syncActiveFromEmby won't jump back.
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        var actorBtn = slider ? slider.querySelector(".metaTubeActorTabButton") : null;
+        if (actorBtn) {
+            actorBtn.classList.remove("emby-tab-button-active");
         }
         storeLibraryTab("");
         if (state.page) {
@@ -2106,6 +2112,9 @@
     document.addEventListener("click", function (event) {
         var target = event.target;
         if (!target || !target.closest) {
+            return;
+        }
+        if (!target.closest(".metaTubeLibPanel")) {
             return;
         }
         var btn = target.closest(".mtLibBtn");
