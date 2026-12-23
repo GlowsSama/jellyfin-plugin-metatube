@@ -107,8 +107,55 @@
         return entry && entry.state !== "off" && entry.state !== false && entry.enabled !== false;
     }
 
-    function applyConfig(config) {
+    function getUserId() {
+        try {
+            return window.ApiClient && ApiClient.getCurrentUserId ? ApiClient.getCurrentUserId() : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function resolveUserConfig(config) {
         config = config || {};
+        var user = null;
+        try {
+            var map = JSON.parse(config.UserEnhanceSettings || "{}") || {};
+            var userId = getUserId();
+            user = userId && map[userId] ? map[userId] : null;
+        } catch (e) {
+            user = null;
+        }
+        function boolKey(key) {
+            if (user && typeof user[key] === "boolean") {
+                return user[key];
+            }
+            return config[key] === true;
+        }
+        function rawKey(key, fallback) {
+            if (user && Object.prototype.hasOwnProperty.call(user, key) && user[key] !== undefined && user[key] !== null) {
+                return user[key];
+            }
+            if (config[key] !== undefined && config[key] !== null) {
+                return config[key];
+            }
+            return fallback;
+        }
+        return {
+            EnableDetailBeautify: boolKey("EnableDetailBeautify"),
+            EnableHomeBeautify: boolKey("EnableHomeBeautify"),
+            EnableHomeBeautifyLibraryTitle: boolKey("EnableHomeBeautifyLibraryTitle"),
+            EnableExternalPlayer: boolKey("EnableExternalPlayer"),
+            EnableDanmaku: boolKey("EnableDanmaku"),
+            ExternalPlayerButtons: rawKey("ExternalPlayerButtons", ""),
+            CustomCss: rawKey("CustomCss", ""),
+            CustomCssEntries: rawKey("CustomCssEntries", ""),
+            CustomJs: rawKey("CustomJs", ""),
+            CustomJsEntries: rawKey("CustomJsEntries", "")
+        };
+    }
+
+    function applyConfig(config) {
+        config = resolveUserConfig(config);
 
         if (config.CustomCss) {
             addStyleText("mt-custom-css", config.CustomCss);
@@ -141,6 +188,8 @@
                 } else if (config.ExternalPlayerButtons) {
                     window.__metaTubeExternalPlayerFilter = String(config.ExternalPlayerButtons)
                         .split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+                } else {
+                    window.__metaTubeExternalPlayerFilter = null;
                 }
                 addScript("mt-external-player-js", assetUrl("metatube-external-player.js"));
             }

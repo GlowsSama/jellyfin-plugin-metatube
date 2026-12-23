@@ -1873,8 +1873,8 @@
             return;
         }
         var config = state.configData || {};
-        var showActorTab = config.EnableLibraryActorTab === true;
-        var showGenreTagTabs = config.EnableLibraryGenreTagTabs === true;
+        var showActorTab = userEnhanceSetting(config, "EnableLibraryActorTab", false) === true;
+        var showGenreTagTabs = userEnhanceSetting(config, "EnableLibraryGenreTagTabs", false) === true;
         var activePage = Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
             return !page.classList.contains("hide") && page.querySelector(".tabContent");
         })[0];
@@ -1977,8 +1977,10 @@
             return;
         }
         var clickConfig = state.configData || {};
+        var clickActorTab = userEnhanceSetting(clickConfig, "EnableLibraryActorTab", false) === true;
+        var clickGenreTagTabs = userEnhanceSetting(clickConfig, "EnableLibraryGenreTagTabs", false) === true;
         if (btn.classList.contains("metaTubeActorTabButton")) {
-            if (clickConfig.EnableLibraryActorTab !== true) {
+            if (!clickActorTab) {
                 return;
             }
             event.preventDefault();
@@ -1989,7 +1991,7 @@
             return;
         }
         var tabLabel = (btn.textContent || "").trim();
-        if (tabLabel === "流派" && clickConfig.EnableLibraryGenreTagTabs === true) {
+        if (tabLabel === "流派" && clickGenreTagTabs) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -1997,7 +1999,7 @@
             activateCustomTab("genres");
             return;
         }
-        if (tabLabel === "标签" && clickConfig.EnableLibraryGenreTagTabs === true) {
+        if (tabLabel === "标签" && clickGenreTagTabs) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
