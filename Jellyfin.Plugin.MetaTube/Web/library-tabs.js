@@ -274,6 +274,15 @@
             ".mtLibBtn:hover{background:rgba(128,128,128,.28);}",
             ".mtLibBtn:disabled{opacity:.45;cursor:default;}",
             ".mtLibBtn.isPrimary{background:var(--theme-accent-text-color,#7357c8);border-color:transparent;color:#fff;}",
+            ".mtLibGenreStyleMenuWrap{display:inline-block;position:relative;}",
+            ".mtLibGenreStyleMenu{background:#fff;border:1px solid rgba(128,128,128,.35);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);color:#222;display:flex;flex-direction:column;min-width:9.5em;padding:.35em;position:absolute;right:0;top:calc(100% + .35em);z-index:20;}",
+            ".mtLibGenreStyleMenu[hidden]{display:none;}",
+            "html.theme-dark .mtLibGenreStyleMenu{background:#1f1f22;color:#eee;}",
+            ".mtLibMenuItem{align-items:center;background:transparent;border:0;border-radius:7px;color:inherit;cursor:pointer;display:flex;font:inherit;font-size:.95em;gap:.45em;padding:.5em .7em;text-align:left;white-space:nowrap;}",
+            ".mtLibMenuItem:hover{background:rgba(128,128,128,.18);}",
+            ".mtLibMenuCheck{display:inline-block;font-size:.95em;text-align:center;visibility:hidden;width:1em;}",
+            ".mtLibMenuItem.isSelected .mtLibMenuCheck{visibility:visible;}",
+            ".mtLibMenuDivider{background:rgba(128,128,128,.25);height:1px;margin:.3em .35em;}",
             ".mtLibToggle{align-items:center;display:inline-flex;font-size:.95em;gap:.4em;opacity:.9;}",
             ".mtLibPagerRow{align-items:center;display:flex;flex-wrap:wrap;gap:.55em;margin:0 0 1em;}",
             ".mtLibPagerInfo{font-size:.85em;opacity:.65;}",
@@ -369,6 +378,11 @@
             }
         } catch (e) {
         }
+        var grouped = false;
+        try {
+            grouped = localStorage.getItem("metatube.library.genre.grouped") === "1";
+        } catch (e) {
+        }
         return {
             items: [],
             taxonomy: {},
@@ -376,6 +390,7 @@
             category: "all",
             sort: "name",
             style: style,
+            grouped: grouped,
             loading: false,
             loadedFor: ""
         };
@@ -490,9 +505,17 @@
                     '<select class="mtLibSelect mtLibGenreSort">' +
                         '<option value="name">字母排序</option>' +
                         '<option value="count">数量排序</option>' +
-                        '<option value="category">类型展开</option>' +
                     '</select>' +
-                    '<button type="button" class="mtLibBtn mtLibGenreStyleToggle">卡片风格</button>' +
+                    '<div class="mtLibGenreStyleMenuWrap">' +
+                        '<button type="button" class="mtLibBtn mtLibGenreStyleToggle">卡片风格-合并</button>' +
+                        '<div class="mtLibGenreStyleMenu" hidden>' +
+                            '<button type="button" class="mtLibMenuItem" data-genre-style="list"><span class="mtLibMenuCheck">✓</span>列表风格</button>' +
+                            '<button type="button" class="mtLibMenuItem" data-genre-style="chips"><span class="mtLibMenuCheck">✓</span>卡片风格</button>' +
+                            '<div class="mtLibMenuDivider"></div>' +
+                            '<button type="button" class="mtLibMenuItem" data-genre-group="expanded"><span class="mtLibMenuCheck">✓</span>展开</button>' +
+                            '<button type="button" class="mtLibMenuItem" data-genre-group="merged"><span class="mtLibMenuCheck">✓</span>合并</button>' +
+                        '</div>' +
+                    '</div>' +
                 '</div>' +
             '</div>' +
             '<div class="mtLibGenreContent"></div>';
@@ -785,7 +808,21 @@
         }
         var toggle = panel.querySelector(".mtLibGenreStyleToggle");
         if (toggle) {
-            toggle.textContent = st.style === "chips" ? "列表风格" : "卡片风格";
+            var styleLabel = st.style === "list" ? "列表风格" : "卡片风格";
+            var groupLabel = st.grouped ? "展开" : "合并";
+            toggle.textContent = styleLabel + "-" + groupLabel;
+            var styleMenu = panel.querySelector(".mtLibGenreStyleMenu");
+            if (styleMenu) {
+                Array.prototype.forEach.call(styleMenu.querySelectorAll(".mtLibMenuItem"), function (item) {
+                    var selected = false;
+                    if (item.hasAttribute("data-genre-style")) {
+                        selected = item.getAttribute("data-genre-style") === (st.style === "list" ? "list" : "chips");
+                    } else if (item.hasAttribute("data-genre-group")) {
+                        selected = item.getAttribute("data-genre-group") === (st.grouped ? "expanded" : "merged");
+                    }
+                    item.classList.toggle("isSelected", selected);
+                });
+            }
         }
 
         var query = (st.query || "").trim().toLowerCase();
@@ -805,7 +842,7 @@
 
         var list = panel.querySelector(".mtLibGenreContent");
         var html = [];
-        if (st.sort === "category" && tags.length) {
+        if (st.grouped && tags.length) {
             var groups = {};
             tags.forEach(function (item) {
                 var key = genreCategoryOf(st, item.name) || "other";
@@ -2167,7 +2204,35 @@
         if (!target || !target.closest) {
             return;
         }
+        Array.prototype.forEach.call(document.querySelectorAll(".mtLibGenreStyleMenu:not([hidden])"), function (menu) {
+            var wrap = menu.closest(".mtLibGenreStyleMenuWrap");
+            if (!wrap || !wrap.contains(target)) {
+                menu.hidden = true;
+            }
+        });
         if (!target.closest(".metaTubeLibPanel")) {
+            return;
+        }
+        var styleMenuItem = target.closest(".mtLibGenreStyleMenu .mtLibMenuItem");
+        if (styleMenuItem && state.genre) {
+            if (styleMenuItem.hasAttribute("data-genre-style")) {
+                state.genre.style = styleMenuItem.getAttribute("data-genre-style") === "list" ? "list" : "chips";
+                try {
+                    localStorage.setItem("metatube.library.genre.style", state.genre.style);
+                } catch (e) {
+                }
+            } else if (styleMenuItem.hasAttribute("data-genre-group")) {
+                state.genre.grouped = styleMenuItem.getAttribute("data-genre-group") === "expanded";
+                try {
+                    localStorage.setItem("metatube.library.genre.grouped", state.genre.grouped ? "1" : "0");
+                } catch (e) {
+                }
+            }
+            var openMenu = styleMenuItem.closest(".mtLibGenreStyleMenu");
+            if (openMenu) {
+                openMenu.hidden = true;
+            }
+            renderGenres();
             return;
         }
         var btn = target.closest(".mtLibBtn");
@@ -2194,12 +2259,15 @@
             return;
         }
         if (btn && btn.classList.contains("mtLibGenreStyleToggle") && state.genre) {
-            state.genre.style = state.genre.style === "chips" ? "list" : "chips";
-            try {
-                localStorage.setItem("metatube.library.genre.style", state.genre.style);
-            } catch (e) {
+            var wrap = btn.closest(".mtLibGenreStyleMenuWrap");
+            var menu = wrap ? wrap.querySelector(".mtLibGenreStyleMenu") : null;
+            if (menu) {
+                var willOpen = menu.hidden;
+                Array.prototype.forEach.call(document.querySelectorAll(".mtLibGenreStyleMenu"), function (item) {
+                    item.hidden = true;
+                });
+                menu.hidden = !willOpen;
             }
-            renderGenres();
             return;
         }
         if (btn && btn.classList.contains("mtLibTagStyleToggle") && state.tag) {
