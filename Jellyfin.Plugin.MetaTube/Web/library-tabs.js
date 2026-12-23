@@ -1253,7 +1253,7 @@
     }
 
     function getActiveHomeView() {
-        var candidates = document.querySelectorAll(".view-home-home:not(.hide), .homeView:not(.hide), [data-type='home']:not(.hide)");
+        var candidates = document.querySelectorAll(".view-home-home:not(.hide):not(.page-hidden), .homeView:not(.hide):not(.page-hidden), [data-type='home']:not(.hide):not(.page-hidden)");
         for (var i = 0; i < candidates.length; i++) {
             var el = candidates[i];
             if (el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)) {
@@ -1734,7 +1734,7 @@
     }
 
     function getActiveItemDetailView() {
-        var candidates = document.querySelectorAll(".itemView:not(.hide), [data-type='detail']:not(.hide), .detailPage:not(.hide), .itemDetailPage:not(.hide), .detailPageContent:not(.hide)");
+        var candidates = document.querySelectorAll(".itemView:not(.hide):not(.page-hidden), [data-type='detail']:not(.hide):not(.page-hidden), .detailPage:not(.hide):not(.page-hidden), .itemDetailPage:not(.hide):not(.page-hidden), .detailPageContent:not(.hide):not(.page-hidden)");
         for (var i = 0; i < candidates.length; i++) {
             var el = candidates[i];
             if (el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)) {
@@ -2065,9 +2065,20 @@
     }
 
     function getActiveLibraryPage() {
-        return Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
-            return !page.classList.contains("hide") && page.querySelector(".tabContent");
-        })[0] || null;
+        var pages = Array.prototype.slice.call(document.querySelectorAll(".page"));
+        for (var i = 0; i < pages.length; i++) {
+            var page = pages[i];
+            if (!page || page.classList.contains("hide") || page.classList.contains("page-hidden")) {
+                continue;
+            }
+            if (!page.querySelector(".tabContent")) {
+                continue;
+            }
+            if (page.offsetWidth || page.offsetHeight || page.getClientRects().length) {
+                return page;
+            }
+        }
+        return null;
     }
 
     function ensure() {
@@ -2201,8 +2212,13 @@
         var clickConfig = state.configData || {};
         var clickActorTab = userEnhanceSetting(clickConfig, "EnableLibraryActorTab", false) === true;
         var clickGenreTagTabs = userEnhanceSetting(clickConfig, "EnableLibraryGenreTagTabs", false) === true;
+        var clickPage = getActiveLibraryPage();
+        var clickSlider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
         if (btn.classList.contains("metaTubeActorTabButton")) {
             if (!clickActorTab) {
+                return;
+            }
+            if (!clickPage || state.page !== clickPage || !clickPage.querySelector(".metaTubeLibActorPanel")) {
                 return;
             }
             event.preventDefault();
@@ -2213,8 +2229,6 @@
             return;
         }
         var tabLabel = canonicalTabLabel(btn.textContent);
-        var clickPage = getActiveLibraryPage();
-        var clickSlider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
         var canUseGenrePanel = clickGenreTagTabs && state.page === clickPage && clickPage &&
             clickPage.querySelector(".metaTubeLibGenrePanel") && clickSlider && findGenreButton(clickSlider);
         if (tabLabel === "流派" && canUseGenrePanel) {
