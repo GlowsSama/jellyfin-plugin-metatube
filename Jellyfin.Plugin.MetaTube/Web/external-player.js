@@ -78,6 +78,14 @@
     if (!iconConfig.removeCustomBtns) {
         playBtns.push(...customBtns);
     }
+    if (Array.isArray(window.__metaTubeExternalPlayerFilter)) {
+        const allowedIds = window.__metaTubeExternalPlayerFilter.map(String);
+        for (let i = playBtns.length - 1; i >= 0; i--) {
+            if (allowedIds.indexOf(String(playBtns[i].id)) === -1) {
+                playBtns.splice(i, 1);
+            }
+        }
+    }
     const fileNameReg = /.*[\\/]|(\?.*)?$/g;
     const selectors = {
         // Detail page rating, release date information bar

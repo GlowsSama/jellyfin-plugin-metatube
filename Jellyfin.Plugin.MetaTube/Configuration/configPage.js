@@ -2296,6 +2296,303 @@ define([], function () {
             metaTubeActorMergeSeries(page, keepPerson, removePersons, resultEl);
         });
 
+        var MetaTubeExternalPlayers = [
+            { id: "embyPot", title: "Potplayer" },
+            { id: "embyVlc", title: "VLC" },
+            { id: "embyIINA", title: "IINA" },
+            { id: "embyNPlayer", title: "NPlayer" },
+            { id: "embyMX", title: "MXPlayer" },
+            { id: "embyMXPro", title: "MXPlayerPro" },
+            { id: "embyInfuse", title: "Infuse" },
+            { id: "embyStellarPlayer", title: "Stellar Player" },
+            { id: "embyMPV", title: "MPV" },
+            { id: "embyDDPlay", title: "DanDan Play" },
+            { id: "embyFileball", title: "Fileball" },
+            { id: "embyOmniPlayer", title: "OmniPlayer" },
+            { id: "embyFigPlayer", title: "FigPlayer" },
+            { id: "embySenPlayer", title: "SenPlayer" },
+            { id: "embyCopyUrl", title: "Copy Stream URL" },
+            { id: "hideByOS", title: "Heterogeneous Players" },
+            { id: "iconOnly", title: "Display Mode" },
+            { id: "notCurrentPot", title: "Multi-instance Potplayer" },
+            { id: "strmDirect", title: "STRM Direct" }
+        ];
+
+        function metaTubeCustomEsc(value) {
+            return String(value == null ? "" : value)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function metaTubeParseJson(raw, fallback) {
+            if (!raw) {
+                return fallback;
+            }
+            try {
+                var parsed = JSON.parse(raw);
+                return parsed == null ? fallback : parsed;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function metaTubeCustomState(page) {
+            if (!page.__mtCustomEntries) {
+                page.__mtCustomEntries = { js: [], css: [] };
+            }
+            return page.__mtCustomEntries;
+        }
+
+        function metaTubeCustomList(page, type) {
+            return metaTubeCustomState(page)[type === "css" ? "css" : "js"];
+        }
+
+        function metaTubeSyncCustomInputs(page) {
+            var state = metaTubeCustomState(page);
+            var jsInput = page.querySelector("#txtCustomJsEntries");
+            var cssInput = page.querySelector("#txtCustomCssEntries");
+            if (jsInput) {
+                jsInput.value = JSON.stringify(state.js || []);
+            }
+            if (cssInput) {
+                cssInput.value = JSON.stringify(state.css || []);
+            }
+        }
+
+        function metaTubeRenderExternalPlayers(page, selectedRaw) {
+            var host = page.querySelector("#externalPlayerList");
+            if (!host) {
+                return;
+            }
+            var selected = null;
+            if (selectedRaw === "__none__") {
+                selected = [];
+            } else if (selectedRaw) {
+                selected = String(selectedRaw).split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+            }
+            host.innerHTML = MetaTubeExternalPlayers.map(function (item) {
+                var checked = !selected || selected.indexOf(item.id) !== -1;
+                return '<label class="metaTubeExtItem"><input type="checkbox" class="chkExternalPlayer" value="' +
+                    metaTubeCustomEsc(item.id) + '"' + (checked ? " checked" : "") + '/><span>' +
+                    metaTubeCustomEsc(item.title) + "</span></label>";
+            }).join("");
+        }
+
+        function metaTubeRenderCustomList(page, type) {
+            var host = page.querySelector(type === "css" ? "#customCssList" : "#customJsList");
+            if (!host) {
+                return;
+            }
+            var list = metaTubeCustomList(page, type);
+            if (!list.length) {
+                host.innerHTML = '<div class="metaTubeCustomEmpty">暂无项目</div>';
+                return;
+            }
+            host.innerHTML = list.map(function (item, index) {
+                var enabled = item.state !== "off";
+                return '<div class="metaTubeCustomItem" data-index="' + index + '">' +
+                    '<input type="checkbox" class="metaTubeCustomCheck"' + (enabled ? " checked" : "") + ' title="启用"/>' +
+                    '<div class="metaTubeCustomInfo">' +
+                    '<div class="metaTubeCustomName">' + metaTubeCustomEsc(item.name || "未命名项目") + "</div>" +
+                    (item.description ? '<div class="metaTubeCustomDesc">' + metaTubeCustomEsc(item.description) + "</div>" : "") +
+                    '<div class="metaTubeCustomDate">' + metaTubeCustomEsc(item.date || "") + "</div>" +
+                    "</div>" +
+                    '<button type="button" class="metaTubeCustomBtn metaTubeCustomEdit">编辑</button>' +
+                    '<button type="button" class="metaTubeCustomBtn metaTubeCustomDelete">删除</button>' +
+                    "</div>";
+            }).join("");
+        }
+
+        function metaTubeEnsureCustomModal(page) {
+            var host = page.querySelector(".metaTubeCustomModalHost");
+            if (host) {
+                return host;
+            }
+            host = document.createElement("div");
+            host.className = "metaTubeCustomModalHost";
+            host.innerHTML =
+                '<div class="metaTubeCustomModal">' +
+                    '<div class="metaTubeCustomModalTitle"></div>' +
+                    '<div class="inputContainer"><label class="inputLabel inputLabelUnfocused">项目名称：</label>' +
+                        '<input class="emby-input metaTubeCustomNameInput" is="emby-input" type="text"/></div>' +
+                    '<div class="inputContainer"><label class="inputLabel inputLabelUnfocused">描述（可选）：</label>' +
+                        '<input class="emby-input metaTubeCustomDescInput" is="emby-input" type="text"/></div>' +
+                    '<label class="metaTubeCustomEnable"><input type="checkbox" class="metaTubeCustomEnabledInput"/><span>启用</span></label>' +
+                    '<div class="inputContainer"><label class="inputLabel inputLabelUnfocused">代码：</label>' +
+                        '<textarea class="emby-input metaTubeCustomContentInput" is="emby-input" rows="18" style="font-family:monospace;"></textarea></div>' +
+                    '<div class="metaTubeCustomModalActions">' +
+                        '<button type="button" class="metaTubeCustomBtn metaTubeCustomCancel">取消</button>' +
+                        '<button type="button" class="metaTubeCustomBtn isPrimary metaTubeCustomSubmit">保存</button>' +
+                    "</div>" +
+                "</div>";
+            page.appendChild(host);
+            return host;
+        }
+
+        function metaTubeOpenCustomModal(page, type, index) {
+            var host = metaTubeEnsureCustomModal(page);
+            var list = metaTubeCustomList(page, type);
+            var item = index >= 0 && list[index] ? list[index] : null;
+            host.setAttribute("data-type", type);
+            host.setAttribute("data-index", String(index));
+            host.querySelector(".metaTubeCustomModalTitle").textContent =
+                (item ? "编辑" : "新建") + (type === "css" ? " CSS" : " JavaScript") + " 项目";
+            host.querySelector(".metaTubeCustomNameInput").value = item ? (item.name || "") : "";
+            host.querySelector(".metaTubeCustomDescInput").value = item ? (item.description || "") : "";
+            host.querySelector(".metaTubeCustomEnabledInput").checked = item ? item.state !== "off" : true;
+            host.querySelector(".metaTubeCustomContentInput").value = item ? (item.content || "") : "";
+            host.classList.add("isOpen");
+            setTimeout(function () {
+                var input = host.querySelector(".metaTubeCustomNameInput");
+                if (input) {
+                    input.focus();
+                }
+            }, 30);
+        }
+
+        function metaTubeCloseCustomModal(page) {
+            var host = page.querySelector(".metaTubeCustomModalHost");
+            if (host) {
+                host.classList.remove("isOpen");
+            }
+        }
+
+        function metaTubeSaveCustomModal(page) {
+            var host = page.querySelector(".metaTubeCustomModalHost");
+            if (!host) {
+                return;
+            }
+            var type = host.getAttribute("data-type") === "css" ? "css" : "js";
+            var index = parseInt(host.getAttribute("data-index") || "-1", 10);
+            var list = metaTubeCustomList(page, type);
+            var name = (host.querySelector(".metaTubeCustomNameInput").value || "").trim() || "未命名项目";
+            var description = (host.querySelector(".metaTubeCustomDescInput").value || "").trim();
+            var content = host.querySelector(".metaTubeCustomContentInput").value || "";
+            var enabled = host.querySelector(".metaTubeCustomEnabledInput").checked;
+            var date = new Date().toLocaleString("zh-CN", { hour12: false });
+            var entry = {
+                name: name,
+                description: description,
+                content: content,
+                state: enabled ? "on" : "off",
+                date: date
+            };
+            if (index >= 0 && list[index]) {
+                list[index] = entry;
+            } else {
+                list.push(entry);
+            }
+            metaTubeSyncCustomInputs(page);
+            metaTubeRenderCustomList(page, type);
+            metaTubeCloseCustomModal(page);
+        }
+
+        function metaTubeBindCustomManager(page) {
+            if (page.__mtCustomBound) {
+                return;
+            }
+            page.__mtCustomBound = true;
+            page.addEventListener("click", function (event) {
+                var target = event.target;
+                if (!target || !target.closest) {
+                    return;
+                }
+                if (target.closest("#btnCustomJsAdd")) {
+                    metaTubeOpenCustomModal(page, "js", -1);
+                    return;
+                }
+                if (target.closest("#btnCustomCssAdd")) {
+                    metaTubeOpenCustomModal(page, "css", -1);
+                    return;
+                }
+                if (target.closest(".metaTubeCustomSubmit")) {
+                    metaTubeSaveCustomModal(page);
+                    return;
+                }
+                if (target.closest(".metaTubeCustomCancel")) {
+                    metaTubeCloseCustomModal(page);
+                    return;
+                }
+                var modalHost = page.querySelector(".metaTubeCustomModalHost");
+                if (modalHost && target === modalHost) {
+                    metaTubeCloseCustomModal(page);
+                    return;
+                }
+                var editBtn = target.closest(".metaTubeCustomEdit");
+                var delBtn = target.closest(".metaTubeCustomDelete");
+                if (editBtn || delBtn) {
+                    var itemNode = target.closest(".metaTubeCustomItem");
+                    var listNode = target.closest(".metaTubeCustomList");
+                    if (!itemNode || !listNode) {
+                        return;
+                    }
+                    var type = listNode.id === "customCssList" ? "css" : "js";
+                    var index = parseInt(itemNode.getAttribute("data-index") || "-1", 10);
+                    var list = metaTubeCustomList(page, type);
+                    if (editBtn) {
+                        metaTubeOpenCustomModal(page, type, index);
+                    } else if (index >= 0) {
+                        var item = list[index];
+                        if (window.confirm("删除项目「" + ((item && item.name) || "") + "」？")) {
+                            list.splice(index, 1);
+                            metaTubeSyncCustomInputs(page);
+                            metaTubeRenderCustomList(page, type);
+                        }
+                    }
+                }
+            });
+            page.addEventListener("change", function (event) {
+                var target = event.target;
+                if (!target || !target.classList || !target.classList.contains("metaTubeCustomCheck")) {
+                    return;
+                }
+                var itemNode = target.closest(".metaTubeCustomItem");
+                var listNode = target.closest(".metaTubeCustomList");
+                if (!itemNode || !listNode) {
+                    return;
+                }
+                var type = listNode.id === "customCssList" ? "css" : "js";
+                var index = parseInt(itemNode.getAttribute("data-index") || "-1", 10);
+                var list = metaTubeCustomList(page, type);
+                if (list[index]) {
+                    list[index].state = target.checked ? "on" : "off";
+                    metaTubeSyncCustomInputs(page);
+                }
+            });
+        }
+
+        function metaTubeLoadCustomManager(page, config) {
+            var state = metaTubeCustomState(page);
+            state.js = metaTubeParseJson(config.CustomJsEntries, []);
+            if (!state.js.length && config.CustomJs) {
+                state.js = [{
+                    name: "自定义 JavaScript",
+                    description: "",
+                    content: config.CustomJs,
+                    state: "on",
+                    date: ""
+                }];
+            }
+            state.css = metaTubeParseJson(config.CustomCssEntries, []);
+            if (!state.css.length && config.CustomCss) {
+                state.css = [{
+                    name: "自定义 CSS",
+                    description: "",
+                    content: config.CustomCss,
+                    state: "on",
+                    date: ""
+                }];
+            }
+            metaTubeBindCustomManager(page);
+            metaTubeSyncCustomInputs(page);
+            metaTubeRenderCustomList(page, "js");
+            metaTubeRenderCustomList(page, "css");
+            metaTubeRenderExternalPlayers(page, config.ExternalPlayerButtons || "");
+        }
+
         window.metaTubeInitPage = function (page) {
             Dashboard.showLoadingMsg();
             var savedTab = "service";
@@ -2315,10 +2612,23 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
                 metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
                 metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
-                $('#txtCustomCss', page).val(config.CustomCss || '').change();
-                $('#txtCustomJs', page).val(config.CustomJs || '').change();
-                metaTubeSetChecked(page, '#chkEnableActorWall', config.EnableActorWall !== false);
-                metaTubeSetChecked(page, '#chkEnableActorStills', config.EnableActorStills !== false);
+                metaTubeLoadCustomManager(page, config);
+                var currentUserId = "";
+                try {
+                    currentUserId = (window.ApiClient && ApiClient.getCurrentUserId) ? ApiClient.getCurrentUserId() : "";
+                } catch (e) {
+                }
+                var userEnhanceMap = metaTubeParseJson(config.UserEnhanceSettings, {});
+                if (!userEnhanceMap || typeof userEnhanceMap !== "object") {
+                    userEnhanceMap = {};
+                }
+                var userEnhance = currentUserId && userEnhanceMap[currentUserId] ? userEnhanceMap[currentUserId] : null;
+                page.__mtUserId = currentUserId;
+                page.__mtUserEnhanceMap = userEnhanceMap;
+                metaTubeSetChecked(page, '#chkEnableActorWall',
+                    userEnhance && typeof userEnhance.EnableActorWall === "boolean" ? userEnhance.EnableActorWall : config.EnableActorWall !== false);
+                metaTubeSetChecked(page, '#chkEnableActorStills',
+                    userEnhance && typeof userEnhance.EnableActorStills === "boolean" ? userEnhance.EnableActorStills : config.EnableActorStills !== false);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -2797,14 +3107,30 @@ define([], function () {
                     config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
-                    config.CustomCss = $('#txtCustomCss', form).val();
-                    config.CustomJs = $('#txtCustomJs', form).val();
                 }
-                if ($('#chkEnableActorWall', form).length) {
-                    config.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
+                var pageEl = form.closest ? form.closest('.MetaTubeConfigurationPage') : null;
+                if (pageEl && pageEl.__mtCustomEntries) {
+                    config.CustomJsEntries = JSON.stringify(pageEl.__mtCustomEntries.js || []);
+                    config.CustomCssEntries = JSON.stringify(pageEl.__mtCustomEntries.css || []);
+                    config.CustomJs = "";
+                    config.CustomCss = "";
                 }
-                if ($('#chkEnableActorStills', form).length) {
-                    config.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
+                if (form.querySelector('#externalPlayerList')) {
+                    var allExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer')).map(function (el) { return el.value; });
+                    var checkedExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer:checked')).map(function (el) { return el.value; });
+                    config.ExternalPlayerButtons = checkedExt.length === allExt.length ? "" : (checkedExt.length === 0 ? "__none__" : checkedExt.join(","));
+                }
+                if (pageEl && $('#chkEnableActorWall', form).length) {
+                    var userId = pageEl.__mtUserId || (window.ApiClient && ApiClient.getCurrentUserId ? ApiClient.getCurrentUserId() : "");
+                    var userMap = pageEl.__mtUserEnhanceMap || metaTubeParseJson(config.UserEnhanceSettings, {});
+                    if (!userMap || typeof userMap !== "object") {
+                        userMap = {};
+                    }
+                    userMap[userId] = {
+                        EnableActorWall: $('#chkEnableActorWall', form).prop('checked'),
+                        EnableActorStills: $('#chkEnableActorStills', form).prop('checked')
+                    };
+                    config.UserEnhanceSettings = JSON.stringify(userMap);
                 }
                 if ($('#chkEnableCollections', form).length) {
                     config.EnableCollections = $('#chkEnableCollections', form).prop('checked');

@@ -91,12 +91,33 @@
         });
     }
 
+    function parseEntries(raw) {
+        if (!raw) {
+            return [];
+        }
+        try {
+            var value = JSON.parse(raw);
+            return Array.isArray(value) ? value : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function isEntryEnabled(entry) {
+        return entry && entry.state !== "off" && entry.state !== false && entry.enabled !== false;
+    }
+
     function applyConfig(config) {
         config = config || {};
 
         if (config.CustomCss) {
             addStyleText("mt-custom-css", config.CustomCss);
         }
+        parseEntries(config.CustomCssEntries).forEach(function (entry, index) {
+            if (isEntryEnabled(entry) && entry.content) {
+                addStyleText("mt-custom-css-" + index, entry.content);
+            }
+        });
 
         if (config.EnableDetailBeautify !== false) {
             addStyleLink("mt-detail-beautify", assetUrl("metatube-detail-beautify.css"));
@@ -115,12 +136,25 @@
                 addScript("mt-home-beautify-js", assetUrl("metatube-home-beautify.js"));
             }
             if (config.EnableExternalPlayer !== false) {
+                if (config.ExternalPlayerButtons === "__none__") {
+                    window.__metaTubeExternalPlayerFilter = [];
+                } else if (config.ExternalPlayerButtons) {
+                    window.__metaTubeExternalPlayerFilter = String(config.ExternalPlayerButtons)
+                        .split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+                }
                 addScript("mt-external-player-js", assetUrl("metatube-external-player.js"));
             }
             if (config.EnableDanmaku !== false) {
                 addScript("mt-danmaku-js", assetUrl("metatube-danmaku.js"));
             }
-            runCustomJs(config.CustomJs);
+            if (config.CustomJs) {
+                runCustomJs(config.CustomJs);
+            }
+            parseEntries(config.CustomJsEntries).forEach(function (entry) {
+                if (isEntryEnabled(entry) && entry.content) {
+                    runCustomJs(entry.content);
+                }
+            });
         });
     }
 

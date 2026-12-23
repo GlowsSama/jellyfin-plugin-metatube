@@ -146,6 +146,34 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableDanmaku { get; set; } = true;
 
 #if __EMBY__
+    [DisplayName("外置播放器按钮")]
+    [Description("启用的外置播放器按钮 ID 列表（逗号分隔）；留空表示全部启用。")]
+    [Browsable(false)]
+#endif
+    public string ExternalPlayerButtons { get; set; } = string.Empty;
+
+#if __EMBY__
+    [DisplayName("用户增强设置")]
+    [Description("按用户保存的增强设置（JSON），例如演员墙和写真墙开关。")]
+    [Browsable(false)]
+#endif
+    public string UserEnhanceSettings { get; set; } = string.Empty;
+
+#if __EMBY__
+    [DisplayName("自定义 JavaScript 项目")]
+    [Description("个性化管理：自定义 JavaScript 项目列表（JSON）。")]
+    [Browsable(false)]
+#endif
+    public string CustomJsEntries { get; set; } = string.Empty;
+
+#if __EMBY__
+    [DisplayName("自定义 CSS 项目")]
+    [Description("个性化管理：自定义 CSS 项目列表（JSON）。")]
+    [Browsable(false)]
+#endif
+    public string CustomCssEntries { get; set; } = string.Empty;
+
+#if __EMBY__
     [DisplayName("自定义 CSS")]
     [Description("个性化管理：在所有页面加载的自定义 CSS。")]
     [Browsable(false)]
