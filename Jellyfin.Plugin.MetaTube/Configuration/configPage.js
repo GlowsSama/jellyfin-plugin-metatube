@@ -138,6 +138,11 @@ define([], function () {
             var selected = getSelectedGenreMergeProviders();
             var total = selected.length + (getGenreFollowDefaultChecked() ? 1 : 0);
             $('#genreMergeProviderCount').text("已选择 " + total + " / 5 个");
+            var summary = selected.slice(0, 5).join("、");
+            if (selected.length > 5) {
+                summary += "…";
+            }
+            $('#genreMergeProviderSummary').text(summary || "未选择来源");
         }
 
         function renderGenreMergeProviders(value, remoteProviders) {
@@ -224,7 +229,11 @@ define([], function () {
             var total = $('.metaTubeMovieProviderFilterOption').length;
             var allProviders = $('#chkAllMovieProviders');
 
-            $('#movieProviderFilterSummary').text("");
+            var summary = selected.slice(0, 5).join("、");
+            if (selected.length > 5) {
+                summary += "…";
+            }
+            $('#movieProviderFilterSummary').text(summary || "未选择来源");
             $('#movieProviderFilterCount').text("已选择 " + selected.length + " 个");
             allProviders.prop("checked", total > 0 && selected.length === total);
             allProviders.prop("indeterminate", selected.length > 0 && selected.length < total);
