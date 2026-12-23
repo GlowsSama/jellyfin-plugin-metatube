@@ -2554,6 +2554,31 @@ define([], function () {
                     metaTubeOpenCustomModal(page, "css", -1);
                     return;
                 }
+                if (target.closest("#btnScanLibraryTabs")) {
+                    metaTubeScanLibraryTabs(page);
+                    return;
+                }
+                var scannedBtn = target.closest(".metaTubeScannedTabBtn");
+                if (scannedBtn) {
+                    var chip = scannedBtn.closest(".metaTubeScannedTab");
+                    var tabName = chip ? (chip.getAttribute("data-tab-name") || "") : "";
+                    if (tabName) {
+                        var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
+                        var idx = hidden.indexOf(tabName);
+                        if (idx >= 0) {
+                            hidden.splice(idx, 1);
+                        } else {
+                            hidden.push(tabName);
+                        }
+                        page.__mtHiddenLibraryTabs = hidden;
+                        var hiddenInput = page.querySelector("#txtHiddenLibraryTabs");
+                        if (hiddenInput) {
+                            hiddenInput.value = JSON.stringify(hidden);
+                        }
+                        metaTubeRenderLibraryTabScan(page);
+                    }
+                    return;
+                }
                 if (target.closest(".metaTubeCustomSubmit")) {
                     metaTubeSaveCustomModal(page);
                     return;
@@ -2624,6 +2649,147 @@ define([], function () {
             });
         }
 
+        function metaTubeRenderLibraryTabScan(page) {
+            var host = page.querySelector("#libraryTabsScanList");
+            if (!host) {
+                return;
+            }
+            var status = page.querySelector("#libraryTabsScanStatus");
+            var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
+            var tabs = [];
+            try {
+                tabs = JSON.parse(sessionStorage.getItem("metatube.scan.libraryTabs") || "[]");
+            } catch (e) {
+                tabs = [];
+            }
+            if (!Array.isArray(tabs)) {
+                tabs = [];
+            }
+            hidden.forEach(function (name) {
+                if (tabs.indexOf(name) === -1) {
+                    tabs.push(name);
+                }
+            });
+            if (status) {
+                status.textContent = tabs.length
+                    ? ("已扫描 " + tabs.length + " 个标签页，点击 × 隐藏")
+                    : "点击获取扫描当前账号所有媒体库的标签页";
+            }
+            host.innerHTML = tabs.map(function (name) {
+                var isHidden = hidden.indexOf(name) !== -1;
+                return '<span class="metaTubeScannedTab' + (isHidden ? " isHidden" : "") +
+                    '" data-tab-name="' + metaTubeCustomEsc(name) + '">' +
+                    metaTubeCustomEsc(name) +
+                    '<button type="button" class="metaTubeScannedTabBtn" title="' +
+                    (isHidden ? "恢复显示" : "隐藏该标签页") + '">' +
+                    (isHidden ? "恢复" : "×") + "</button></span>";
+            }).join("");
+        }
+
+        function metaTubeScanSleep(ms) {
+            return new Promise(function (resolve) {
+                setTimeout(resolve, ms);
+            });
+        }
+
+        function metaTubeWaitLibraryTabs(parentId) {
+            return new Promise(function (resolve) {
+                var started = Date.now();
+                (function check() {
+                    var hash = location.hash || "";
+                    var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+                    var buttons = slider
+                        ? Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button")).filter(function (b) {
+                            return b.getClientRects().length > 0 && b.offsetWidth > 0;
+                        })
+                        : [];
+                    if ((hash.indexOf(parentId) >= 0 || Date.now() - started > 3000) && buttons.length) {
+                        resolve();
+                        return;
+                    }
+                    if (Date.now() - started > 5000) {
+                        resolve();
+                        return;
+                    }
+                    setTimeout(check, 150);
+                })();
+            });
+        }
+
+        function metaTubeReadVisibleLibraryTabs() {
+            var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+            if (!slider) {
+                return [];
+            }
+            return Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button"))
+                .filter(function (btn) {
+                    if (btn.classList.contains("mtLibTabHidden")) {
+                        return true;
+                    }
+                    return btn.getClientRects().length > 0 && btn.offsetWidth > 0 &&
+                        getComputedStyle(btn).visibility !== "hidden";
+                })
+                .map(function (btn) {
+                    return (btn.textContent || "").trim();
+                })
+                .filter(Boolean);
+        }
+
+        async function metaTubeScanLibraryTabs(page) {
+            var btn = page.querySelector("#btnScanLibraryTabs");
+            var status = page.querySelector("#libraryTabsScanStatus");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "扫描中…";
+            }
+            if (status) {
+                status.textContent = "正在保存设置并扫描当前账号的媒体库标签页…";
+            }
+            var form = page.querySelector("form.MetaTubeConfigurationForm");
+            if (form) {
+                try {
+                    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+                } catch (e) {
+                }
+            }
+            await metaTubeScanSleep(1800);
+            var tabs = [];
+            var seen = {};
+            try {
+                var userId = ApiClient.getCurrentUserId();
+                var serverId = ApiClient.serverId();
+                var viewsRes = await ApiClient.getUserViews({}, userId);
+                var views = (viewsRes && viewsRes.Items) || [];
+                for (var i = 0; i < views.length; i++) {
+                    var view = views[i];
+                    if (!view || !view.Id) {
+                        continue;
+                    }
+                    try {
+                        Emby.Page.show("/videos?serverId=" + encodeURIComponent(serverId) +
+                            "&parentId=" + encodeURIComponent(view.Id));
+                    } catch (e) {
+                    }
+                    await metaTubeWaitLibraryTabs(view.Id);
+                    await metaTubeScanSleep(850);
+                    metaTubeReadVisibleLibraryTabs().forEach(function (name) {
+                        if (!seen[name]) {
+                            seen[name] = true;
+                            tabs.push(name);
+                        }
+                    });
+                }
+                sessionStorage.setItem("metatube.scan.libraryTabs", JSON.stringify(tabs));
+            } catch (e) {
+                console.error("[MetaTube] 扫描媒体库标签页失败", e);
+            } finally {
+                try {
+                    Emby.Page.show("/configurationpage?name=MetaTube");
+                } catch (e) {
+                }
+            }
+        }
+
         function metaTubeLoadCustomManager(page, config) {
             var state = metaTubeCustomState(page);
             state.js = metaTubeParseJson(config.CustomJsEntries, []);
@@ -2672,10 +2838,10 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
                 metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
                 metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
-                metaTubeSetChecked(page, '#chkEnableLibraryNavTabs', config.EnableLibraryNavTabs !== false);
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab !== false);
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs !== false);
                 metaTubeLoadCustomManager(page, config);
+                metaTubeRenderLibraryTabScan(page);
                 var currentUserId = "";
                 try {
                     currentUserId = (window.ApiClient && ApiClient.getCurrentUserId) ? ApiClient.getCurrentUserId() : "";
@@ -2688,6 +2854,18 @@ define([], function () {
                 var userEnhance = currentUserId && userEnhanceMap[currentUserId] ? userEnhanceMap[currentUserId] : null;
                 page.__mtUserId = currentUserId;
                 page.__mtUserEnhanceMap = userEnhanceMap;
+                var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
+                if ($('#selectActorWallSort', page).length) {
+                    $('#selectActorWallSort', page).val(actorWallSort);
+                }
+                var hiddenLibraryTabs = (userEnhance && Array.isArray(userEnhance.HiddenLibraryTabs))
+                    ? userEnhance.HiddenLibraryTabs.slice()
+                    : [];
+                page.__mtHiddenLibraryTabs = hiddenLibraryTabs;
+                var hiddenLibraryInput = page.querySelector('#txtHiddenLibraryTabs');
+                if (hiddenLibraryInput) {
+                    hiddenLibraryInput.value = JSON.stringify(hiddenLibraryTabs);
+                }
                 metaTubeSetChecked(page, '#chkEnableActorWall',
                     userEnhance && typeof userEnhance.EnableActorWall === "boolean" ? userEnhance.EnableActorWall : config.EnableActorWall !== false);
                 metaTubeSetChecked(page, '#chkEnableActorStills',
@@ -3173,7 +3351,6 @@ define([], function () {
                     config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
-                    config.EnableLibraryNavTabs = $('#chkEnableLibraryNavTabs', form).prop('checked');
                     config.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     config.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                 }
@@ -3197,7 +3374,9 @@ define([], function () {
                     }
                     userMap[userId] = {
                         EnableActorWall: $('#chkEnableActorWall', form).prop('checked'),
-                        EnableActorStills: $('#chkEnableActorStills', form).prop('checked')
+                        EnableActorStills: $('#chkEnableActorStills', form).prop('checked'),
+                        ActorWallSort: $('#selectActorWallSort', form).val() || "random",
+                        HiddenLibraryTabs: Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : []
                     };
                     config.UserEnhanceSettings = JSON.stringify(userMap);
                 }
@@ -3266,7 +3445,13 @@ define([], function () {
                 var serverSmartState = metaTubeSmartParse(config.SmartCollections);
                 metaTubeSmartMergeRuntime(MetaTubeSmartState, serverSmartState);
                 config.SmartCollections = JSON.stringify(MetaTubeSmartState);
-                ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config).then(Dashboard.processPluginConfigurationUpdateResult);
+                ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config).then(function (result) {
+                    try {
+                        localStorage.setItem("metatube.config.updated", String(Date.now()));
+                    } catch (e) {
+                    }
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                });
             });
             // Disable default form submission
             return false;

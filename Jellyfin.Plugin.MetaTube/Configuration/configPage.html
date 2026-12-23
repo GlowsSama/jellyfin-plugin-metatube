@@ -1192,6 +1192,38 @@
             color: #fff;
             opacity: 1;
         }
+
+        .MetaTubeConfigurationPage .metaTubeScannedTabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .MetaTubeConfigurationPage .metaTubeScannedTab {
+            align-items: center;
+            border: 1px solid var(--mt-card-border);
+            border-radius: 999px;
+            display: inline-flex;
+            font-size: 0.88em;
+            gap: 5px;
+            padding: 4px 6px 4px 12px;
+        }
+        .MetaTubeConfigurationPage .metaTubeScannedTab.isHidden {
+            opacity: 0.45;
+            text-decoration: line-through;
+        }
+        .MetaTubeConfigurationPage .metaTubeScannedTabBtn {
+            background: transparent;
+            border: 0;
+            border-radius: 999px;
+            color: inherit;
+            cursor: pointer;
+            font-size: 0.95em;
+            padding: 2px 7px;
+        }
+        .MetaTubeConfigurationPage .metaTubeScannedTabBtn:hover {
+            background: rgba(128, 128, 128, 0.2);
+        }
     </style>
     <div data-role="content">
         <div class="content-primary">
@@ -1702,7 +1734,15 @@
                             <input id="chkEnableActorWall" is="emby-checkbox" name="chkEnableActorWall" type="checkbox"/>
                             <span>首页显示演员墙</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">在 Emby 首页顶部显示随机演员墙。</div>
+                    </div>
+                    <div class="selectContainer">
+                        <select class="emby-select-withcolor emby-select" id="selectActorWallSort" is="emby-select" name="selectActorWallSort" aria-label="演员墙排序">
+                            <option value="random">随机</option>
+                            <option value="recent">最近更新</option>
+                            <option value="count">按作品数量</option>
+                            <option value="name">按首字母</option>
+                            <option value="plays">按观看次数</option>
+                        </select>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -1717,21 +1757,24 @@
                     <h2 class="sectionTitle">媒体库增强</h2>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
-                            <input id="chkEnableLibraryNavTabs" is="emby-checkbox" name="chkEnableLibraryNavTabs" type="checkbox"/>
-                            <span>顶部导航栏标签页</span>
-                        </label>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
                             <input id="chkEnableLibraryActorTab" is="emby-checkbox" name="chkEnableLibraryActorTab" type="checkbox"/>
-                            <span>演员浏览</span>
+                            <span>增加演员项</span>
                         </label>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableLibraryGenreTagTabs" is="emby-checkbox" name="chkEnableLibraryGenreTagTabs" type="checkbox"/>
-                            <span>流派与标签浏览</span>
+                            <span>美化流派与标签</span>
                         </label>
+                    </div>
+                    <div class="metaTubeLibraryTabScan">
+                        <div class="metaTubeCustomHeader">
+                            <h3 class="metaTubeCustomTitle">自定义导航栏标签页</h3>
+                            <button type="button" class="metaTubeCustomAdd" id="btnScanLibraryTabs">获取</button>
+                        </div>
+                        <div id="libraryTabsScanStatus" class="fieldDescription">点击获取扫描当前账号所有媒体库的标签页</div>
+                        <div id="libraryTabsScanList" class="metaTubeScannedTabs"></div>
+                        <input type="hidden" id="txtHiddenLibraryTabs" value="[]"/>
                     </div>
                 </div>
 
@@ -4375,6 +4418,31 @@
                     metaTubeOpenCustomModal(page, "css", -1);
                     return;
                 }
+                if (target.closest("#btnScanLibraryTabs")) {
+                    metaTubeScanLibraryTabs(page);
+                    return;
+                }
+                var scannedBtn = target.closest(".metaTubeScannedTabBtn");
+                if (scannedBtn) {
+                    var chip = scannedBtn.closest(".metaTubeScannedTab");
+                    var tabName = chip ? (chip.getAttribute("data-tab-name") || "") : "";
+                    if (tabName) {
+                        var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
+                        var idx = hidden.indexOf(tabName);
+                        if (idx >= 0) {
+                            hidden.splice(idx, 1);
+                        } else {
+                            hidden.push(tabName);
+                        }
+                        page.__mtHiddenLibraryTabs = hidden;
+                        var hiddenInput = page.querySelector("#txtHiddenLibraryTabs");
+                        if (hiddenInput) {
+                            hiddenInput.value = JSON.stringify(hidden);
+                        }
+                        metaTubeRenderLibraryTabScan(page);
+                    }
+                    return;
+                }
                 if (target.closest(".metaTubeCustomSubmit")) {
                     metaTubeSaveCustomModal(page);
                     return;
@@ -4445,6 +4513,147 @@
             });
         }
 
+        function metaTubeRenderLibraryTabScan(page) {
+            var host = page.querySelector("#libraryTabsScanList");
+            if (!host) {
+                return;
+            }
+            var status = page.querySelector("#libraryTabsScanStatus");
+            var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
+            var tabs = [];
+            try {
+                tabs = JSON.parse(sessionStorage.getItem("metatube.scan.libraryTabs") || "[]");
+            } catch (e) {
+                tabs = [];
+            }
+            if (!Array.isArray(tabs)) {
+                tabs = [];
+            }
+            hidden.forEach(function (name) {
+                if (tabs.indexOf(name) === -1) {
+                    tabs.push(name);
+                }
+            });
+            if (status) {
+                status.textContent = tabs.length
+                    ? ("已扫描 " + tabs.length + " 个标签页，点击 × 隐藏")
+                    : "点击获取扫描当前账号所有媒体库的标签页";
+            }
+            host.innerHTML = tabs.map(function (name) {
+                var isHidden = hidden.indexOf(name) !== -1;
+                return '<span class="metaTubeScannedTab' + (isHidden ? " isHidden" : "") +
+                    '" data-tab-name="' + metaTubeCustomEsc(name) + '">' +
+                    metaTubeCustomEsc(name) +
+                    '<button type="button" class="metaTubeScannedTabBtn" title="' +
+                    (isHidden ? "恢复显示" : "隐藏该标签页") + '">' +
+                    (isHidden ? "恢复" : "×") + "</button></span>";
+            }).join("");
+        }
+
+        function metaTubeScanSleep(ms) {
+            return new Promise(function (resolve) {
+                setTimeout(resolve, ms);
+            });
+        }
+
+        function metaTubeWaitLibraryTabs(parentId) {
+            return new Promise(function (resolve) {
+                var started = Date.now();
+                (function check() {
+                    var hash = location.hash || "";
+                    var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+                    var buttons = slider
+                        ? Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button")).filter(function (b) {
+                            return b.getClientRects().length > 0 && b.offsetWidth > 0;
+                        })
+                        : [];
+                    if ((hash.indexOf(parentId) >= 0 || Date.now() - started > 3000) && buttons.length) {
+                        resolve();
+                        return;
+                    }
+                    if (Date.now() - started > 5000) {
+                        resolve();
+                        return;
+                    }
+                    setTimeout(check, 150);
+                })();
+            });
+        }
+
+        function metaTubeReadVisibleLibraryTabs() {
+            var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+            if (!slider) {
+                return [];
+            }
+            return Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button"))
+                .filter(function (btn) {
+                    if (btn.classList.contains("mtLibTabHidden")) {
+                        return true;
+                    }
+                    return btn.getClientRects().length > 0 && btn.offsetWidth > 0 &&
+                        getComputedStyle(btn).visibility !== "hidden";
+                })
+                .map(function (btn) {
+                    return (btn.textContent || "").trim();
+                })
+                .filter(Boolean);
+        }
+
+        async function metaTubeScanLibraryTabs(page) {
+            var btn = page.querySelector("#btnScanLibraryTabs");
+            var status = page.querySelector("#libraryTabsScanStatus");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "扫描中…";
+            }
+            if (status) {
+                status.textContent = "正在保存设置并扫描当前账号的媒体库标签页…";
+            }
+            var form = page.querySelector("form.MetaTubeConfigurationForm");
+            if (form) {
+                try {
+                    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+                } catch (e) {
+                }
+            }
+            await metaTubeScanSleep(1800);
+            var tabs = [];
+            var seen = {};
+            try {
+                var userId = ApiClient.getCurrentUserId();
+                var serverId = ApiClient.serverId();
+                var viewsRes = await ApiClient.getUserViews({}, userId);
+                var views = (viewsRes && viewsRes.Items) || [];
+                for (var i = 0; i < views.length; i++) {
+                    var view = views[i];
+                    if (!view || !view.Id) {
+                        continue;
+                    }
+                    try {
+                        Emby.Page.show("/videos?serverId=" + encodeURIComponent(serverId) +
+                            "&parentId=" + encodeURIComponent(view.Id));
+                    } catch (e) {
+                    }
+                    await metaTubeWaitLibraryTabs(view.Id);
+                    await metaTubeScanSleep(850);
+                    metaTubeReadVisibleLibraryTabs().forEach(function (name) {
+                        if (!seen[name]) {
+                            seen[name] = true;
+                            tabs.push(name);
+                        }
+                    });
+                }
+                sessionStorage.setItem("metatube.scan.libraryTabs", JSON.stringify(tabs));
+            } catch (e) {
+                console.error("[MetaTube] 扫描媒体库标签页失败", e);
+            } finally {
+                try {
+                    Emby.Page.show("/configurationpage?name=MetaTube");
+                } catch (e) {
+                }
+            }
+        }
+
         function metaTubeLoadCustomManager(page, config) {
             var state = metaTubeCustomState(page);
             state.js = metaTubeParseJson(config.CustomJsEntries, []);
@@ -4493,10 +4702,10 @@
                 metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
                 metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
                 metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
-                metaTubeSetChecked(page, '#chkEnableLibraryNavTabs', config.EnableLibraryNavTabs !== false);
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab !== false);
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs !== false);
                 metaTubeLoadCustomManager(page, config);
+                metaTubeRenderLibraryTabScan(page);
                 var currentUserId = "";
                 try {
                     currentUserId = (window.ApiClient && ApiClient.getCurrentUserId) ? ApiClient.getCurrentUserId() : "";
@@ -4509,6 +4718,18 @@
                 var userEnhance = currentUserId && userEnhanceMap[currentUserId] ? userEnhanceMap[currentUserId] : null;
                 page.__mtUserId = currentUserId;
                 page.__mtUserEnhanceMap = userEnhanceMap;
+                var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
+                if ($('#selectActorWallSort', page).length) {
+                    $('#selectActorWallSort', page).val(actorWallSort);
+                }
+                var hiddenLibraryTabs = (userEnhance && Array.isArray(userEnhance.HiddenLibraryTabs))
+                    ? userEnhance.HiddenLibraryTabs.slice()
+                    : [];
+                page.__mtHiddenLibraryTabs = hiddenLibraryTabs;
+                var hiddenLibraryInput = page.querySelector('#txtHiddenLibraryTabs');
+                if (hiddenLibraryInput) {
+                    hiddenLibraryInput.value = JSON.stringify(hiddenLibraryTabs);
+                }
                 metaTubeSetChecked(page, '#chkEnableActorWall',
                     userEnhance && typeof userEnhance.EnableActorWall === "boolean" ? userEnhance.EnableActorWall : config.EnableActorWall !== false);
                 metaTubeSetChecked(page, '#chkEnableActorStills',
@@ -4994,7 +5215,6 @@
                     config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
-                    config.EnableLibraryNavTabs = $('#chkEnableLibraryNavTabs', form).prop('checked');
                     config.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     config.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                 }
@@ -5018,7 +5238,9 @@
                     }
                     userMap[userId] = {
                         EnableActorWall: $('#chkEnableActorWall', form).prop('checked'),
-                        EnableActorStills: $('#chkEnableActorStills', form).prop('checked')
+                        EnableActorStills: $('#chkEnableActorStills', form).prop('checked'),
+                        ActorWallSort: $('#selectActorWallSort', form).val() || "random",
+                        HiddenLibraryTabs: Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : []
                     };
                     config.UserEnhanceSettings = JSON.stringify(userMap);
                 }
@@ -5087,7 +5309,13 @@
                 var serverSmartState = metaTubeSmartParse(config.SmartCollections);
                 metaTubeSmartMergeRuntime(MetaTubeSmartState, serverSmartState);
                 config.SmartCollections = JSON.stringify(MetaTubeSmartState);
-                ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config).then(Dashboard.processPluginConfigurationUpdateResult);
+                ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config).then(function (result) {
+                    try {
+                        localStorage.setItem("metatube.config.updated", String(Date.now()));
+                    } catch (e) {
+                    }
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                });
             });
             // Disable default form submission
             return false;
