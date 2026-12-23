@@ -48,7 +48,7 @@
         }
 
         .MetaTubeConfigurationPage a {
-            color: var(--theme-primary-color, #7c5cff);
+            color: var(--theme-accent-text-color, #7c5cff);
             text-decoration: none;
         }
 
@@ -110,7 +110,7 @@
         .MetaTubeConfigurationPage input[type="number"]:focus,
         .MetaTubeConfigurationPage select:focus,
         .MetaTubeConfigurationPage textarea:focus {
-            border-color: var(--theme-primary-color, #7c5cff);
+            border-color: var(--theme-accent-text-color, #7c5cff);
             outline: none;
         }
 
@@ -143,7 +143,7 @@
         }
 
         .MetaTubeConfigurationPage input[type="checkbox"] {
-            accent-color: var(--theme-primary-color, #7c5cff);
+            accent-color: var(--theme-accent-text-color, #7c5cff);
             cursor: pointer;
             flex: 0 0 auto;
             height: 18px;
@@ -168,11 +168,11 @@
         }
 
         .MetaTubeConfigurationPage button:hover {
-            border-color: var(--theme-primary-color, #7c5cff);
+            border-color: var(--theme-accent-text-color, #7c5cff);
         }
 
         .MetaTubeConfigurationPage button[type="submit"] {
-            background: var(--theme-primary-color, #7c5cff);
+            background: var(--theme-accent-text-color, #7c5cff);
             border: none;
             color: #fff;
             display: block;
@@ -193,7 +193,7 @@
         }
 
         .MetaTubeConfigurationPage .metaTubeInlineLink {
-            color: var(--theme-primary-color, #7c5cff);
+            color: var(--theme-accent-text-color, #7c5cff);
             text-decoration: none;
         }
 
@@ -1187,7 +1187,7 @@
             padding: 8px 18px;
         }
         .MetaTubeConfigurationPage .metaTubeCustomModalActions .isPrimary {
-            background: var(--theme-primary-color, #7c5cff);
+            background: var(--theme-accent-text-color, #7c5cff);
             border-color: transparent;
             color: #fff;
             opacity: 1;
@@ -1204,7 +1204,7 @@
                         <button type="button" class="metaTubeDockTab" data-tab="actor">演员</button>
                         <button type="button" class="metaTubeDockTab" data-tab="tag">流派</button>
                         <button type="button" class="metaTubeDockTab" data-tab="favorite">收藏</button>
-                        <button type="button" class="metaTubeDockTab" data-tab="enhance">增强</button>
+                        <button type="button" class="metaTubeDockTab" data-tab="enhance">工具</button>
                         <button type="button" class="metaTubeDockTab" data-tab="about">关于</button>
                     </nav>
                 </div>
@@ -1600,97 +1600,19 @@
                 </div>
                 <div class="metaTubeTabPanel" data-tab="enhance">
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">首页美化</h2>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableHomeBeautify" is="emby-checkbox" name="chkEnableHomeBeautify" type="checkbox"/>
-                            <span>启用首页美化</span>
-                        </label>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableHomeBeautifyLibraryTitle" is="emby-checkbox" name="chkEnableHomeBeautifyLibraryTitle" type="checkbox"/>
-                            <span>媒体库悬浮居中显示库名</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">详情页美化</h2>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableDetailBeautify" is="emby-checkbox" name="chkEnableDetailBeautify" type="checkbox"/>
-                            <span>启用详情页美化</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">外置播放器</h2>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableExternalPlayer" is="emby-checkbox" name="chkEnableExternalPlayer" type="checkbox"/>
-                            <span>启用外置播放器</span>
-                        </label>
-                    </div>
-                    <div id="externalPlayerList" class="metaTubeExtGrid"></div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">弹幕库</h2>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableDanmaku" is="emby-checkbox" name="chkEnableDanmaku" type="checkbox"/>
-                            <span>启用弹幕库</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">个性化管理</h2>
-                    <div class="metaTubeCustomHeader">
-                        <h3 class="metaTubeCustomTitle">自定义 JavaScript</h3>
-                        <button type="button" class="metaTubeCustomAdd" id="btnCustomJsAdd">＋ 添加</button>
-                    </div>
-                    <div id="customJsList" class="metaTubeCustomList"></div>
-                    <div class="metaTubeCustomHeader">
-                        <h3 class="metaTubeCustomTitle">自定义 CSS</h3>
-                        <button type="button" class="metaTubeCustomAdd" id="btnCustomCssAdd">＋ 添加</button>
-                    </div>
-                    <div id="customCssList" class="metaTubeCustomList"></div>
-                    <input type="hidden" id="txtCustomJsEntries" value=""/>
-                    <input type="hidden" id="txtCustomCssEntries" value=""/>
-                </div>
-
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">演员墙与写真</h2>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableActorWall" is="emby-checkbox" name="chkEnableActorWall" type="checkbox"/>
-                            <span>首页显示演员墙</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">在 Emby 首页顶部显示随机演员墙。</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableActorStills" is="emby-checkbox" name="chkEnableActorStills" type="checkbox"/>
-                            <span>演员详情显示写真墙</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">在 Emby 演员详情页显示写真图片墙。</div>
-                    </div>
-                </div>
-
-                <div class="verticalSection">
                     <h2 class="sectionTitle">翻译</h2>
 
-                    <div class="selectContainer">
-                        <label class="selectLabel selectLabelText" for="selectTranslationMode">翻译模式：</label>
-                        <select class="emby-select-withcolor emby-select selectTranslationMode" id="selectTranslationMode" is="emby-select" name="selectTranslationMode">
-                            <option value="Disabled">关闭</option>
-                            <option value="Title">标题</option>
-                            <option value="Summary">简介</option>
-                            <option value="Both">标题和简介</option>
-                        </select>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkTranslateTitle" is="emby-checkbox" name="chkTranslateTitle" type="checkbox"/>
+                            <span>标题</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkTranslateSummary" is="emby-checkbox" name="chkTranslateSummary" type="checkbox"/>
+                            <span>简介</span>
+                        </label>
                     </div>
 
                     <div class="selectTranslationModeEnabled">
@@ -1744,9 +1666,121 @@
                                 <div class="fieldDescription">自定义 DeepL 兼容 API 地址（可选）。</div>
                             </div>
                         </div>
-
-                        </div>
                     </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">首页美化</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableHomeBeautify" is="emby-checkbox" name="chkEnableHomeBeautify" type="checkbox"/>
+                            <span>启用首页美化</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableHomeBeautifyLibraryTitle" is="emby-checkbox" name="chkEnableHomeBeautifyLibraryTitle" type="checkbox"/>
+                            <span>媒体库悬浮居中显示库名</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">详情页美化</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableDetailBeautify" is="emby-checkbox" name="chkEnableDetailBeautify" type="checkbox"/>
+                            <span>启用详情页美化</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">演员墙与写真</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableActorWall" is="emby-checkbox" name="chkEnableActorWall" type="checkbox"/>
+                            <span>首页显示演员墙</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">在 Emby 首页顶部显示随机演员墙。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableActorStills" is="emby-checkbox" name="chkEnableActorStills" type="checkbox"/>
+                            <span>演员详情显示写真墙</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">在 Emby 演员详情页显示写真图片墙。</div>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">媒体库增强</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableLibraryNavTabs" is="emby-checkbox" name="chkEnableLibraryNavTabs" type="checkbox"/>
+                            <span>顶部导航栏标签页</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableLibraryActorTab" is="emby-checkbox" name="chkEnableLibraryActorTab" type="checkbox"/>
+                            <span>演员浏览</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableLibraryGenreTagTabs" is="emby-checkbox" name="chkEnableLibraryGenreTagTabs" type="checkbox"/>
+                            <span>流派与标签浏览</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">外置播放器</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableExternalPlayer" is="emby-checkbox" name="chkEnableExternalPlayer" type="checkbox"/>
+                            <span>启用外置播放器</span>
+                        </label>
+                    </div>
+                    <details class="metaTubeProviderFilter" id="externalPlayerFilter" open>
+                        <summary>
+                            <span class="metaTubeProviderFilterSummaryText">
+                                <span class="inputLabel inputLabelUnfocused">选择外置播放器</span>
+                                <span id="externalPlayerSummary">全部播放器</span>
+                            </span>
+                            <span class="metaTubeProviderFilterCount" id="externalPlayerCount">已选择 0 个</span>
+                            <span class="metaTubeProviderFilterChevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="metaTubeProviderFilterOptions" id="externalPlayerList" role="group" aria-label="外置播放器"></div>
+                    </details>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">弹幕库</h2>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableDanmaku" is="emby-checkbox" name="chkEnableDanmaku" type="checkbox"/>
+                            <span>启用弹幕库</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">个性化管理</h2>
+                    <div class="metaTubeCustomHeader">
+                        <h3 class="metaTubeCustomTitle">自定义 JavaScript</h3>
+                        <button type="button" class="metaTubeCustomAdd" id="btnCustomJsAdd">＋ 添加</button>
+                    </div>
+                    <div id="customJsList" class="metaTubeCustomList"></div>
+                    <div class="metaTubeCustomHeader">
+                        <h3 class="metaTubeCustomTitle">自定义 CSS</h3>
+                        <button type="button" class="metaTubeCustomAdd" id="btnCustomCssAdd">＋ 添加</button>
+                    </div>
+                    <div id="customCssList" class="metaTubeCustomList"></div>
+                    <input type="hidden" id="txtCustomJsEntries" value=""/>
+                    <input type="hidden" id="txtCustomCssEntries" value=""/>
+                </div>
                 </div>
 
                 <div class="metaTubeTabPanel" data-tab="about">
@@ -2204,12 +2238,9 @@
                 }
             });
 
-        $(document).on('change', '.selectTranslationMode', function (_) {
-            if (this.value === "Disabled") {
-                $('.selectTranslationModeEnabled').css('display', 'none');
-            } else {
-                $('.selectTranslationModeEnabled').css('display', 'inherit');
-            }
+        $(document).on('change', '#chkTranslateTitle, #chkTranslateSummary', function () {
+            var enabled = $('#chkTranslateTitle').prop('checked') || $('#chkTranslateSummary').prop('checked');
+            $('.selectTranslationModeEnabled').css('display', enabled ? 'inherit' : 'none');
         });
 
         $(document).on('change', '.selectTranslationEngine', function (_) {
@@ -4149,6 +4180,33 @@
             }
         }
 
+        function metaTubeUpdateExternalPlayerState(page) {
+            var all = Array.prototype.slice.call(page.querySelectorAll(".chkExternalPlayer"));
+            var checked = all.filter(function (el) { return el.checked; });
+            var summary = page.querySelector("#externalPlayerSummary");
+            var count = page.querySelector("#externalPlayerCount");
+            var allChk = page.querySelector("#chkAllExternalPlayers");
+            if (summary) {
+                if (checked.length === 0) {
+                    summary.textContent = "未选择";
+                } else if (checked.length === all.length) {
+                    summary.textContent = "全部播放器";
+                } else {
+                    summary.textContent = checked.map(function (el) {
+                        var item = MetaTubeExternalPlayers.filter(function (x) { return x.id === el.value; })[0];
+                        return item ? item.title : el.value;
+                    }).join("、");
+                }
+            }
+            if (count) {
+                count.textContent = "已选择 " + checked.length + " 个";
+            }
+            if (allChk) {
+                allChk.checked = all.length > 0 && checked.length === all.length;
+                allChk.indeterminate = checked.length > 0 && checked.length < all.length;
+            }
+        }
+
         function metaTubeRenderExternalPlayers(page, selectedRaw) {
             var host = page.querySelector("#externalPlayerList");
             if (!host) {
@@ -4160,12 +4218,34 @@
             } else if (selectedRaw) {
                 selected = String(selectedRaw).split(",").map(function (x) { return x.trim(); }).filter(Boolean);
             }
-            host.innerHTML = MetaTubeExternalPlayers.map(function (item) {
-                var checked = !selected || selected.indexOf(item.id) !== -1;
-                return '<label class="metaTubeExtItem"><input type="checkbox" class="chkExternalPlayer" value="' +
-                    metaTubeCustomEsc(item.id) + '"' + (checked ? " checked" : "") + '/><span>' +
-                    metaTubeCustomEsc(item.title) + "</span></label>";
-            }).join("");
+            host.innerHTML = "";
+
+            var selectAllLabel = document.createElement("label");
+            selectAllLabel.className = "metaTubeProviderFilterOption metaTubeProviderSelectAll emby-checkbox-label";
+            var selectAll = document.createElement("input", { is: "emby-checkbox" });
+            selectAll.type = "checkbox";
+            selectAll.id = "chkAllExternalPlayers";
+            var selectAllText = document.createElement("span");
+            selectAllText.textContent = "全选";
+            selectAllLabel.appendChild(selectAll);
+            selectAllLabel.appendChild(selectAllText);
+            host.appendChild(selectAllLabel);
+
+            MetaTubeExternalPlayers.forEach(function (item) {
+                var label = document.createElement("label");
+                label.className = "metaTubeProviderFilterOption emby-checkbox-label";
+                var input = document.createElement("input", { is: "emby-checkbox" });
+                input.type = "checkbox";
+                input.className = "chkExternalPlayer";
+                input.value = item.id;
+                input.checked = !selected || selected.indexOf(item.id) !== -1;
+                var text = document.createElement("span");
+                text.textContent = item.title;
+                label.appendChild(input);
+                label.appendChild(text);
+                host.appendChild(label);
+            });
+            metaTubeUpdateExternalPlayerState(page);
         }
 
         function metaTubeRenderCustomList(page, type) {
@@ -4333,7 +4413,21 @@
             });
             page.addEventListener("change", function (event) {
                 var target = event.target;
-                if (!target || !target.classList || !target.classList.contains("metaTubeCustomCheck")) {
+                if (!target || !target.classList) {
+                    return;
+                }
+                if (target.id === "chkAllExternalPlayers") {
+                    Array.prototype.forEach.call(page.querySelectorAll(".chkExternalPlayer"), function (el) {
+                        el.checked = target.checked;
+                    });
+                    metaTubeUpdateExternalPlayerState(page);
+                    return;
+                }
+                if (target.classList.contains("chkExternalPlayer")) {
+                    metaTubeUpdateExternalPlayerState(page);
+                    return;
+                }
+                if (!target.classList.contains("metaTubeCustomCheck")) {
                     return;
                 }
                 var itemNode = target.closest(".metaTubeCustomItem");
@@ -4399,6 +4493,9 @@
                 metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
                 metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
                 metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
+                metaTubeSetChecked(page, '#chkEnableLibraryNavTabs', config.EnableLibraryNavTabs !== false);
+                metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab !== false);
+                metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs !== false);
                 metaTubeLoadCustomManager(page, config);
                 var currentUserId = "";
                 try {
@@ -4456,7 +4553,10 @@
                 page.querySelector('#chkEnableTemplate').checked = config.EnableTemplate;
                 $('#txtNameTemplate', page).val(config.NameTemplate).change();
                 $('#txtTaglineTemplate', page).val(config.TaglineTemplate).change();
-                $('#selectTranslationMode', page).val(config.TranslationMode).change();
+                var translationMode = config.TranslationMode || "Disabled";
+                metaTubeSetChecked(page, '#chkTranslateTitle', translationMode === "Title" || translationMode === "Both");
+                metaTubeSetChecked(page, '#chkTranslateSummary', translationMode === "Summary" || translationMode === "Both");
+                $('#chkTranslateTitle', page).change();
                 $('#selectTranslationEngine', page).val(config.TranslationEngine).change();
                 $('#txtBaiduAppId', page).val(config.BaiduAppId).change();
                 $('#txtBaiduAppKey', page).val(config.BaiduAppKey).change();
@@ -4894,6 +4994,9 @@
                     config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
+                    config.EnableLibraryNavTabs = $('#chkEnableLibraryNavTabs', form).prop('checked');
+                    config.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
+                    config.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                 }
                 var pageEl = form.closest ? form.closest('.MetaTubeConfigurationPage') : null;
                 if (pageEl && pageEl.__mtCustomEntries) {
@@ -4961,7 +5064,9 @@
                 config.EnableTemplate = $('#chkEnableTemplate', form).prop('checked');
                 config.NameTemplate = $('#txtNameTemplate', form).val();
                 config.TaglineTemplate = $('#txtTaglineTemplate', form).val();
-                config.TranslationMode = $('#selectTranslationMode', form).val();
+                var trTitle = $('#chkTranslateTitle', form).prop('checked');
+                var trSummary = $('#chkTranslateSummary', form).prop('checked');
+                config.TranslationMode = trTitle && trSummary ? "Both" : (trTitle ? "Title" : (trSummary ? "Summary" : "Disabled"));
                 config.TranslationEngine = $('#selectTranslationEngine', form).val();
                 config.BaiduAppId = $('#txtBaiduAppId', form).val();
                 config.BaiduAppKey = $('#txtBaiduAppKey', form).val();

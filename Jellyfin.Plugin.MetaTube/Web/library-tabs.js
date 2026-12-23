@@ -1018,28 +1018,28 @@
         var actorPanel = state.page.querySelector(".metaTubeLibActorPanel");
         var genrePanel = state.page.querySelector(".metaTubeLibGenrePanel");
         var tagPanel = state.page.querySelector(".metaTubeLibTagPanel");
-        if (!actorPanel || !genrePanel || !tagPanel) {
+        if (!actorPanel && !genrePanel && !tagPanel) {
             return;
         }
         var actorActive = !!(actorBtn && actorBtn.classList.contains("emby-tab-button-active"));
         var genreActive = !!(genreBtn && genreBtn.classList.contains("emby-tab-button-active"));
         var tagActive = !!(tagBtn && tagBtn.classList.contains("emby-tab-button-active"));
-        if (actorActive) {
+        if (actorActive && actorPanel) {
             if (!actorPanel.classList.contains("is-active")) {
                 activateCustomTab("actors");
             }
-        } else if (genreActive) {
+        } else if (genreActive && genrePanel) {
             if (!genrePanel.classList.contains("is-active")) {
                 activateCustomTab("genres");
             }
-        } else if (tagActive) {
+        } else if (tagActive && tagPanel) {
             if (!tagPanel.classList.contains("is-active")) {
                 activateCustomTab("tags");
             }
         } else {
-            actorPanel.classList.remove("is-active");
-            genrePanel.classList.remove("is-active");
-            tagPanel.classList.remove("is-active");
+            if (actorPanel) { actorPanel.classList.remove("is-active"); }
+            if (genrePanel) { genrePanel.classList.remove("is-active"); }
+            if (tagPanel) { tagPanel.classList.remove("is-active"); }
         }
     }
 
@@ -1766,12 +1766,39 @@
         renderActorStillsSection(st, anchor, detail, itemId);
     }
 
+    function removeCustomLibraryTabs() {
+        Array.prototype.forEach.call(document.querySelectorAll(".metaTubeActorTabButton"), function (btn) {
+            btn.remove();
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".metaTubeLibPanel"), function (panel) {
+            panel.remove();
+        });
+        if (state.page) {
+            Array.prototype.forEach.call(state.page.querySelectorAll(".tabContent"), function (content) {
+                content.classList.remove("is-active");
+            });
+        }
+    }
+
     function ensure() {
         if (!window.ApiClient || !getToken() || !getUserId()) {
             return;
         }
         ensureHomeActorWall();
         ensureActorStills();
+        if (!state.configData) {
+            loadPluginConfig().then(function () {
+                ensure();
+            });
+            return;
+        }
+        var config = state.configData || {};
+        if (config.EnableLibraryNavTabs === false) {
+            removeCustomLibraryTabs();
+            return;
+        }
+        var showActorTab = config.EnableLibraryActorTab !== false;
+        var showGenreTagTabs = config.EnableLibraryGenreTagTabs !== false;
         var activePage = Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
             return !page.classList.contains("hide") && page.querySelector(".tabContent");
         })[0];
@@ -1810,21 +1837,33 @@
         } else if (serverId) {
             state.serverId = serverId;
         }
-        if (!slider.querySelector(".metaTubeActorTabButton")) {
+        if (showActorTab && !slider.querySelector(".metaTubeActorTabButton")) {
             var actorBtn = document.createElement("button");
             actorBtn.type = "button";
             actorBtn.className = "emby-button secondaryText main-tab-button metaTubeActorTabButton";
             actorBtn.textContent = "演员";
             genreBtn.insertAdjacentElement("beforebegin", actorBtn);
+        } else if (!showActorTab) {
+            Array.prototype.forEach.call(slider.querySelectorAll(".metaTubeActorTabButton"), function (btn) {
+                btn.remove();
+            });
+            Array.prototype.forEach.call(activePage.querySelectorAll(".metaTubeLibActorPanel"), function (panel) {
+                panel.remove();
+            });
         }
-        if (!activePage.querySelector(".metaTubeLibActorPanel")) {
+        if (showActorTab && !activePage.querySelector(".metaTubeLibActorPanel")) {
             createActorPanel(activePage);
         }
-        if (!activePage.querySelector(".metaTubeLibGenrePanel")) {
+        if (showGenreTagTabs && !activePage.querySelector(".metaTubeLibGenrePanel")) {
             createGenrePanel(activePage);
         }
-        if (!activePage.querySelector(".metaTubeLibTagPanel")) {
+        if (showGenreTagTabs && !activePage.querySelector(".metaTubeLibTagPanel")) {
             createTagPanel(activePage);
+        }
+        if (!showGenreTagTabs) {
+            Array.prototype.forEach.call(activePage.querySelectorAll(".metaTubeLibGenrePanel, .metaTubeLibTagPanel"), function (panel) {
+                panel.remove();
+            });
         }
         var tabsElem = slider.closest('[is="emby-tabs"]') || document.querySelector(".headerMiddle [is='emby-tabs']");
         if (tabsElem && state.tabsElem !== tabsElem) {
@@ -1836,7 +1875,12 @@
         syncActiveFromEmby();
         if (!params.genreId) {
             var storedTab = readStoredLibraryTab();
-            if (storedTab && !state.page.querySelector(".metaTubeLibPanel.is-active")) {
+            var storedPanel = storedTab === "actors"
+                ? (showActorTab ? state.page.querySelector(".metaTubeLibActorPanel") : null)
+                : (showGenreTagTabs
+                    ? state.page.querySelector(storedTab === "tags" ? ".metaTubeLibTagPanel" : ".metaTubeLibGenrePanel")
+                    : null);
+            if (storedTab && storedPanel && !state.page.querySelector(".metaTubeLibPanel.is-active")) {
                 activateCustomTab(storedTab);
             }
         }
@@ -1850,7 +1894,14 @@
         if (!btn) {
             return;
         }
+        var clickConfig = state.configData || {};
+        if (clickConfig.EnableLibraryNavTabs === false) {
+            return;
+        }
         if (btn.classList.contains("metaTubeActorTabButton")) {
+            if (clickConfig.EnableLibraryActorTab === false) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -1859,6 +1910,9 @@
             return;
         }
         if ((btn.textContent || "").trim() === "流派") {
+            if (clickConfig.EnableLibraryGenreTagTabs === false) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -1867,6 +1921,9 @@
             return;
         }
         if ((btn.textContent || "").trim() === "标签") {
+            if (clickConfig.EnableLibraryGenreTagTabs === false) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
