@@ -2554,10 +2554,6 @@ define([], function () {
                     metaTubeOpenCustomModal(page, "css", -1);
                     return;
                 }
-                if (target.closest("#btnScanLibraryTabs")) {
-                    metaTubeScanLibraryTabs(page);
-                    return;
-                }
                 var scannedBtn = target.closest(".metaTubeScannedTabBtn");
                 if (scannedBtn) {
                     var chip = scannedBtn.closest(".metaTubeScannedTab");
@@ -2656,15 +2652,7 @@ define([], function () {
             }
             var status = page.querySelector("#libraryTabsScanStatus");
             var hidden = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
-            var tabs = [];
-            try {
-                tabs = JSON.parse(sessionStorage.getItem("metatube.scan.libraryTabs") || "[]");
-            } catch (e) {
-                tabs = [];
-            }
-            if (!Array.isArray(tabs)) {
-                tabs = [];
-            }
+            var tabs = Array.isArray(page.__mtScannedLibraryTabs) ? page.__mtScannedLibraryTabs.slice() : [];
             hidden.forEach(function (name) {
                 if (tabs.indexOf(name) === -1) {
                     tabs.push(name);
@@ -2672,8 +2660,8 @@ define([], function () {
             });
             if (status) {
                 status.textContent = tabs.length
-                    ? ("已扫描 " + tabs.length + " 个标签页，点击 × 隐藏")
-                    : "点击获取扫描当前账号所有媒体库的标签页";
+                    ? ("已读取 " + tabs.length + " 个标签页，点击 × 隐藏")
+                    : "";
             }
             host.innerHTML = tabs.map(function (name) {
                 var isHidden = hidden.indexOf(name) !== -1;
@@ -2686,106 +2674,33 @@ define([], function () {
             }).join("");
         }
 
-        function metaTubeScanSleep(ms) {
-            return new Promise(function (resolve) {
-                setTimeout(resolve, ms);
-            });
-        }
-
-        function metaTubeWaitLibraryTabs(parentId) {
-            return new Promise(function (resolve) {
-                var started = Date.now();
-                (function check() {
-                    var hash = location.hash || "";
-                    var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
-                    var buttons = slider
-                        ? Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button")).filter(function (b) {
-                            return b.getClientRects().length > 0 && b.offsetWidth > 0;
-                        })
-                        : [];
-                    if ((hash.indexOf(parentId) >= 0 || Date.now() - started > 3000) && buttons.length) {
-                        resolve();
-                        return;
-                    }
-                    if (Date.now() - started > 5000) {
-                        resolve();
-                        return;
-                    }
-                    setTimeout(check, 150);
-                })();
-            });
-        }
-
-        function metaTubeReadVisibleLibraryTabs() {
-            var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
-            if (!slider) {
-                return [];
-            }
-            return Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button"))
-                .filter(function (btn) {
-                    if (btn.classList.contains("mtLibTabHidden")) {
-                        return true;
-                    }
-                    return btn.getClientRects().length > 0 && btn.offsetWidth > 0 &&
-                        getComputedStyle(btn).visibility !== "hidden";
-                })
-                .map(function (btn) {
-                    return (btn.textContent || "").trim();
-                })
-                .filter(Boolean);
-        }
-
-        async function metaTubeScanLibraryTabs(page) {
-            var btn = page.querySelector("#btnScanLibraryTabs");
+        async function metaTubeLoadLibraryTabScan(page) {
             var status = page.querySelector("#libraryTabsScanStatus");
-            if (btn) {
-                btn.disabled = true;
-                btn.textContent = "扫描中…";
-            }
             if (status) {
-                status.textContent = "正在保存设置并扫描当前账号的媒体库标签页…";
+                status.textContent = "正在读取当前账号媒体库标签页…";
             }
-            var form = page.querySelector("form.MetaTubeConfigurationForm");
-            if (form) {
-                try {
-                    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-                } catch (e) {
-                }
-            }
-            await metaTubeScanSleep(1800);
-            var tabs = [];
-            var seen = {};
             try {
                 var userId = ApiClient.getCurrentUserId();
-                var serverId = ApiClient.serverId();
-                var viewsRes = await ApiClient.getUserViews({}, userId);
-                var views = (viewsRes && viewsRes.Items) || [];
-                for (var i = 0; i < views.length; i++) {
-                    var view = views[i];
-                    if (!view || !view.Id) {
-                        continue;
+                var token = ApiClient.accessToken();
+                var response = await fetch("/emby/MetaTube/library/tabs?userId=" + encodeURIComponent(userId), {
+                    headers: {
+                        Accept: "application/json",
+                        "X-Emby-Token": token
                     }
-                    try {
-                        Emby.Page.show("/videos?serverId=" + encodeURIComponent(serverId) +
-                            "&parentId=" + encodeURIComponent(view.Id));
-                    } catch (e) {
-                    }
-                    await metaTubeWaitLibraryTabs(view.Id);
-                    await metaTubeScanSleep(850);
-                    metaTubeReadVisibleLibraryTabs().forEach(function (name) {
-                        if (!seen[name]) {
-                            seen[name] = true;
-                            tabs.push(name);
-                        }
-                    });
+                });
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
                 }
-                sessionStorage.setItem("metatube.scan.libraryTabs", JSON.stringify(tabs));
+                var data = await response.json();
+                if (data && data.error) {
+                    throw new Error(data.error);
+                }
+                page.__mtScannedLibraryTabs = Array.isArray(data && data.tabs) ? data.tabs : [];
+                page.__mtLibraryTabLibraries = (data && data.libraries) || [];
+                metaTubeRenderLibraryTabScan(page);
             } catch (e) {
-                console.error("[MetaTube] 扫描媒体库标签页失败", e);
-            } finally {
-                try {
-                    Emby.Page.show("/configurationpage?name=MetaTube");
-                } catch (e) {
+                if (status) {
+                    status.textContent = "读取媒体库标签页失败：" + (e && e.message ? e.message : String(e));
                 }
             }
         }
@@ -2841,7 +2756,7 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', config.EnableLibraryActorTab !== false);
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', config.EnableLibraryGenreTagTabs !== false);
                 metaTubeLoadCustomManager(page, config);
-                metaTubeRenderLibraryTabScan(page);
+                metaTubeLoadLibraryTabScan(page);
                 var currentUserId = "";
                 try {
                     currentUserId = (window.ApiClient && ApiClient.getCurrentUserId) ? ApiClient.getCurrentUserId() : "";

@@ -79,6 +79,12 @@ public class RenameActorRequest : IReturn<object>
     public string NewName { get; set; }
 }
 
+[Route("/MetaTube/library/tabs", "GET")]
+public class GetLibraryTabsRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+}
+
 [Route("/MetaTube/actors/stills", "GET")]
 public class GetActorStillsRequest : IReturn<object>
 {
@@ -808,6 +814,162 @@ public class ActorApiService : IService, IRequiresRequest
         ActorRuntime.WriteLog("演员索引 | scanned=" + scanned + " actors=" + actors.Count +
                               " ms=" + (int)(DateTime.UtcNow - started).TotalMilliseconds);
         return actors;
+    }
+
+    public object Get(GetLibraryTabsRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            Guid userGuid;
+            var user = Guid.TryParse(request?.UserId ?? string.Empty, out userGuid)
+                ? userManager.GetUserById(userGuid)
+                : null;
+            if (user == null)
+            {
+                return new { error = "user not found" };
+            }
+
+            var includeActorTab = Plugin.Instance?.Configuration?.EnableLibraryActorTab != false;
+            var folders = GetVisibleLibraryFolders(libraryManager, user);
+            var libraries = new List<object>();
+            var allTabs = new List<string>();
+            var seenTabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var folder in folders)
+            {
+                if (folder == null)
+                {
+                    continue;
+                }
+                var collectionType = (folder as CollectionFolder)?.CollectionType ?? string.Empty;
+                List<string> subviews = null;
+                try
+                {
+                    var query = new InternalItemsQuery
+                    {
+                        User = user,
+                        Parent = folder,
+                        Recursive = true
+                    };
+#if __EMBY49__
+                    subviews = libraryManager.GetSubviews(query, collectionType, System.Threading.CancellationToken.None);
+#else
+                    subviews = libraryManager.GetSubviews(query, collectionType);
+#endif
+                }
+                catch (Exception exception)
+                {
+                    ActorRuntime.WriteLog("读取媒体库标签页失败: " + folder.Name + " | " + exception.Message);
+                }
+                var tabs = BuildLibraryTabs(collectionType, subviews, includeActorTab);
+                foreach (var tab in tabs)
+                {
+                    if (seenTabs.Add(tab))
+                    {
+                        allTabs.Add(tab);
+                    }
+                }
+                libraries.Add(new
+                {
+                    id = folder.Id.ToString("N"),
+                    name = folder.Name,
+                    collectionType,
+                    subviews = subviews ?? new List<string>(),
+                    tabs
+                });
+            }
+            return new { libraries, tabs = allTabs };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("读取媒体库标签页异常: " + exception.Message);
+            return new { error = exception.Message };
+        }
+    }
+
+    private static List<string> BuildLibraryTabs(string collectionType, List<string> subviews, bool includeActorTab)
+    {
+        var ct = (collectionType ?? string.Empty).Trim().ToLowerInvariant();
+        var set = new HashSet<string>(
+            (subviews ?? new List<string>()).Select(x => (x ?? string.Empty).Trim().ToLowerInvariant()),
+            StringComparer.OrdinalIgnoreCase);
+        var tabs = new List<string>();
+
+        if (ct == "tvshows")
+        {
+            tabs.Add("节目");
+            tabs.Add("推荐");
+            tabs.Add("预告");
+            tabs.Add("收藏夹");
+            if (set.Contains("collections")) { tabs.Add("合集"); }
+            if (includeActorTab) { tabs.Add("演员"); }
+            if (set.Contains("genres")) { tabs.Add("流派"); }
+            if (set.Contains("tags")) { tabs.Add("标签"); }
+            if (set.Contains("studios")) { tabs.Add("网络"); }
+            tabs.Add("集");
+            tabs.Add("文件夹");
+            return tabs;
+        }
+
+        if (ct == "movies")
+        {
+            tabs.Add("影片");
+            tabs.Add("推荐");
+            tabs.Add("预告片");
+            if (set.Contains("collections")) { tabs.Add("合集"); }
+            if (includeActorTab) { tabs.Add("演员"); }
+            if (set.Contains("genres")) { tabs.Add("流派"); }
+            if (set.Contains("tags")) { tabs.Add("标签"); }
+            tabs.Add("收藏夹");
+            tabs.Add("文件夹");
+            return tabs;
+        }
+
+        // 通用 CollectionFolder：按 Emby 的 Subviews 映射常见标签。
+        var labelMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "series", "节目" },
+            { "movies", "视频" },
+            { "videos", "视频" },
+            { "suggestions", "推荐" },
+            { "upcoming", "预告" },
+            { "trailers", "预告片" },
+            { "photos", "照片" },
+            { "albumartists", "专辑艺术家" },
+            { "artists", "艺术家" },
+            { "playlists", "播放列表" },
+            { "collections", "合集" },
+            { "genres", "流派" },
+            { "tags", "标签" },
+            { "favorites", "收藏夹" },
+            { "studios", "网络" },
+            { "episodes", "集" },
+            { "folders", "文件夹" }
+        };
+        foreach (var key in set)
+        {
+            if (labelMap.TryGetValue(key, out var label) && !tabs.Contains(label))
+            {
+                tabs.Add(label);
+            }
+        }
+        if (!tabs.Contains("文件夹"))
+        {
+            tabs.Add("文件夹");
+        }
+        if (includeActorTab)
+        {
+            var index = tabs.IndexOf("流派");
+            if (index < 0) { index = tabs.IndexOf("文件夹"); }
+            if (index < 0) { tabs.Add("演员"); } else { tabs.Insert(index, "演员"); }
+        }
+        return tabs;
     }
 
     public object Get(GetLibraryGenreListRequest request)
