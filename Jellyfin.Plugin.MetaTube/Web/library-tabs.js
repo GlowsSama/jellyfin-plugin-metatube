@@ -1382,32 +1382,44 @@
             return;
         }
         var sections = getHomeSections(home);
-        if (!sections.length) {
+        var mistyBanner = home.querySelector(".misty-banner");
+        var hasMistyBanner = !!(mistyBanner && mistyBanner.parentNode);
+        if (!sections.length && !hasMistyBanner) {
             return;
         }
         var hero = sections.filter(function (section) {
             return section.classList.contains("avdbMagicToolsHomeHero");
         })[0] || null;
-        var anchor = hero ? hero.nextSibling : sections[0];
-        if (anchor === hw.section) {
-            anchor = hw.section.nextSibling;
+        var parent = null;
+        var anchor = null;
+        if (hasMistyBanner) {
+            parent = mistyBanner.parentNode;
+            anchor = mistyBanner.nextSibling;
+            if (anchor === hw.section) {
+                anchor = hw.section.nextSibling;
+            }
+        } else {
+            anchor = hero ? hero.nextSibling : sections[0];
+            if (anchor === hw.section) {
+                anchor = hw.section.nextSibling;
+            }
+            if (!anchor && !hero) {
+                return;
+            }
+            parent = anchor && anchor.parentNode ? anchor.parentNode : (hero && hero.parentNode ? hero.parentNode : null);
         }
-        if (!anchor && !hero) {
+        if (!parent) {
             return;
         }
         if (!hw.section || !hw.section.parentNode) {
             hw.section = createHomeActorWallSection();
             hw.renderKey = "";
         }
-        var parent = anchor && anchor.parentNode ? anchor.parentNode : (hero && hero.parentNode ? hero.parentNode : null);
-        if (!parent) {
-            return;
-        }
         if (hw.section.parentNode !== parent || (anchor && hw.section.nextSibling !== anchor) ||
             (!anchor && parent.lastChild !== hw.section)) {
             parent.insertBefore(hw.section, anchor || null);
         }
-        hw.section.classList.toggle("is-top", !hero);
+        hw.section.classList.toggle("is-top", !hero && !hasMistyBanner);
         var userId = getUserId();
         var serverId = getServerId();
         var key = serverId + "|" + userId;

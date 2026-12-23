@@ -1,0 +1,166 @@
+(function () {
+    "use strict";
+
+    if (window.__metaTubeEnhanceLoaded) {
+        return;
+    }
+    window.__metaTubeEnhanceLoaded = true;
+
+    var PLUGIN_ID = "01cc53ec-c415-4108-bbd4-a684a9801a32";
+    var currentScript = document.currentScript || document.querySelector('script[src*="metatube-enhance.js"]');
+    var scriptSrc = currentScript && currentScript.src ? currentScript.src : "";
+    var baseUrl = scriptSrc ? scriptSrc.replace(/[^/]*$/, "") : "/web/";
+    var versionMatch = /[?&]v=([^&]+)/.exec(scriptSrc);
+    var assetVersion = versionMatch ? versionMatch[1] : String(Date.now());
+
+    function assetUrl(name) {
+        return baseUrl + name + "?v=" + encodeURIComponent(assetVersion);
+    }
+
+    function addStyleLink(id, href) {
+        if (document.getElementById(id)) {
+            return;
+        }
+        var link = document.createElement("link");
+        link.id = id;
+        link.rel = "stylesheet";
+        link.type = "text/css";
+        link.href = href;
+        (document.head || document.documentElement).appendChild(link);
+    }
+
+    function addStyleText(id, css) {
+        if (!css || !String(css).trim() || document.getElementById(id)) {
+            return;
+        }
+        var style = document.createElement("style");
+        style.id = id;
+        style.type = "text/css";
+        style.textContent = css;
+        (document.head || document.documentElement).appendChild(style);
+    }
+
+    function addScript(id, src, onload) {
+        if (document.getElementById(id)) {
+            if (onload) {
+                onload();
+            }
+            return;
+        }
+        var script = document.createElement("script");
+        script.id = id;
+        script.src = src;
+        script.async = false;
+        script.onload = function () {
+            if (onload) {
+                onload();
+            }
+        };
+        script.onerror = function () {
+            console.error("[MetaTube 增强] 脚本加载失败: " + src);
+        };
+        (document.body || document.documentElement).appendChild(script);
+    }
+
+    function whenAppReady(callback) {
+        var started = Date.now();
+        (function check() {
+            var ready = document.readyState !== "loading" &&
+                window.Emby && window.ApiClient;
+            if (ready || Date.now() - started > 15000) {
+                callback();
+                return;
+            }
+            setTimeout(check, 120);
+        })();
+    }
+
+    function runCustomJs(code) {
+        if (!code || !String(code).trim()) {
+            return;
+        }
+        whenAppReady(function () {
+            setTimeout(function () {
+                try {
+                    (0, eval)(String(code));
+                    console.warn("[MetaTube 个性化管理] 自定义 JavaScript 已加载");
+                } catch (error) {
+                    console.error("[MetaTube 个性化管理] 自定义 JavaScript 执行失败", error);
+                }
+            }, 120);
+        });
+    }
+
+    function applyConfig(config) {
+        config = config || {};
+
+        if (config.CustomCss) {
+            addStyleText("mt-custom-css", config.CustomCss);
+        }
+
+        if (config.EnableDetailBeautify !== false) {
+            addStyleLink("mt-detail-beautify", assetUrl("metatube-detail-beautify.css"));
+        }
+
+        if (config.EnableHomeBeautify !== false) {
+            addStyleLink("mt-home-beautify", assetUrl("metatube-home-beautify.css"));
+            if (config.EnableHomeBeautifyLibraryTitle === false) {
+                addStyleText("mt-home-beautify-no-title",
+                    ".view:not(.hide) .section0 .cardText{display:none!important;}");
+            }
+        }
+
+        whenAppReady(function () {
+            if (config.EnableHomeBeautify !== false) {
+                addScript("mt-home-beautify-js", assetUrl("metatube-home-beautify.js"));
+            }
+            if (config.EnableExternalPlayer !== false) {
+                addScript("mt-external-player-js", assetUrl("metatube-external-player.js"));
+            }
+            if (config.EnableDanmaku !== false) {
+                addScript("mt-danmaku-js", assetUrl("metatube-danmaku.js"));
+            }
+            runCustomJs(config.CustomJs);
+        });
+    }
+
+    function getToken() {
+        try {
+            return window.ApiClient && ApiClient.accessToken ? ApiClient.accessToken() : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function whenApiReady(callback) {
+        var started = Date.now();
+        (function check() {
+            var token = getToken();
+            if (token || Date.now() - started > 20000) {
+                callback(token);
+                return;
+            }
+            setTimeout(check, 120);
+        })();
+    }
+
+    whenApiReady(function (token) {
+        fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
+            cache: "no-store",
+            headers: {
+                Accept: "application/json",
+                "X-Emby-Token": token
+            }
+        })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.json();
+            })
+            .then(applyConfig)
+            .catch(function (error) {
+                console.error("[MetaTube 增强] 读取插件配置失败", error);
+            });
+    });
+})();

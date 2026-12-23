@@ -2310,6 +2310,13 @@ define([], function () {
                 $('#txtFlareSolverrEndpoint', page).val(config.FlareSolverrEndpoint).change();
                 $('#txtAvdbApiBaseUrl', page).val(config.AvdbApiBaseUrl || '').change();
                 $('#txtAvdbApiKey', page).val(config.AvdbApiKey || '').change();
+                metaTubeSetChecked(page, '#chkEnableHomeBeautify', config.EnableHomeBeautify !== false);
+                metaTubeSetChecked(page, '#chkEnableHomeBeautifyLibraryTitle', config.EnableHomeBeautifyLibraryTitle !== false);
+                metaTubeSetChecked(page, '#chkEnableDetailBeautify', config.EnableDetailBeautify !== false);
+                metaTubeSetChecked(page, '#chkEnableExternalPlayer', config.EnableExternalPlayer !== false);
+                metaTubeSetChecked(page, '#chkEnableDanmaku', config.EnableDanmaku !== false);
+                $('#txtCustomCss', page).val(config.CustomCss || '').change();
+                $('#txtCustomJs', page).val(config.CustomJs || '').change();
                 metaTubeSetChecked(page, '#chkEnableActorWall', config.EnableActorWall !== false);
                 metaTubeSetChecked(page, '#chkEnableActorStills', config.EnableActorStills !== false);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
@@ -2784,6 +2791,15 @@ define([], function () {
                 config.FlareSolverrEndpoint = $('#txtFlareSolverrEndpoint', form).val();
                 config.AvdbApiBaseUrl = ($('#txtAvdbApiBaseUrl', form).val() || '').trim().replace(/\/+$/, '');
                 config.AvdbApiKey = ($('#txtAvdbApiKey', form).val() || '').trim();
+                if ($('#chkEnableHomeBeautify', form).length) {
+                    config.EnableHomeBeautify = $('#chkEnableHomeBeautify', form).prop('checked');
+                    config.EnableHomeBeautifyLibraryTitle = $('#chkEnableHomeBeautifyLibraryTitle', form).prop('checked');
+                    config.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
+                    config.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
+                    config.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
+                    config.CustomCss = $('#txtCustomCss', form).val();
+                    config.CustomJs = $('#txtCustomJs', form).val();
+                }
                 if ($('#chkEnableActorWall', form).length) {
                     config.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
                 }
