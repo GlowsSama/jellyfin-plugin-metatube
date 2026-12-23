@@ -2762,11 +2762,6 @@ define([], function () {
             if (extra.length) {
                 groups.push({ id: "", name: "其他", tabs: extra });
             }
-            if (status) {
-                status.textContent = groups.length
-                    ? ("已读取 " + libraries.length + " 个媒体库、" + allTabs.length + " 个标签页，点击 × 隐藏")
-                    : "未读取到媒体库标签页";
-            }
             host.innerHTML = groups.map(function (group) {
                 var chips = group.tabs.map(function (name) {
                     var tabKey = group.id ? (group.id + "|" + name) : name;
