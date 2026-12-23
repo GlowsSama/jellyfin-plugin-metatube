@@ -146,12 +146,6 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableDanmaku { get; set; } = true;
 
 #if __EMBY__
-    [DisplayName("顶部导航栏标签页")]
-    [Description("在媒体库顶部导航栏显示演员 / 流派 / 标签标签页。")]
-#endif
-    public bool EnableLibraryNavTabs { get; set; } = true;
-
-#if __EMBY__
     [DisplayName("演员浏览")]
     [Description("启用媒体库演员标签页。")]
 #endif

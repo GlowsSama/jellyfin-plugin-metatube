@@ -1096,11 +1096,22 @@
         }
     }
 
+    function currentConfigStamp() {
+        try {
+            return localStorage.getItem("metatube.config.updated") || "";
+        } catch (e) {
+            return "";
+        }
+    }
+
     function loadPluginConfig() {
-        if (state.configPromise) {
+        var stamp = currentConfigStamp();
+        if (state.configPromise && state.configStamp === stamp) {
             return state.configPromise;
         }
+        state.configStamp = stamp;
         state.configPromise = fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
+            cache: "no-store",
             headers: { Accept: "application/json", "X-Emby-Token": getToken() }
         }).then(function (response) {
             return response.ok ? response.json() : {};
@@ -1170,6 +1181,49 @@
         return fallback;
     }
 
+    function userEnhanceValue(config, key, fallback) {
+        try {
+            var userId = getUserId();
+            var map = JSON.parse((config && config.UserEnhanceSettings) || "{}") || {};
+            var user = userId && map[userId] ? map[userId] : null;
+            if (user && Object.prototype.hasOwnProperty.call(user, key)) {
+                return user[key];
+            }
+        } catch (e) {
+        }
+        if (config && Object.prototype.hasOwnProperty.call(config, key)) {
+            return config[key];
+        }
+        return fallback;
+    }
+
+    function hiddenLibraryTabNames() {
+        var value = userEnhanceValue(state.configData || {}, "HiddenLibraryTabs", []);
+        if (Array.isArray(value)) {
+            return value.map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+        }
+        return [];
+    }
+
+    function applyHiddenLibraryTabs() {
+        var hidden = hiddenLibraryTabNames();
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) {
+            return;
+        }
+        Array.prototype.forEach.call(slider.querySelectorAll(".main-tab-button"), function (btn) {
+            var text = (btn.textContent || "").trim();
+            var hide = !!text && hidden.indexOf(text) !== -1;
+            if (hide) {
+                btn.style.display = "none";
+                btn.classList.add("mtLibTabHidden");
+            } else if (btn.classList.contains("mtLibTabHidden")) {
+                btn.style.display = "";
+                btn.classList.remove("mtLibTabHidden");
+            }
+        });
+    }
+
     function shuffleArray(items) {
         for (var i = items.length - 1; i > 0; i--) {
             var j = Math.floor(Math.random() * (i + 1));
@@ -1209,70 +1263,42 @@
         }
         hw.loadingKey = key;
         hw.loading = Promise.resolve().then(function () {
-            if (!window.ApiClient || !ApiClient.getPeople) {
-                return [];
-            }
-            var viewsPromise = (ApiClient.getUserViews && userId)
-                ? Promise.resolve(ApiClient.getUserViews({}, userId)).catch(function () { return null; })
-                : Promise.resolve(null);
-            return viewsPromise.then(function (views) {
-                var libs = views && views.Items
-                    ? views.Items.filter(function (view) { return view && view.Id; })
-                    : [];
-                var scopes = libs.length ? libs : [null];
+            var sortMode = String(userEnhanceValue(state.configData || {}, "ActorWallSort", "random") || "random");
+            var apiSort = sortMode === "random" ? "count" : sortMode;
+            return apiGet("actors", {
+                userId: userId,
+                parentId: "",
+                sort: apiSort,
+                actressOnly: "false",
+                startIndex: 0,
+                limit: 1000
+            }).then(function (data) {
                 var actors = [];
                 var seen = {};
-                var cursor = 0;
-                function worker() {
-                    if (cursor >= scopes.length) {
-                        return Promise.resolve();
+                ((data && data.items) || []).forEach(function (actor) {
+                    if (!actor) {
+                        return;
                     }
-                    var lib = scopes[cursor++];
-                    var options = {
-                        Recursive: true,
-                        PersonTypes: "Actor",
-                        SortBy: "Random",
-                        Limit: 200,
-                        Fields: "PrimaryImageAspectRatio",
-                        EnableImageTypes: "Primary",
-                        ImageTypeLimit: 1,
-                        EnableTotalRecordCount: false
-                    };
-                    if (lib && lib.Id) {
-                        options.ParentId = lib.Id;
+                    var id = String(actor.id || "").trim();
+                    var name = String(actor.name || "").trim();
+                    var tag = String(actor.imageTag || "").trim();
+                    if (!id || !name || !actor.hasImage || seen[id]) {
+                        return;
                     }
-                    return Promise.resolve(ApiClient.getPeople(userId, options)).catch(function () {
-                        return null;
-                    }).then(function (result) {
-                        ((result && result.Items) || []).forEach(function (person) {
-                            if (!person) {
-                                return;
-                            }
-                            var id = String(person.Id || "").trim();
-                            var name = String(person.Name || "").trim();
-                            var tag = (person.ImageTags && person.ImageTags.Primary) || person.PrimaryImageTag;
-                            if (!id || !name || !tag || seen[id]) {
-                                return;
-                            }
-                            seen[id] = true;
-                            actors.push({
-                                id: id,
-                                name: name,
-                                serverId: serverId,
-                                imageUrl: actorWallImageUrl(id, tag)
-                            });
-                        });
-                        return worker();
+                    seen[id] = true;
+                    actors.push({
+                        id: id,
+                        name: name,
+                        serverId: serverId,
+                        imageUrl: actorWallImageUrl(id, tag)
                     });
-                }
-                var workers = [];
-                var count = Math.min(2, scopes.length);
-                for (var i = 0; i < count; i++) {
-                    workers.push(worker());
-                }
-                return Promise.all(workers).then(function () {
-                    return shuffleArray(actors);
                 });
+                if (sortMode === "random") {
+                    actors = shuffleArray(actors);
+                }
+                return actors;
+            }).catch(function () {
+                return [];
             });
         }).then(function (actors) {
             if (state.homeWall !== hw || hw.loadingKey !== key) {
@@ -1487,7 +1513,7 @@
         hw.section.classList.toggle("is-top", !hero && !hasMistyBanner);
         var userId = getUserId();
         var serverId = getServerId();
-        var key = serverId + "|" + userId;
+        var key = serverId + "|" + userId + "|" + String(userEnhanceValue(state.configData || {}, "ActorWallSort", "random") || "random");
         if (!userId) {
             return;
         }
@@ -1839,17 +1865,14 @@
         }
         ensureHomeActorWall();
         ensureActorStills();
-        if (!state.configData) {
+        var configStamp = currentConfigStamp();
+        if (!state.configData || (configStamp && state.configStamp !== configStamp)) {
             loadPluginConfig().then(function () {
                 ensure();
             });
             return;
         }
         var config = state.configData || {};
-        if (config.EnableLibraryNavTabs === false) {
-            removeCustomLibraryTabs();
-            return;
-        }
         var showActorTab = config.EnableLibraryActorTab !== false;
         var showGenreTagTabs = config.EnableLibraryGenreTagTabs !== false;
         var activePage = Array.prototype.slice.call(document.querySelectorAll(".page")).filter(function (page) {
@@ -1926,6 +1949,7 @@
             });
         }
         syncActiveFromEmby();
+        applyHiddenLibraryTabs();
         if (!params.genreId) {
             var storedTab = readStoredLibraryTab();
             var storedPanel = storedTab === "actors"
@@ -1948,9 +1972,6 @@
             return;
         }
         var clickConfig = state.configData || {};
-        if (clickConfig.EnableLibraryNavTabs === false) {
-            return;
-        }
         if (btn.classList.contains("metaTubeActorTabButton")) {
             if (clickConfig.EnableLibraryActorTab === false) {
                 return;
