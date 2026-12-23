@@ -441,6 +441,20 @@
         }
     }
 
+    function canonicalTabLabel(text) {
+        var value = String(text || "").trim().toLowerCase();
+        if (value === "流派" || value === "类型" || value === "genres" || value === "genre") {
+            return "流派";
+        }
+        if (value === "标签" || value === "tags" || value === "tag") {
+            return "标签";
+        }
+        if (value === "演员" || value === "actors" || value === "actor") {
+            return "演员";
+        }
+        return value;
+    }
+
     function customTabLabel(kind) {
         if (kind === "actors") {
             return "演员";
@@ -470,34 +484,49 @@
     }
 
     function isLibraryTabHiddenByName(label, parentId, guid) {
-        label = String(label || "").trim().toLowerCase();
+        label = canonicalTabLabel(label);
         if (!label) {
             return false;
         }
-        var hidden = hiddenLibraryTabNames().map(function (x) { return String(x).toLowerCase(); });
         parentId = String(parentId || state.parentId || "").toLowerCase();
         guid = String(guid || getCachedLibraryGuid(parentId)).toLowerCase();
-        return hidden.indexOf(label) !== -1 ||
-            (!!parentId && hidden.indexOf(parentId + "|" + label) !== -1) ||
-            (!!guid && hidden.indexOf(guid + "|" + label) !== -1);
+        var hidden = hiddenLibraryTabNames();
+        for (var i = 0; i < hidden.length; i++) {
+            var raw = String(hidden[i] || "").trim();
+            if (!raw) {
+                continue;
+            }
+            var sep = raw.lastIndexOf("|");
+            if (sep < 0) {
+                if (canonicalTabLabel(raw) === label) {
+                    return true;
+                }
+                continue;
+            }
+            var scope = raw.slice(0, sep).toLowerCase();
+            var hiddenLabel = canonicalTabLabel(raw.slice(sep + 1));
+            if (hiddenLabel !== label) {
+                continue;
+            }
+            if ((!!parentId && scope === parentId) || (!!guid && scope === guid)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function findTabButton(slider, text) {
         if (!slider) {
             return null;
         }
+        var wanted = canonicalTabLabel(text);
         return Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button")).filter(function (btn) {
-            return (btn.textContent || "").trim() === text;
+            return canonicalTabLabel(btn.textContent) === wanted;
         })[0] || null;
     }
 
     function findGenreButton(slider) {
-        if (!slider) {
-            return null;
-        }
-        return Array.prototype.slice.call(slider.querySelectorAll(".main-tab-button")).filter(function (btn) {
-            return (btn.textContent || "").trim() === "流派";
-        })[0] || null;
+        return findTabButton(slider, "流派");
     }
 
     function createActorPanel(page) {
@@ -2176,7 +2205,7 @@
             activateCustomTab("actors");
             return;
         }
-        var tabLabel = (btn.textContent || "").trim();
+        var tabLabel = canonicalTabLabel(btn.textContent);
         if (tabLabel === "流派" && clickGenreTagTabs) {
             event.preventDefault();
             event.stopPropagation();
