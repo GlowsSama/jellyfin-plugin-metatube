@@ -147,14 +147,12 @@ define([], function () {
         }
 
         function getGenreFollowDefaultChecked() {
-            var follow = $('#chkGenreFollowDefault');
-            return follow.length ? follow.prop("checked") : true;
+            return true;
         }
 
         function updateGenreMergeProviderState() {
             var selected = getSelectedGenreMergeProviders();
-            var total = selected.length + (getGenreFollowDefaultChecked() ? 1 : 0);
-            $('#genreMergeProviderCount').text("已选择 " + total + " / 5 个");
+            $('#genreMergeProviderCount').text("已选择 " + selected.length + " / 5 个");
             var summary = selected.slice(0, 5).join("、");
             if (selected.length > 5) {
                 summary += "…";
@@ -178,11 +176,14 @@ define([], function () {
             options.empty();
 
             var followLabel = document.createElement("label");
-            followLabel.className = "metaTubeProviderFilterOption metaTubeProviderSelectAll emby-checkbox-label";
-            followLabel.title = "只从默认元数据获取流派，不合并额外来源";
+            followLabel.className = "metaTubeProviderFilterOption metaTubeProviderSelectAll isLocked emby-checkbox-label";
+            followLabel.title = "始终启用，不可关闭";
             var followInput = document.createElement("input", { is: "emby-checkbox" });
             followInput.id = "chkGenreFollowDefault";
             followInput.type = "checkbox";
+            followInput.checked = true;
+            followInput.disabled = true;
+            followInput.setAttribute("aria-disabled", "true");
             followLabel.appendChild(followInput);
             var followText = document.createElement("span");
             followText.textContent = "跟随默认元数据";
@@ -202,27 +203,24 @@ define([], function () {
                 label.appendChild(text);
                 options[0].appendChild(label);
             });
+            var checkedCount = 0;
             splitMovieProviderFilter(value).forEach(function (provider) {
-                $('.metaTubeGenreMergeOption').filter(function () {
+                if (checkedCount >= 5) {
+                    return;
+                }
+                var match = $('.metaTubeGenreMergeOption').filter(function () {
                     return this.value.toLowerCase() === provider.toLowerCase();
-                }).prop("checked", true);
+                });
+                if (match.length) {
+                    match.prop("checked", true);
+                    checkedCount++;
+                }
             });
             options.off(".metaTubeGenreMerge")
                 .on("change.metaTubeGenreMerge", ".metaTubeGenreMergeOption", function () {
                     var selected = getSelectedGenreMergeProviders();
-                    var total = selected.length + (getGenreFollowDefaultChecked() ? 1 : 0);
-                    if (total > 5) {
+                    if (selected.length > 5) {
                         this.checked = false;
-                    }
-                    updateGenreMergeProviderState();
-                })
-                .on("change.metaTubeGenreMerge", "#chkGenreFollowDefault", function () {
-                    if (this.checked) {
-                        var options = $('.metaTubeGenreMergeOption:checked');
-                        var maxExtra = 4;
-                        if (options.length > maxExtra) {
-                            options.slice(maxExtra).prop("checked", false);
-                        }
                     }
                     updateGenreMergeProviderState();
                 });
@@ -2910,6 +2908,7 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDanmaku', metaTubeUserBool(userEnhance, config, 'EnableDanmaku', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
+                metaTubeSetChecked(page, '#chkHideZeroCountGenres', metaTubeUserBool(userEnhance, config, 'HideZeroCountGenres', true));
                 metaTubeLoadCustomManager(page, config, userEnhance);
                 metaTubeLoadLibraryTabScan(page);
                 var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
@@ -2930,7 +2929,7 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
-                $('#chkGenreFollowDefault', page).prop("checked", config.GenreFollowDefault !== false);
+                $('#chkGenreFollowDefault', page).prop({ checked: true, disabled: true });
                 updateGenreMergeProviderState();
                 metaTubeApplyThemeAttr(page);
                 
@@ -2954,9 +2953,8 @@ define([], function () {
                     }
 
                     renderMovieProviderFilter(getSelectedMovieProviders().join(","), remoteProviders);
-                    var followDefault = getGenreFollowDefaultChecked();
                     renderGenreMergeProviders(getSelectedGenreMergeProviders().join(","), remoteProviders);
-                    $('#chkGenreFollowDefault', page).prop("checked", followDefault);
+                    $('#chkGenreFollowDefault', page).prop({ checked: true, disabled: true });
                     updateGenreMergeProviderState();
                 });
                 metaTubeSetChecked(page, '#chkEnableLibraryProviderFilter', config.EnableLibraryProviderFilter);
@@ -3053,9 +3051,21 @@ define([], function () {
         var MetaTubeGenreState = { tags: [], customTags: [], unmapped: [], decisions: [], loaded: false };
 
         var MetaTubeGenreDisplayStyle = "list";
+        var MetaTubeGenreGrouped = false;
+        var MetaTubeGenreCategory = "all";
+        var MetaTubeGenreSort = "name";
         try {
             if (localStorage.getItem("metatube.genre.style") === "chips") {
                 MetaTubeGenreDisplayStyle = "chips";
+            }
+            MetaTubeGenreGrouped = localStorage.getItem("metatube.genre.grouped") === "1";
+            var savedGenreCategory = localStorage.getItem("metatube.genre.category");
+            if (savedGenreCategory) {
+                MetaTubeGenreCategory = savedGenreCategory;
+            }
+            var savedGenreSort = localStorage.getItem("metatube.genre.sort");
+            if (savedGenreSort === "count" || savedGenreSort === "name") {
+                MetaTubeGenreSort = savedGenreSort;
             }
         } catch (e) {
         }
@@ -3141,24 +3151,37 @@ define([], function () {
         function renderGenreSection(page) {
             var list = $('#genreList', page);
             var query = ($('#txtGenreSearch', page).val() || "").trim().toLowerCase();
-            var category = $('#selectGenreCategory', page).val() || "all";
-            var sort = $('#selectGenreSort', page).val() || "name";
+            var category = MetaTubeGenreCategory || "all";
+            var sort = MetaTubeGenreSort || "name";
 
             var categorySelect = $('#selectGenreCategory', page);
-            if (categorySelect.find('option').length === 0) {
-                var categoryCounts = {};
-                MetaTubeGenreState.tags.forEach(function (tag) {
-                    categoryCounts[tag.category] = (categoryCounts[tag.category] || 0) + 1;
-                });
-                var options = ['<option value="all">全部类型</option>'];
-                Object.keys(MetaTubeGenreCategoryLabels).forEach(function (key) {
-                    if (categoryCounts[key]) {
-                        options.push('<option value="' + key + '">' +
-                            MetaTubeGenreCategoryLabels[key] + ' (' + categoryCounts[key] + ')</option>');
-                    }
-                });
-                categorySelect.html(options.join(""));
-                categorySelect.val("all");
+            var categoryCounts = {};
+            MetaTubeGenreState.tags.forEach(function (tag) {
+                categoryCounts[tag.category] = (categoryCounts[tag.category] || 0) + 1;
+            });
+            var options = ['<option value="all">全部类型</option>'];
+            Object.keys(MetaTubeGenreCategoryLabels).forEach(function (key) {
+                if (categoryCounts[key]) {
+                    options.push('<option value="' + key + '">' +
+                        MetaTubeGenreCategoryLabels[key] + ' (' + categoryCounts[key] + ')</option>');
+                }
+            });
+            var optionsHtml = options.join("");
+            if (categorySelect.data("mtOptions") !== optionsHtml) {
+                categorySelect.html(optionsHtml).data("mtOptions", optionsHtml);
+            }
+            if (category !== "all" && categorySelect.find('option[value="' + category + '"]').length === 0) {
+                category = "all";
+                MetaTubeGenreCategory = "all";
+                try {
+                    localStorage.setItem("metatube.genre.category", "all");
+                } catch (e) {
+                }
+            }
+            categorySelect.val(category);
+            var sortSelect = $('#selectGenreSort', page);
+            if (sortSelect.val() !== sort) {
+                sortSelect.val(sort);
             }
 
             var tags = MetaTubeGenreState.tags.filter(function (tag) {
@@ -3176,39 +3199,85 @@ define([], function () {
             });
 
             var isChips = MetaTubeGenreDisplayStyle === "chips";
-            $('#btnGenreStyleToggle', page).text(isChips ? "列表风格" : "卡片风格");
+            var styleLabel = MetaTubeGenreDisplayStyle === "list" ? "列表风格" : "卡片风格";
+            var groupLabel = MetaTubeGenreGrouped ? "展开" : "合并";
+            $('#btnGenreStyleToggle', page).text(styleLabel + "-" + groupLabel);
+            $('#genreStyleMenu .metaTubeGenreStyleMenuItem', page).each(function () {
+                var selected = false;
+                if (this.hasAttribute("data-genre-style")) {
+                    selected = this.getAttribute("data-genre-style") === (isChips ? "chips" : "list");
+                } else if (this.hasAttribute("data-genre-group")) {
+                    selected = this.getAttribute("data-genre-group") === (MetaTubeGenreGrouped ? "expanded" : "merged");
+                }
+                $(this).toggleClass("isSelected", selected);
+            });
+
+            function genreRowHtml(tag) {
+                var color = MetaTubeGenreCategoryColors[tag.category] || "#b9b9b9";
+                var label = MetaTubeGenreCategoryLabels[tag.category] || tag.category;
+                return '<div class="metaTubeGenreRow" title="' + metaTubeGenreEscape(label) + '">' +
+                    '<span class="metaTubeGenreDot" style="background:' + color + '"></span>' +
+                    '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
+                    '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
+                    '</div>';
+            }
+
+            function categoryGroups(items) {
+                var groups = {};
+                items.forEach(function (tag) {
+                    var key = tag.category || "other";
+                    (groups[key] = groups[key] || []).push(tag);
+                });
+                var keys = Object.keys(MetaTubeGenreCategoryLabels).filter(function (key) {
+                    return groups[key] && groups[key].length;
+                });
+                if (groups.other && groups.other.length) {
+                    keys.push("other");
+                }
+                return keys.map(function (key) {
+                    return {
+                        key: key,
+                        label: MetaTubeGenreCategoryLabels[key] || "未分类",
+                        items: groups[key]
+                    };
+                });
+            }
 
             var html = [];
             if (isChips) {
                 if (tags.length) {
-                    html.push('<div class="metaTubeGenreChips">' + tags.map(metaTubeGenreChipHtml).join("") + '</div>');
+                    if (MetaTubeGenreGrouped) {
+                        categoryGroups(tags).forEach(function (group) {
+                            html.push('<div class="metaTubeGenreCategorySection">');
+                            html.push('<div class="metaTubeGenreGroupTitle">' + metaTubeGenreEscape(group.label) +
+                                ' <span class="metaTubeGenreCount">(' + group.items.length + ')</span></div>');
+                            html.push('<div class="metaTubeGenreChips">' +
+                                group.items.map(metaTubeGenreChipHtml).join("") + '</div>');
+                            html.push('</div>');
+                        });
+                    } else {
+                        html.push('<div class="metaTubeGenreChips">' + tags.map(metaTubeGenreChipHtml).join("") + '</div>');
+                    }
                 } else {
                     html.push('<div class="fieldDescription">没有匹配的标签</div>');
                 }
             } else {
-                var groups = {};
-                tags.forEach(function (tag) {
-                    var key = metaTubeGenreFirstChar(tag.name);
-                    (groups[key] = groups[key] || []).push(tag);
-                });
-                Object.keys(groups).sort(function (a, b) {
-                    return (metaTubeGenreGroupOrder(a) - metaTubeGenreGroupOrder(b)) || a.localeCompare(b);
-                }).forEach(function (key) {
-                    html.push('<div class="metaTubeGenreGroupTitle">' + metaTubeGenreEscape(key) +
-                        ' <span class="metaTubeGenreCount">' + groups[key].length + '</span></div>');
-                    html.push('<div class="metaTubeGenreList">');
-                    groups[key].forEach(function (tag) {
-                        var color = MetaTubeGenreCategoryColors[tag.category] || "#b9b9b9";
-                        var label = MetaTubeGenreCategoryLabels[tag.category] || tag.category;
-                        html.push('<div class="metaTubeGenreRow" title="' + metaTubeGenreEscape(label) + '">' +
-                            '<span class="metaTubeGenreDot" style="background:' + color + '"></span>' +
-                            '<span class="metaTubeGenreName">' + metaTubeGenreEscape(tag.name) + '</span>' +
-                            '<span class="metaTubeGenreCount">' + tag.count + '</span>' +
-                            '</div>');
-                    });
-                    html.push('</div>');
-                });
-                if (!html.length) {
+                if (tags.length) {
+                    if (MetaTubeGenreGrouped) {
+                        categoryGroups(tags).forEach(function (group) {
+                            html.push('<div class="metaTubeGenreCategorySection">');
+                            html.push('<div class="metaTubeGenreGroupTitle">' + metaTubeGenreEscape(group.label) +
+                                ' <span class="metaTubeGenreCount">(' + group.items.length + ')</span></div>');
+                            html.push('<div class="metaTubeGenreList">' +
+                                group.items.map(genreRowHtml).join("") + '</div>');
+                            html.push('</div>');
+                        });
+                    } else {
+                        html.push('<div class="metaTubeGenreGroupTitle">流派 ' +
+                            '<span class="metaTubeGenreCount">' + tags.length + '</span></div>');
+                        html.push('<div class="metaTubeGenreList">' + tags.map(genreRowHtml).join("") + '</div>');
+                    }
+                } else {
                     html.push('<div class="fieldDescription">没有匹配的标签</div>');
                 }
             }
@@ -3328,18 +3397,57 @@ define([], function () {
             });
         }
 
-        $(document).on("click", "#btnGenreStyleToggle", function () {
-            MetaTubeGenreDisplayStyle = MetaTubeGenreDisplayStyle === "chips" ? "list" : "chips";
-            try {
-                localStorage.setItem("metatube.genre.style", MetaTubeGenreDisplayStyle);
-            } catch (e) {
+        $(document).on("click", "#btnGenreStyleToggle", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            var menu = $('#genreStyleMenu', $(this).closest('.MetaTubeConfigurationPage'));
+            menu.prop("hidden", !menu.prop("hidden"));
+        });
+
+        $(document).on("click", ".metaTubeGenreStyleMenuItem", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            var item = $(this);
+            var page = item.closest('.MetaTubeConfigurationPage')[0];
+            if (item.attr("data-genre-style")) {
+                MetaTubeGenreDisplayStyle = item.attr("data-genre-style") === "list" ? "list" : "chips";
+                try {
+                    localStorage.setItem("metatube.genre.style", MetaTubeGenreDisplayStyle);
+                } catch (e) {
+                }
+            } else if (item.attr("data-genre-group")) {
+                MetaTubeGenreGrouped = item.attr("data-genre-group") === "expanded";
+                try {
+                    localStorage.setItem("metatube.genre.grouped", MetaTubeGenreGrouped ? "1" : "0");
+                } catch (e) {
+                }
             }
-            renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
+            item.closest('.metaTubeGenreStyleMenu').prop("hidden", true);
+            renderGenreSection(page);
+        });
+
+        $(document).on("click", function (event) {
+            if ($(event.target).closest('.metaTubeGenreStyleMenuWrap').length) {
+                return;
+            }
+            $('.metaTubeGenreStyleMenu').prop("hidden", true);
         });
 
         $(document).on("input change", "#txtGenreSearch", function () {
             renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
-        }).on("change", "#selectGenreCategory, #selectGenreSort", function () {
+        }).on("change", "#selectGenreCategory", function () {
+            MetaTubeGenreCategory = $(this).val() || "all";
+            try {
+                localStorage.setItem("metatube.genre.category", MetaTubeGenreCategory);
+            } catch (e) {
+            }
+            renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
+        }).on("change", "#selectGenreSort", function () {
+            MetaTubeGenreSort = $(this).val() === "count" ? "count" : "name";
+            try {
+                localStorage.setItem("metatube.genre.sort", MetaTubeGenreSort);
+            } catch (e) {
+            }
             renderGenreSection($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
@@ -3419,6 +3527,7 @@ define([], function () {
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
+                    userSettings.HideZeroCountGenres = $('#chkHideZeroCountGenres', form).prop('checked');
                     userSettings.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     userSettings.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
                     userSettings.HiddenLibraryTabs = Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : [];
@@ -3444,7 +3553,7 @@ define([], function () {
                 config.UseTaxonomyGenres = true;
                 config.ReplaceJavDbGenres = false;
                 config.GenreMergeProviders = getSelectedGenreMergeProviders().join(",");
-                config.GenreFollowDefault = getGenreFollowDefaultChecked();
+                config.GenreFollowDefault = true;
                 config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
                 config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
                 config.ReplaceJavDbRating = selectedJavDbReplacementFields.indexOf("rating") !== -1;
