@@ -878,10 +878,7 @@
         if (sort) {
             sort.value = st.sort;
         }
-        var hideZeroGenres = userEnhanceSetting(state.configData || {}, "HideZeroCountGenres", true) === true;
-        var sourceItems = hideZeroGenres
-            ? st.items.filter(function (item) { return Number(item.count) > 0; })
-            : st.items;
+        var sourceItems = st.items.filter(function (item) { return Number(item.count) > 0; });
         var categorySelect = panel.querySelector(".mtLibGenreCategory");
         if (categorySelect) {
             var categoryCounts = {};
