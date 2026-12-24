@@ -93,13 +93,13 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("流派合并来源")]
-    [Description("逗号分隔的额外来源（最多 5 个），它们的流派会与主来源的流派取并集去重；留空关闭。")]
+    [Description("逗号分隔的额外来源（最多 5 个），它们的流派会与默认元数据的流派取并集去重；留空表示只使用默认元数据。")]
 #endif
     public string GenreMergeProviders { get; set; } = string.Empty;
 
 #if __EMBY__
     [DisplayName("流派跟随默认元数据")]
-    [Description("勾选时流派包含默认元数据的流派；未勾选时只使用额外来源的流派。")]
+    [Description("始终启用：流派始终包含默认元数据的流派，额外来源在此基础上合并。")]
 #endif
     public bool GenreFollowDefault { get; set; } = true;
 

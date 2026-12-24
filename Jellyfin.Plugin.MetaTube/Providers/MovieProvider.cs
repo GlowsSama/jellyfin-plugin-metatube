@@ -453,8 +453,7 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
 
         var originalGenres = m.Genres ?? Array.Empty<string>();
         var genres = new List<string>();
-        if (Configuration.GenreFollowDefault)
-            genres.AddRange(originalGenres);
+        genres.AddRange(originalGenres);
         var before = genres.Distinct(StringComparer.OrdinalIgnoreCase).Count();
         foreach (var provider in providers)
         {
@@ -483,8 +482,6 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
             }
         }
 
-        if (genres.Count == 0 && !Configuration.GenreFollowDefault)
-            genres.AddRange(originalGenres);
         m.Genres = genres
             .Where(genre => !string.IsNullOrWhiteSpace(genre))
             .Distinct(StringComparer.OrdinalIgnoreCase)

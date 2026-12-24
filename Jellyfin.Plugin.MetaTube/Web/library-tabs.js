@@ -390,12 +390,25 @@
             grouped = localStorage.getItem("metatube.library.genre.grouped") === "1";
         } catch (e) {
         }
+        var category = "all";
+        var sort = "name";
+        try {
+            var savedCategory = localStorage.getItem("metatube.library.genre.category");
+            if (savedCategory) {
+                category = savedCategory;
+            }
+            var savedSort = localStorage.getItem("metatube.library.genre.sort");
+            if (savedSort === "count" || savedSort === "name") {
+                sort = savedSort;
+            }
+        } catch (e) {
+        }
         return {
             items: [],
             taxonomy: {},
             query: "",
-            category: "all",
-            sort: "name",
+            category: category,
+            sort: sort,
             style: style,
             grouped: grouped,
             loading: false,
@@ -865,10 +878,14 @@
         if (sort) {
             sort.value = st.sort;
         }
+        var hideZeroGenres = userEnhanceSetting(state.configData || {}, "HideZeroCountGenres", true) === true;
+        var sourceItems = hideZeroGenres
+            ? st.items.filter(function (item) { return Number(item.count) > 0; })
+            : st.items;
         var categorySelect = panel.querySelector(".mtLibGenreCategory");
         if (categorySelect) {
             var categoryCounts = {};
-            st.items.forEach(function (item) {
+            sourceItems.forEach(function (item) {
                 var category = genreCategoryOf(st, item.name);
                 if (category) {
                     categoryCounts[category] = (categoryCounts[category] || 0) + 1;
@@ -907,7 +924,7 @@
 
         var query = (st.query || "").trim().toLowerCase();
         var category = st.category || "all";
-        var tags = st.items.filter(function (item) {
+        var tags = sourceItems.filter(function (item) {
             if (category !== "all" && genreCategoryOf(st, item.name) !== category) {
                 return false;
             }
@@ -2349,9 +2366,17 @@
             loadActors();
         } else if (target.classList.contains("mtLibGenreCategory") && state.genre) {
             state.genre.category = target.value || "all";
+            try {
+                localStorage.setItem("metatube.library.genre.category", state.genre.category);
+            } catch (e) {
+            }
             renderGenres();
         } else if (target.classList.contains("mtLibGenreSort") && state.genre) {
-            state.genre.sort = target.value || "name";
+            state.genre.sort = target.value === "count" ? "count" : "name";
+            try {
+                localStorage.setItem("metatube.library.genre.sort", state.genre.sort);
+            } catch (e) {
+            }
             renderGenres();
         } else if (target.classList.contains("mtLibTagSort") && state.tag) {
             state.tag.sort = target.value || "name";
