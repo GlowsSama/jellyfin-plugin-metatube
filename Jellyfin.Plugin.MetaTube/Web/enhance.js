@@ -17,6 +17,27 @@
         return baseUrl + name + "?v=" + encodeURIComponent(assetVersion);
     }
 
+    function applyCachedDetailBeautify() {
+        try {
+            var raw = localStorage.getItem("metatube.enhance.detailBeautify");
+            if (!raw) {
+                return;
+            }
+            var cached = JSON.parse(raw);
+            if (cached && cached.enabled === true) {
+                var link = document.createElement("link");
+                link.id = "mt-detail-beautify";
+                link.rel = "stylesheet";
+                link.type = "text/css";
+                link.href = assetUrl("metatube-detail-beautify.css");
+                (document.head || document.documentElement).appendChild(link);
+            }
+        } catch (e) {
+        }
+    }
+
+    applyCachedDetailBeautify();
+
     function addStyleLink(id, href) {
         if (document.getElementById(id)) {
             return;
@@ -147,6 +168,7 @@
             EnableExternalPlayer: boolKey("EnableExternalPlayer"),
             EnableDanmaku: boolKey("EnableDanmaku"),
             ExternalPlayerButtons: rawKey("ExternalPlayerButtons", ""),
+            ExternalPlayerIconOnly: boolKey("ExternalPlayerIconOnly"),
             CustomCss: rawKey("CustomCss", ""),
             CustomCssEntries: rawKey("CustomCssEntries", ""),
             CustomJs: rawKey("CustomJs", ""),
@@ -166,8 +188,21 @@
             }
         });
 
+        try {
+            localStorage.setItem("metatube.enhance.detailBeautify", JSON.stringify({
+                enabled: config.EnableDetailBeautify === true
+            }));
+        } catch (e) {
+        }
+
         if (config.EnableDetailBeautify === true) {
             addStyleLink("mt-detail-beautify", assetUrl("metatube-detail-beautify.css"));
+            addScript("mt-detail-genres-js", assetUrl("metatube-detail-genres.js"));
+        } else {
+            var detailCssLink = document.getElementById("mt-detail-beautify");
+            if (detailCssLink && detailCssLink.parentNode) {
+                detailCssLink.parentNode.removeChild(detailCssLink);
+            }
         }
 
         if (config.EnableHomeBeautify === true) {
@@ -183,13 +218,16 @@
                 addScript("mt-home-beautify-js", assetUrl("metatube-home-beautify.js"));
             }
             if (config.EnableExternalPlayer === true) {
+                window.__metaTubeExternalPlayerIconOnly = config.ExternalPlayerIconOnly === true;
                 if (config.ExternalPlayerButtons === "__none__") {
                     window.__metaTubeExternalPlayerFilter = [];
                 } else if (config.ExternalPlayerButtons) {
                     window.__metaTubeExternalPlayerFilter = String(config.ExternalPlayerButtons)
-                        .split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+                        .split(",").map(function (x) { return x.trim(); }).filter(function (id) {
+                            return !!id && id !== "hideByOS" && id !== "iconOnly" && id !== "notCurrentPot";
+                        });
                 } else {
-                    window.__metaTubeExternalPlayerFilter = null;
+                    window.__metaTubeExternalPlayerFilter = ["embyPot", "embyIINA", "embyMPV", "embyInfuse", "embySenPlayer"];
                 }
                 addScript("mt-external-player-js", assetUrl("metatube-external-player.js"));
             }

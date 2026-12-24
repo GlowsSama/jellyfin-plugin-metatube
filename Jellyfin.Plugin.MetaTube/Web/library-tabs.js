@@ -262,6 +262,16 @@
         return state.taxonomyPromise;
     }
 
+    window.MetaTubeTaxonomy = {
+        labels: CATEGORY_LABELS,
+        colors: CATEGORY_COLORS,
+        aliases: TAXONOMY_ALIASES,
+        normalized: TAXONOMY_NORMALIZED,
+        tags: TAXONOMY_TAGS,
+        normalizeKey: normalizeGenreKey,
+        load: loadTaxonomy
+    };
+
     function injectStyle() {
         if (document.getElementById("metatube-library-tabs-style")) {
             return;
@@ -316,6 +326,15 @@
             ".mtLibGenreName{flex:1;min-width:0;overflow-wrap:anywhere;}",
             ".mtLibGenreCount{font-variant-numeric:tabular-nums;opacity:.7;}",
             ".mtLibEmpty{opacity:.65;padding:.8em 0;}",
+            ".mtLibTagFilterHeader{align-items:center;display:flex;flex-wrap:wrap;gap:1em;justify-content:space-between;margin:.4em 0 1.2em;}",
+            ".mtLibTagFilterTitle{font-size:1.45em;font-weight:600;overflow-wrap:anywhere;}",
+            ".mtLibTagVideoGrid{display:grid;gap:1.25em;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}",
+            ".mtLibTagVideoCard{background:var(--mt-card-bg,rgba(128,128,128,.08));border:1px solid var(--mt-card-border,rgba(128,128,128,.2));border-radius:12px;cursor:pointer;overflow:hidden;}",
+            ".mtLibTagVideoCard:hover{border-color:rgba(115,87,200,.55);}",
+            ".mtLibTagVideoPoster{aspect-ratio:2/3;background:var(--mt-avatar-bg,rgba(128,128,128,.12));width:100%;}",
+            ".mtLibTagVideoPoster img{display:block;height:100%;object-fit:cover;width:100%;}",
+            ".mtLibTagVideoName{font-size:.95em;font-weight:500;line-height:1.35;padding:.65em .65em .25em;}",
+            ".mtLibTagVideoYear{font-size:.85em;opacity:.6;padding:0 .65em .7em;}",
             ".metaTubeActorTabButton{background:0 0;border:0;border-radius:100em;box-shadow:none;color:inherit;cursor:pointer;display:inline-block;flex-shrink:0;font-family:inherit;font-size:inherit;font-weight:600;line-height:normal;margin:0;max-width:40ch;overflow:hidden;padding:.25em 1.76ch;position:relative;text-align:center;user-select:none;vertical-align:middle;white-space:nowrap;}",
             ".metaTubeActorTabButton.emby-tab-button-active{background:hsla(var(--button-background-hue),var(--button-background-saturation),calc(var(--button-background-lightness) + 50%),.5);--theme-text-color-lightness:100%;--theme-text-color-alpha:1;color:hsla(var(--theme-text-color-hue),var(--theme-text-color-saturation),var(--theme-text-color-lightness),var(--theme-text-color-alpha));}",
             ".tabs-viewmenubar:focus-within .metaTubeActorTabButton.emby-tab-button-active:not(:focus){background:0 0;}",
@@ -426,6 +445,7 @@
         } catch (e) {
         }
         return {
+            filterTag: null,
             items: [],
             query: "",
             sort: "name",
@@ -1036,6 +1056,55 @@
         });
     }
 
+    function loadTagFilterItems(tagName, reset) {
+        var st = state.tag;
+        if (!st || !state.parentId || !tagName) {
+            return;
+        }
+        if (!st.filterTag || st.filterTag.name !== tagName) {
+            st.filterTag = { name: tagName, items: [], total: 0, loading: true, error: false };
+        } else {
+            st.filterTag.loading = true;
+            st.filterTag.error = false;
+        }
+        var ft = st.filterTag;
+        var startIndex = reset ? 0 : ft.items.length;
+        renderTags();
+        var url = "/emby/MetaTube/library/meta-items?userId=" + encodeURIComponent(getUserId()) +
+            "&kind=tag&value=" + encodeURIComponent(tagName) +
+            "&parentId=" + encodeURIComponent(state.parentId) +
+            "&startIndex=" + startIndex + "&limit=120";
+        fetch(url, { headers: { Accept: "application/json", "X-Emby-Token": getToken() } })
+            .then(function (r) { return r.ok ? r.json() : { error: true }; })
+            .then(function (data) {
+                if (!state.tag || state.tag.filterTag !== ft) {
+                    return;
+                }
+                ft.loading = false;
+                if (!data || data.error) {
+                    ft.error = true;
+                } else {
+                    ft.total = Number(data.total) || 0;
+                    var existing = {};
+                    ft.items.forEach(function (x) { existing[String(x.id)] = true; });
+                    (data.items || []).forEach(function (x) {
+                        if (!existing[String(x.id)]) {
+                            ft.items.push(x);
+                        }
+                    });
+                }
+                renderTags();
+            })
+            .catch(function () {
+                if (!state.tag || state.tag.filterTag !== ft) {
+                    return;
+                }
+                ft.loading = false;
+                ft.error = true;
+                renderTags();
+            });
+    }
+
     function renderTags() {
         if (!state.page || !state.tag) {
             return;
@@ -1076,16 +1145,53 @@
         if (st.page < 0) {
             st.page = 0;
         }
+        var list = panel.querySelector(".mtLibTagContent");
+        var toolbar = panel.querySelector(".mtLibToolbar");
+        var pagerRow = panel.querySelector(".mtLibPagerRow");
+        if (toolbar) { toolbar.style.display = st.filterTag ? "none" : ""; }
+        if (pagerRow) { pagerRow.style.display = st.filterTag ? "none" : ""; }
+        if (st.filterTag) {
+            var ft = st.filterTag;
+            var backHtml = '<div class="mtLibTagFilterHeader">' +
+                '<div class="mtLibTagFilterTitle">标签：' + escapeHtml(ft.name) + '（共 ' + Number(ft.total || 0) + ' 部）</div>' +
+                '<button type="button" class="mtLibBtn mtLibTagFilterBack">返回标签</button>' +
+                '</div>';
+            if (ft.loading && !ft.items.length) {
+                list.innerHTML = backHtml + '<div class="mtLibEmpty">加载中…</div>';
+            } else if (ft.error) {
+                list.innerHTML = backHtml + '<div class="mtLibEmpty">读取失败</div>';
+            } else if (!ft.items.length) {
+                list.innerHTML = backHtml + '<div class="mtLibEmpty">未找到相关影片</div>';
+            } else {
+                var cardsHtml = ft.items.map(function (it, idx) {
+                    var loadingAttr = idx < 24 ? "eager" : "lazy";
+                    return '<div class="mtLibTagVideoCard" data-item-id="' + escapeHtml(String(it.id || "")) +
+                        '" data-item-type="' + escapeHtml(String(it.type || "Movie")) + '" title="' + escapeHtml(it.name || "") + '">' +
+                        '<div class="mtLibTagVideoPoster"><img src="/emby/Items/' + encodeURIComponent(String(it.id || "")) +
+                        '/Images/Primary?maxHeight=360" loading="' + loadingAttr + '" alt="" /></div>' +
+                        '<div class="mtLibTagVideoName">' + escapeHtml(it.name || "") + '</div>' +
+                        (it.year ? '<div class="mtLibTagVideoYear">' + escapeHtml(String(it.year)) + '</div>' : "") +
+                        '</div>';
+                }).join("");
+                var moreHtml = ft.items.length < ft.total
+                    ? '<div style="margin-top:1.2em;text-align:center"><button type="button" class="mtLibBtn mtLibTagFilterMore">加载更多（剩余 ' + (ft.total - ft.items.length) + ' 部）</button></div>'
+                    : "";
+                list.innerHTML = backHtml + '<div class="mtLibTagVideoGrid">' + cardsHtml + '</div>' + moreHtml;
+            }
+            if (infoEl) { infoEl.textContent = ""; }
+            if (prev) { prev.disabled = true; }
+            if (next) { next.disabled = true; }
+            return;
+        }
         var startIndex = st.page * pageSize;
         var pageTags = tags.slice(startIndex, startIndex + pageSize);
-        var list = panel.querySelector(".mtLibTagContent");
         var html = [];
         if (st.style === "chips") {
             if (pageTags.length) {
                 html.push('<div class="mtLibGenreChips">' + pageTags.map(function (item) {
                     var clickable = Number(item.id) > 0;
                     return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
-                        (clickable ? ' data-tag-id="' + escapeHtml(item.id) + '"' : "") +
+                        (clickable ? ' data-tag-id="' + escapeHtml(item.id) + '" data-tag-name="' + escapeHtml(item.name || "") + '"' : "") +
                         ' style="border-color:rgba(185,185,185,.35);background:rgba(185,185,185,.09);">' +
                         '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
                         '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
@@ -1101,7 +1207,7 @@
                 pageTags.forEach(function (item) {
                     var clickable = Number(item.id) > 0;
                     html.push('<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
-                        (clickable ? ' data-tag-id="' + escapeHtml(item.id) + '"' : "") + '>' +
+                        (clickable ? ' data-tag-id="' + escapeHtml(item.id) + '" data-tag-name="' + escapeHtml(item.name || "") + '"' : "") + '>' +
                         '<span class="mtLibGenreDot" style="background:#b9b9b9"></span>' +
                         '<span class="mtLibGenreName">' + escapeHtml(item.name) + '</span>' +
                         '<span class="mtLibGenreCount">' + Number(item.count || 0) + '</span>' +
@@ -2511,17 +2617,38 @@
             }
             return;
         }
+        var backFilterBtn = target.closest ? target.closest(".mtLibTagFilterBack") : null;
+        if (backFilterBtn) {
+            if (state.tag) {
+                state.tag.filterTag = null;
+                renderTags();
+            }
+            return;
+        }
+        var moreFilterBtn = target.closest ? target.closest(".mtLibTagFilterMore") : null;
+        if (moreFilterBtn) {
+            if (state.tag && state.tag.filterTag && !state.tag.filterTag.loading) {
+                loadTagFilterItems(state.tag.filterTag.name, false);
+            }
+            return;
+        }
+        var videoCard = target.closest ? target.closest(".mtLibTagVideoCard") : null;
+        if (videoCard) {
+            var vid = videoCard.getAttribute("data-item-id");
+            if (vid && window.Emby && Emby.Page && Emby.Page.showItem) {
+                Emby.Page.showItem({
+                    Id: vid,
+                    ServerId: state.serverId || "",
+                    Type: videoCard.getAttribute("data-item-type") || "Movie"
+                });
+            }
+            return;
+        }
         var tagEl = target.closest("[data-tag-id]");
         if (tagEl) {
-            var tagId = tagEl.getAttribute("data-tag-id");
-            if (tagId) {
-                var tserver = state.serverId || "";
-                if (window.Emby && Emby.Page && Emby.Page.showItem) {
-                    Emby.Page.showItem({ Id: tagId, ServerId: tserver, Type: "Tag" });
-                } else {
-                    var thash = "#!/item?id=" + encodeURIComponent(tagId) + (tserver ? "&serverId=" + encodeURIComponent(tserver) : "");
-                    window.location.hash = thash;
-                }
+            var tagName = tagEl.getAttribute("data-tag-name") || "";
+            if (tagName) {
+                loadTagFilterItems(tagName, true);
             }
         }
     });
