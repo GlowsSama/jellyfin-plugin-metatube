@@ -3028,13 +3028,13 @@ define([], function () {
         });
 
         var MetaTubeGenreCategoryLabels = {
-            meta: "影片属性",
+            meta: "作品属性",
             relationship: "人物关系",
             role: "角色设定",
-            appearance: "外貌身材",
-            scene: "情境场所",
-            story: "故事剧情",
-            position: "性交体位"
+            appearance: "外貌衣着",
+            scene: "场景情境",
+            story: "剧情玩法",
+            position: "性爱体位"
         };
 
         var MetaTubeGenreCategoryColors = {
