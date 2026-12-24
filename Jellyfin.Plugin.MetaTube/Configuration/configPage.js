@@ -2908,7 +2908,6 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDanmaku', metaTubeUserBool(userEnhance, config, 'EnableDanmaku', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
-                metaTubeSetChecked(page, '#chkHideZeroCountGenres', metaTubeUserBool(userEnhance, config, 'HideZeroCountGenres', true));
                 metaTubeLoadCustomManager(page, config, userEnhance);
                 metaTubeLoadLibraryTabScan(page);
                 var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
@@ -3527,7 +3526,6 @@ define([], function () {
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
-                    userSettings.HideZeroCountGenres = $('#chkHideZeroCountGenres', form).prop('checked');
                     userSettings.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     userSettings.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
                     userSettings.HiddenLibraryTabs = Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : [];

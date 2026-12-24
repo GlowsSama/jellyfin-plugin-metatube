@@ -1915,12 +1915,6 @@
                             <span>美化流派与标签</span>
                         </label>
                     </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkHideZeroCountGenres" is="emby-checkbox" name="chkHideZeroCountGenres" type="checkbox"/>
-                            <span>流派不显示数量为 0 的标签</span>
-                        </label>
-                    </div>
                     <div class="metaTubeLibraryTabScan">
                         <div class="metaTubeCustomHeader">
                             <h3 class="metaTubeCustomTitle">自定义导航栏标签页</h3>
@@ -4932,7 +4926,6 @@
                 metaTubeSetChecked(page, '#chkEnableDanmaku', metaTubeUserBool(userEnhance, config, 'EnableDanmaku', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
-                metaTubeSetChecked(page, '#chkHideZeroCountGenres', metaTubeUserBool(userEnhance, config, 'HideZeroCountGenres', true));
                 metaTubeLoadCustomManager(page, config, userEnhance);
                 metaTubeLoadLibraryTabScan(page);
                 var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
@@ -5551,7 +5544,6 @@
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
-                    userSettings.HideZeroCountGenres = $('#chkHideZeroCountGenres', form).prop('checked');
                     userSettings.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     userSettings.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
                     userSettings.HiddenLibraryTabs = Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : [];
