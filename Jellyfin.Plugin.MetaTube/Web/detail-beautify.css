@@ -377,3 +377,266 @@ input.searchfields-txtSearch {
     font-size: 160%;
   }
 }
+
+/*【详情页】流派以分类色点纯文字显示在评分行与视频/音频行之间；修复图标/结束于换行；简介稍向下移 */
+.view-item-item .overview-container {
+  margin-top: 1.2em;
+}
+.view-item-item .detailEndsAt,
+.view-item-item .tagline {
+  display: none !important;
+}
+.view-item-item .detailTextContainer > .detailResumeInfo {
+  flex-basis: auto !important;
+  flex-grow: 0 !important;
+  order: 2;
+  width: auto;
+  max-width: 100%;
+  margin-top: 0.4em;
+  margin-bottom: 0.35em;
+}
+.view-item-item .mtDetailMetaExtra {
+  margin-top: 0.9em;
+  margin-bottom: 0;
+  padding: 0;
+  font-size: 0.95em;
+  line-height: 1.5;
+  color: inherit;
+  opacity: 0.86;
+}
+.mtDetailMetaExtra .mtMetaLabel {
+  opacity: 0.66;
+  margin-right: 0.4em;
+}
+.mtDetailMetaExtra .mtMetaSep {
+  opacity: 0.42;
+  margin: 0 0.65em;
+}
+
+.view-item-item .detailNameContainer .itemPrimaryNameContainer {
+  flex-wrap: nowrap !important;
+  align-items: flex-start;
+}
+.view-item-item .detailNameContainer .itemPrimaryNameContainer h1.itemName-primary {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.view-item-item .detailNameContainer .itemPrimaryNameContainer .btnDetailEdit {
+  margin-top: 0.3em;
+  margin-left: 0.25em;
+  flex-shrink: 0;
+}
+.view-item-item .detail-mediaInfoPrimary .mediaInfoItem:last-child {
+  width: auto;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.view-item-item.mtHasDetailGenres .mtDetailHideNative,
+.view-item-item .detail-mediaInfoPrimary .mtDetailHideStudioNative {
+  display: none !important;
+}
+.view-item-item .detail-mediaInfoPrimary .mediaInfoItem:has(a[href*="genreId="]),
+.view-item-item .detail-mediaInfoPrimary .mediaInfoItem:has(a[href*="studioId="]) {
+  display: none !important;
+}
+.view-item-item .mtDetailGenres {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  padding: 0;
+  max-width: 100%;
+}
+.mtDetailGenres .mtDetailGenreChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.15em;
+  row-gap: 0.4em;
+}
+.mtDetailGenres .mtDetailGenreChip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0.1em 0;
+  border: none;
+  background: transparent;
+  font-size: 1em;
+  line-height: 1.45;
+  color: inherit;
+  white-space: nowrap;
+  user-select: none;
+  opacity: 0.95;
+  cursor: pointer;
+  font-family: inherit;
+}
+.mtDetailGenres .mtDetailGenreChip:hover,
+.mtDetailGenres .mtDetailGenreChip:focus {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.mtDetailGenres .mtDetailGenreDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 0.42em;
+  flex-shrink: 0;
+}
+.mtDetailGenres .mtDetailGenreToggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1em 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.68;
+  font-size: 0.95em;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.mtDetailGenres .mtDetailGenreToggle:hover {
+  opacity: 1;
+  background: transparent;
+}
+
+.mtDetailMetaExtra .mtMetaLink {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.mtDetailMetaExtra .mtMetaLink:hover,
+.mtDetailMetaExtra .mtMetaLink:focus {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.mtDetailMetaExtra .mtMetaComma {
+  opacity: 0.6;
+}
+
+/*【详情页】片商/标签筛选结果弹窗 */
+.mtMetaModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000000;
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+  box-sizing: border-box;
+}
+.mtMetaModalBackdrop .mtMetaModal {
+  width: min(1120px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(28, 30, 38, 0.94);
+  color: #f2f2f5;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.mtMetaModal .mtMetaModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px 12px;
+  flex-shrink: 0;
+}
+.mtMetaModal .mtMetaModalTitle {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+.mtMetaModal .mtMetaModalCount {
+  margin-left: 0.4em;
+  font-size: 0.85em;
+  font-weight: 400;
+  opacity: 0.68;
+}
+.mtMetaModal .mtMetaModalClose {
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mtMetaModal .mtMetaModalClose:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.mtMetaModal .mtMetaModalBody {
+  overflow-y: auto;
+  padding: 6px 24px 22px;
+}
+.mtMetaModal .mtMetaModalGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px 14px;
+}
+.mtMetaModal .mtMetaCard {
+  cursor: pointer;
+  user-select: none;
+}
+.mtMetaModal .mtMetaCardPoster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.mtMetaModal .mtMetaCard:hover .mtMetaCardPoster {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+}
+.mtMetaModal .mtMetaCardImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mtMetaModal .mtMetaCardName {
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mtMetaModal .mtMetaCardYear {
+  font-size: 12px;
+  opacity: 0.62;
+  margin-top: 2px;
+}
+.mtMetaModal .mtMetaModalStatus {
+  padding: 24px 0;
+  text-align: center;
+  opacity: 0.75;
+}
+.mtMetaModal .mtMetaModalMoreWrap {
+  text-align: center;
+  padding-top: 18px;
+}
+.mtMetaModal .mtMetaModalMore {
+  padding: 8px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+.mtMetaModal .mtMetaModalMore:hover {
+  background: rgba(255, 255, 255, 0.2);
+}

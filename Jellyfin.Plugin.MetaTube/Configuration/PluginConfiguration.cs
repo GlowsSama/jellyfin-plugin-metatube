@@ -162,7 +162,7 @@ public class PluginConfiguration : BasePluginConfiguration
     [Description("启用的外置播放器按钮 ID 列表（逗号分隔）；留空表示全部启用。")]
     [Browsable(false)]
 #endif
-    public string ExternalPlayerButtons { get; set; } = string.Empty;
+    public string ExternalPlayerButtons { get; set; } = "embyPot,embyIINA,embyMPV,embyInfuse,embySenPlayer";
 
 #if __EMBY__
     [DisplayName("用户增强设置")]
@@ -612,7 +612,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public static string DefaultNameTemplate => "{number} {title}";
 
-    public static string DefaultTaglineTemplate => "配信開始日 {date}";
+    public static string DefaultTaglineTemplate => string.Empty;
 
 #if __EMBY__
     [DisplayName("翻译模式")]

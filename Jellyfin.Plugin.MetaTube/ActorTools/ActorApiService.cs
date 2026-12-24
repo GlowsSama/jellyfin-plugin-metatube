@@ -34,6 +34,17 @@ public class GetLibraryGenreListRequest : IReturn<object>
     public bool Refresh { get; set; }
 }
 
+[Route("/MetaTube/library/meta-items", "GET")]
+public class GetLibraryMetaItemsRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public string Kind { get; set; }
+    public string Value { get; set; }
+    public string ParentId { get; set; }
+    public int StartIndex { get; set; }
+    public int Limit { get; set; } = 120;
+}
+
 [Route("/MetaTube/library/tags", "GET")]
 public class GetLibraryTagListRequest : IReturn<object>
 {
@@ -1099,6 +1110,106 @@ public class ActorApiService : IService, IRequiresRequest
             .OrderByDescending(g => g.Count)
             .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    public object Get(GetLibraryMetaItemsRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            Guid userGuid;
+            var user = Guid.TryParse(request?.UserId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+            if (user == null)
+            {
+                return new { error = "invalid user" };
+            }
+
+            var value = (request?.Value ?? string.Empty).Trim();
+            var kind = string.Equals(request?.Kind, "studio", StringComparison.OrdinalIgnoreCase) ? "studio" : "tag";
+            if (value.Length == 0)
+            {
+                return new { title = value, kind = kind, total = 0, startIndex = 0, items = Array.Empty<object>() };
+            }
+
+            var videoItems = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                User = user,
+                MediaTypes = new[] { MediaType.Video },
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>();
+            var seriesItems = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                User = user,
+                IncludeItemTypes = new[] { "Series" },
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>();
+            var allItems = videoItems.Concat(seriesItems).Where(item => item != null).ToList();
+
+            if (!string.IsNullOrWhiteSpace(request.ParentId))
+            {
+                allItems = FilterScopedItems(libraryManager, user, request.ParentId, allItems);
+            }
+
+            var matched = new List<BaseItem>();
+            var seen = new HashSet<long>();
+            foreach (var item in allItems)
+            {
+                if (item == null || !seen.Add(item.InternalId))
+                {
+                    continue;
+                }
+
+                var names = kind == "studio" ? item.Studios : item.Tags;
+                if (names == null)
+                {
+                    continue;
+                }
+
+                var hit = names.Any(n => string.Equals((n ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase));
+                if (hit)
+                {
+                    matched.Add(item);
+                }
+            }
+
+            var ordered = matched
+                .OrderBy(item => item.Name ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            var start = Math.Max(0, request?.StartIndex ?? 0);
+            var limit = request?.Limit ?? 120;
+            if (limit <= 0 || limit > 500)
+            {
+                limit = 120;
+            }
+
+            var page = ordered.Skip(start).Take(limit).Select(item => new
+            {
+                id = item.InternalId.ToString(CultureInfo.InvariantCulture),
+                name = item.Name ?? string.Empty,
+                year = item.ProductionYear,
+                type = item.GetType().Name
+            }).ToList<object>();
+
+            return new
+            {
+                title = value,
+                kind = kind,
+                total = ordered.Count,
+                startIndex = start,
+                items = page
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取片商/标签影片失败: " + exception.Message);
+            return new { error = exception.Message };
+        }
     }
 
     public object Get(GetLibraryTagListRequest request)

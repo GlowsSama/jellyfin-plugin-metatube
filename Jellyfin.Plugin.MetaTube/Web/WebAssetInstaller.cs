@@ -1,5 +1,6 @@
 #if __EMBY__
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using MediaBrowser.Common.Configuration;
@@ -34,6 +35,7 @@ public static class WebAssetInstaller
                 { "Web.home-beautify.css", "metatube-home-beautify.css" },
                 { "Web.home-beautify.js", "metatube-home-beautify.js" },
                 { "Web.detail-beautify.css", "metatube-detail-beautify.css" },
+                { "Web.detail-genres.js", "metatube-detail-genres.js" },
                 { "Web.external-player.js", "metatube-external-player.js" },
                 { "Web.danmaku.js", "metatube-danmaku.js" }
             };
@@ -79,9 +81,23 @@ public static class WebAssetInstaller
             html = Regex.Replace(html, "<script[^>]*emby-crx/[^>]*>\\s*</script>\\s*", string.Empty, RegexOptions.IgnoreCase);
             html = Regex.Replace(html, "<script[^>]*danmaku\\.min\\.js[^>]*>\\s*</script>\\s*", string.Empty, RegexOptions.IgnoreCase);
 
-            var updated = EnsureScriptTags(html,
-                new[] { "metatube-jquery.js", "metatube-library-tabs.js", "metatube-enhance.js" },
-                version);
+            var bootstrapFiles = new[] { "metatube-jquery.js", "metatube-library-tabs.js", "metatube-enhance.js" };
+            using (var sha = SHA256.Create())
+            {
+                var combined = new List<byte>();
+                foreach (var name in bootstrapFiles)
+                {
+                    var filePath = Path.Combine(webDir, name);
+                    if (File.Exists(filePath))
+                    {
+                        combined.AddRange(File.ReadAllBytes(filePath));
+                    }
+                }
+                var hash = sha.ComputeHash(combined.ToArray());
+                version = version + "-" + BitConverter.ToString(hash, 0, 6).Replace("-", "").ToLowerInvariant();
+            }
+
+            var updated = EnsureScriptTags(html, bootstrapFiles, version);
 
             if (!string.Equals(updated, html, StringComparison.Ordinal))
             {

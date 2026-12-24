@@ -72,6 +72,8 @@
         <EmbeddedResource Include="Web\home-beautify.js"/>
         <None Remove="Web\detail-beautify.css"/>
         <EmbeddedResource Include="Web\detail-beautify.css"/>
+        <None Remove="Web\detail-genres.js"/>
+        <EmbeddedResource Include="Web\detail-genres.js"/>
         <None Remove="Web\external-player.js"/>
         <EmbeddedResource Include="Web\external-player.js"/>
         <None Remove="Web\danmaku.js"/>

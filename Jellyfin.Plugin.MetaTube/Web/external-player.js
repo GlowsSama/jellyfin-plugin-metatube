@@ -16,8 +16,20 @@
     // Default disabled, strongly depends on nginx-emby2Alist location two rewrite, if original link playback fails, please disable this option
     const useRealFileName = false;
     // The following are internal use variables, please do not change
-    let isEmby = "";
+    let isEmby = true;
     const mark = "embyLaunchPotplayer";
+    (function injectLayoutStyle() {
+        if (document.getElementById("mt-external-player-layout")) {
+            return;
+        }
+        const style = document.createElement("style");
+        style.id = "mt-external-player-layout";
+        style.textContent =
+            "#ExternalPlayersBtns{row-gap:.4em !important;}" +
+            "@media (max-width:1200px){#ExternalPlayersBtns{column-gap:.4em !important;}" +
+            "#ExternalPlayersBtns .detailButton{margin-right:.4em !important;padding-left:.65em !important;padding-right:.65em !important;}}";
+        (document.head || document.documentElement).appendChild(style);
+    })();
     const playBtnsWrapperId = "ExternalPlayersBtns";
     const lsKeys = {
         iconOnly: `${mark}-iconOnly`,
@@ -50,6 +62,7 @@
             , onClick: embyMXPro, osCheck: [OS.isAndroid], },
         { id: "embyInfuse", title: "Infuse", iconId: "icon-infuse"
             , onClick: embyInfuse, osCheck: [OS.isApple], },
+        { id: "embyRex", title: "Rex", iconId: "icon-Rex", onClick: embyRex, osCheck: [OS.isApple], },
         { id: "embyStellarPlayer", title: "Stellar Player", iconId: "icon-StellarPlayer"
             , onClick: embyStellarPlayer, osCheck: [OS.isWindows, OS.isMacOS, OS.isAndroid], },
         { id: "embyMPV", title: "MPV", iconId: "icon-MPV", onClick: embyMPV, },
@@ -68,9 +81,6 @@
     // Jellyfin Icons: https://marella.github.io/material-icons/demo
     // Emby Icons: https://fonts.google.com/icons
     const customBtns = [
-        { id: "hideByOS", title: "Heterogeneous Players", iconName: "more", onClick: hideByOSHandler, },
-        { id: "iconOnly", title: "Display Mode", iconName: "open_in_full", onClick: iconOnlyHandler, },
-        { id: "notCurrentPot", title: "Multi-instance Potplayer", iconName: "window", onClick: notCurrentPotHandler, },
         { id: "strmDirect", title: "STRM Direct", desc: "AList note: turn off sign, otherwise do not enable this option, still processed by server side sign"
             , iconName: "link", onClick: strmDirectHandler,
         },
@@ -104,12 +114,39 @@
         selectSource: "div[is='emby-scroller']:not(.hide) select.selectSource:not([disabled])",
     };
 
+    function findVisibleMainButtons() {
+        try {
+            const views = document.querySelectorAll(".itemDetailPage, .view-item-item, .page");
+            for (let i = 0; i < views.length; i++) {
+                const view = views[i];
+                if (view.classList.contains("hide") || getComputedStyle(view).display === "none") {
+                    continue;
+                }
+                if (!view.querySelector(".mainDetailButtons")) {
+                    continue;
+                }
+                const btnRow = view.querySelector(selectors.embyMainDetailButtons) || view.querySelector(".mainDetailButtons");
+                if (btnRow) {
+                    return btnRow;
+                }
+            }
+        } catch (e) {
+        }
+        return document.querySelector(selectors.embyMainDetailButtons);
+    }
+
     function init() {
+        let mainDetailButtons = findVisibleMainButtons();
+        if (!isEmby) {
+            mainDetailButtons = document.querySelector(selectors.jellfinMainDetailButtons);
+        }
+        if (!mainDetailButtons) {
+            return;
+        }
         let playBtnsWrapper = document.getElementById(playBtnsWrapperId);
         if (playBtnsWrapper) {
             playBtnsWrapper.remove();
         }
-        let mainDetailButtons = document.querySelector(selectors.embyMainDetailButtons);
         function generateButtonHTML({ id, title, desc, iconId, iconName }) {
             // jellyfin icon class: material-icons
             return `
@@ -128,18 +165,14 @@
                 </button>
             `;
         }
-        let buttonHtml = `<div id="${playBtnsWrapperId}" class="detailButtons flex align-items-flex-start flex-wrap-wrap detail-lineItem">`;
+        let buttonHtml = `<div id="${playBtnsWrapperId}" class="detailButtons flex align-items-flex-start flex-wrap-wrap detail-lineItem" style="row-gap:0.35em;">`;
         playBtns.forEach(btn => {
             buttonHtml += generateButtonHTML(btn);
         });
         buttonHtml += `</div>`;
 
-        if (!isEmby) {
-            // jellfin
-            mainDetailButtons = document.querySelector(selectors.jellfinMainDetailButtons);
-        }
-
         mainDetailButtons.insertAdjacentHTML("afterend", buttonHtml);
+        const insertedWrapper = document.getElementById(playBtnsWrapperId);
 
         if (!isEmby) {
             // jellfin add class, detailPagePrimaryContainer、button-flat
@@ -156,7 +189,7 @@
 
         // add event
         playBtns.forEach(btn => {
-            const btnEle = document.querySelector(`#${btn.id}`);
+            const btnEle = insertedWrapper ? insertedWrapper.querySelector(`#${btn.id}`) : null;
             if (btnEle) {
                 btnEle.onclick = btn.onClick;
             }
@@ -180,10 +213,11 @@
             { id: "icon-OmniPlayer", fontSize: "1.4em" },
             { id: "icon-FigPlayer", fontSize: "1.4em" },
             { id: "icon-Copy", fontSize: "1.4em" },
+            { id: "icon-Rex", name: "icon-Rex.webp", fontSize: "1.4em" },
         ];
         const iconsExt = getIconsExt();
         icons.map((icon, index) => {
-            const element = document.querySelector(`#${icon.id}`);
+            const element = insertedWrapper ? insertedWrapper.querySelector(`#${icon.id}`) : document.querySelector(`#${icon.id}`);
             if (element) {
                 // if url exists, use url property, if id diff icon name, use name property
                 icon.url = typeof iconsExt !== 'undefined' && iconsExt && iconsExt[index] ? iconsExt[index].url : undefined;
@@ -196,10 +230,8 @@
                 `;
             }
         });
+        applyIconOnly();
         if (!iconConfig.removeCustomBtns) {
-            hideByOSHandler();
-            iconOnlyHandler();
-            notCurrentPotHandler();
             strmDirectHandler();
         }
     }
@@ -253,6 +285,7 @@
     { id: "icon-Copy", url: `
         data:image/webp;base64,UklGRk4FAABXRUJQVlA4WAoAAAAQAAAA/wAA/wAAQUxQSBACAAABkJBtb9xIgmAGFYQwSBhMGTQMUgYugwwDQwgEQTAEQRAE7TmXvPr3TkRMAA20XLf96GqeT+3S6nWioZe1qafXZONRLWKe5X7jAa3dc914MIt4vh8jKc+ecuVhcPes3wfB6nl/DIHVM/8YAKvn/h7v8OTbFO3u6dcSiy1/XmM1B9BKJHYIa6SGgZU47CDWOCsKEkdQ8EuU4jBuURYcJMqOg0URHPwSxIC4xSgOZI2xINFiXJGQGCsSGqP+SjL4PEb7Hz6+bns7RPRtDZyy7GKO8+uWZo71a1Z1uF+2qAP+knI45C+Y1LFbzbFbHfZvTQ4eK3ri4K0OHit6D0dP0VsdPUGPHb0VvgM+Q29y9K/wVfgafAJfh0/hM/hO/5/+P/1/+v/0/+n/0/9nARW+Dp/Ad8BX4XuCb4KP0BP4Knwzekro7fAxeo3QY/QagaeM3pXAqwTeTuA1Aq8SdnYl7A4m6GSml6Nl+0yvhUrbXOj1IGlv9Xaht0Xg6fLuhd7VAJgptv4CugQTAEqwlj+j4DV/PdqavyMa569GI0vfHE7SV8Jt2RMKz9nb4pEkjwdQcyc0wGKpu42AauaUhlgscbcxUM2b0iCLpo1HQZMlrdI47zlrNNKasV6GQjVfvdBg79naabysmbKNhlzzJEyD5pYjmWngvPbs2D7T6HkTS0vfZ/pBTk+1Sdc8qErbb1OhEQNWUDggGAMAAFAhAJ0BKgABAAE+kUagS6WjoyGj8QjIsBIJZW7hbyEIFdqEMYrf9GG3H8wHnM+kn/TelB1CO8heUdqtniP/DgYmKGXeqBp6Z6pMaNxdcAyC4hsW/2/0FPTn/wnaoHhrA8UKquqByKg1mxBYJ2OCIkcZOpghvng45gJuaJ6SPY7WzAHc6pIvro+Ha2YA7nVD6g2YA7nVJjIhbWzAGSB6bQ9G8FNjhc6pMM5lla2SBDSY0QNZP2xNrT/4d4wfVepfpcDZrQhpMaJUzUrieNKjMJjUtMj+3kR1s6pJSiNTEwtUQpscLnVJjRubZIENJjRubZgDGg8gbWzAHc6fAq+t6TBeRUGp3j6fH1/rt/oJ2HvQVFrAAP7+moFi6NzM64ySAPxtbw4hdiiUP8IMPhAdodbZ4d/GkkOsyl8Sf4QVoQS28DE1UFb2KmS2jDrPXnPCdVkZgUd7tp3AE/yj7ACfzh6yX+uOm959+n+EaJ6LpZVd/N91ydDgi7dyd+4Y2nxnSeb+TZ0N8V/6A/jsToddevhAEBIt7xEeYRMK+4Edyav+zzZBg52Z4DPN9/nWV4vjXRvpwjvPLoO/aS1fBTqj/tapgrSA1rY9++l/JhaqOdd168v14iXfxmpfHXuRhTfcdP/PB201PFvQDMFakACIPoS+EXKoqaK7BO2m8t5qRp/nNJZe9qRdw99aL5BR+cKwvn5B6gASxCJvu68kYQMc25wX2p2K/8jHyv/So2oriKKG8ABJdsugEOZeVCk8Ouzd9aaKi77faNqMhBm2ySubgzcafvEC6scHek50ClZUc2rBcQ2lETioAappPSNaVLagF8lcHwojckb8SiPfMpR0V70aC/uBKj3bywXYJGEvNnwzqnyEGmdwAdMApv4HxVxj/cG2gl+5vbfVygwXXve32AcBQaEPUxaeyycrrFNXeASBn1kRJkoQjJOoNzfKh3NdI9DtfDvwhNT3gL4EsJaBIx54q061PbBB7LB9Klg2138fnppmffewwWCOWoYvHcAB8K4kkmAyXSmrFIm5gq//WSqv8x2dwAAAAA==
     ` },
+    { id: "icon-Rex", url: "data:image/webp;base64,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" },
 ];
         return iconsExt;
     }
@@ -613,6 +646,13 @@
         window.open(url, "_self");
     }
 
+    async function embyRex() {
+        const mediaInfo = await getEmbyMediaInfo();
+        const url = `rex://play?url=${encodeURIComponent(mediaInfo.streamUrl)}`;
+        console.log(`rexUrl= ${url}`);
+        window.open(url, "_self");
+    }
+
     async function embySenPlayer() {
         const mediaInfo = await getEmbyMediaInfo();
         // see: app about, URL Schemes
@@ -647,13 +687,14 @@
         btn.classList.toggle("button-submit", flag);
     }
 
-    function iconOnlyHandler(event) {
-        const btn = document.getElementById("iconOnly");
-        if (!btn) {
+    function applyIconOnly() {
+        const flag = typeof window.__metaTubeExternalPlayerIconOnly === "boolean"
+            ? window.__metaTubeExternalPlayerIconOnly
+            : localStorage.getItem(lsKeys.iconOnly) === "1";
+        const playBtnsWrapper = document.getElementById(playBtnsWrapperId);
+        if (!playBtnsWrapper) {
             return;
         }
-        const flag = lsCheckSetBoolean(event, lsKeys.iconOnly);
-        const playBtnsWrapper = document.getElementById(playBtnsWrapperId);
         const spans = playBtnsWrapper.querySelectorAll("span");
         spans.forEach(span => {
             span.hidden = flag;
@@ -662,7 +703,6 @@
         iArr.forEach(iEle => {
             iEle.classList.toggle("button-icon-left", !flag);
         });
-        btn.classList.toggle("button-submit", flag);
     }
 
     function notCurrentPotHandler(event) {
@@ -726,30 +766,67 @@
     // emby/jellyfin CustomEvent
     // see: https://github.com/MediaBrowser/emby-web-defaultskin/blob/822273018b82a4c63c2df7618020fb837656868d/nowplaying/videoosd.js#L691
     // monitor dom changements
-    document.addEventListener("viewbeforeshow", function (e) {
-        console.log("viewbeforeshow", e);
-        if (isEmby === "") {
-            isEmby = !!e.detail.contextPath;
-        }
-        let isItemDetailPage;
-        if (isEmby) {
-            isItemDetailPage = e.detail.contextPath.startsWith("/item?id=");
-        } else {
-            isItemDetailPage = e.detail.params && e.detail.params.id;
-        }
-        if (isItemDetailPage) {
-            const mutation = new MutationObserver(function() {
-                if (showFlag()) {
-                    init();
-                    mutation.disconnect();
+    function ensureExternalPlayer() {
+        try {
+            if (isEmby) {
+                const hash = window.location.hash || "";
+                if (!/[?&]id=/.test(hash)) {
+                    return;
                 }
-            })
-            mutation.observe(document.body, {
-                childList: true,
-                characterData: true,
-                subtree: true,
-            })
+            }
+            if (!showFlag()) {
+                return;
+            }
+            const mainBtns = isEmby ? findVisibleMainButtons() : document.querySelector(selectors.jellfinMainDetailButtons);
+            if (!mainBtns) {
+                return;
+            }
+            const existing = document.getElementById(playBtnsWrapperId);
+            if (existing && mainBtns.nextElementSibling === existing &&
+                existing.childElementCount === playBtns.length) {
+                return;
+            }
+            init();
+        } catch (e) {
         }
+    }
+
+    let ensureTimer = null;
+    function scheduleEnsureExternalPlayer(delay) {
+        if (ensureTimer) {
+            clearTimeout(ensureTimer);
+        }
+        ensureTimer = setTimeout(function () {
+            ensureTimer = null;
+            ensureExternalPlayer();
+        }, typeof delay === "number" ? delay : 120);
+    }
+
+    ["viewbeforeshow", "viewshow", "itemshow"].forEach(function (eventName) {
+        document.addEventListener(eventName, function (e) {
+            if (e && e.detail && e.detail.contextPath && e.detail.contextPath.startsWith("/item?id=")) {
+                isEmby = true;
+            }
+            scheduleEnsureExternalPlayer(50);
+        });
+    });
+    window.addEventListener("hashchange", function () { scheduleEnsureExternalPlayer(80); });
+    window.addEventListener("popstate", function () { scheduleEnsureExternalPlayer(80); });
+
+    const sharedObserver = new MutationObserver(function () {
+        scheduleEnsureExternalPlayer(120);
+    });
+    if (document.body) {
+        sharedObserver.observe(document.body, { childList: true, subtree: true });
+    } else {
+        document.addEventListener("DOMContentLoaded", function () {
+            sharedObserver.observe(document.body, { childList: true, subtree: true });
+        });
+    }
+    setInterval(ensureExternalPlayer, 1500);
+    scheduleEnsureExternalPlayer(0);
+    [150, 500, 1200].forEach(function (ms) {
+        setTimeout(ensureExternalPlayer, ms);
     });
 
 })();
