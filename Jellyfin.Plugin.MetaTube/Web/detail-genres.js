@@ -203,12 +203,68 @@
         return canonicalList.concat(defaultList);
     }
 
+    function nativeDetailColor(name) {
+        var metaTax = window.MetaTubeTaxonomy || {};
+        if (typeof metaTax.nativeColor === "function") {
+            return metaTax.nativeColor(name);
+        }
+        var palette = ["#5b9bd5", "#e05d5d", "#58b368", "#f39c4a", "#a678e8", "#2fb7c9", "#e86fa4", "#78909c"];
+        var key = String(name || "").trim().toLowerCase();
+        var hash = 0;
+        for (var i = 0; i < key.length; i++) {
+            hash = ((hash * 31) + key.charCodeAt(i)) >>> 0;
+        }
+        return palette[hash % palette.length];
+    }
+
+    function resolveDetailMode(tax, rawGenres) {
+        var mode = String((tax && tax.genreTaxonomyMode) || "auto").toLowerCase();
+        if (mode === "native" || mode === "r18") {
+            return mode;
+        }
+        var metaTax = window.MetaTubeTaxonomy || {};
+        var aliases = metaTax.aliases || {};
+        var tags = metaTax.tags || {};
+        var total = 0;
+        var hits = 0;
+        (rawGenres || []).forEach(function (raw) {
+            var name = String(raw == null ? "" : raw).trim();
+            if (!name) {
+                return;
+            }
+            total++;
+            var key = normalizeKey(name);
+            if (aliases[key] || tags[name]) {
+                hits++;
+            }
+        });
+        return (total > 0 && hits / total >= 0.6) ? "r18" : "native";
+    }
+
+    function resolveNativeDetailGenres(rawGenres) {
+        var seen = {};
+        var list = [];
+        (rawGenres || []).forEach(function (raw) {
+            var name = String(raw == null ? "" : raw).trim();
+            if (!name) {
+                return;
+            }
+            var key = name.toLowerCase();
+            if (seen[key]) {
+                return;
+            }
+            seen[key] = true;
+            list.push({ name: name, category: "", color: nativeDetailColor(name), isNative: true });
+        });
+        return list;
+    }
+
     function chipHtml(item) {
         var metaTax = window.MetaTubeTaxonomy || {};
         var colors = metaTax.colors || DEFAULT_COLORS;
         var labels = metaTax.labels || DEFAULT_LABELS;
-        var color = colors[item.category] || DEFAULT_COLORS.meta;
-        var label = item.isDefault ? "默认流派" : (item.category ? (labels[item.category] || "") : "其他");
+        var color = item.color || colors[item.category] || DEFAULT_COLORS.meta;
+        var label = item.isNative ? "流派" : (item.isDefault ? "默认流派" : (item.category ? (labels[item.category] || "") : "其他"));
         return '<button type="button" class="mtDetailGenreChip" data-tag-name="' + escapeHtml(item.name) + '" title="' + escapeHtml(label + "：" + item.name) + '">' +
             '<span class="mtDetailGenreDot" style="background:' + color + '"></span>' +
             '<span class="mtDetailGenreText">' + escapeHtml(item.name) + '</span>' +
@@ -286,7 +342,7 @@
         return promise;
     }
 
-    function openGenreView(canonicalName, serverId) {
+    function openGenreView(canonicalName, serverId, nativeMode) {
         var userId = getUserId();
         var currentId = extractItemId(location.hash) || extractItemId(location.search);
         getTaxonomy().then(function (tax) {
@@ -302,8 +358,8 @@
                         if (!g || !g.id) {
                             return;
                         }
-                        var cname = canonicalNameOf(g.name, tax);
-                        if (!cname) {
+                        var cname = nativeMode ? String(g.name || "").trim() : canonicalNameOf(g.name, tax);
+                        if (!cname || (nativeMode && cname.toLowerCase() !== canonicalName.toLowerCase())) {
                             return;
                         }
                         if (!groups[cname]) {
@@ -324,15 +380,12 @@
                 return;
             }
             var srv = serverId || (window.ApiClient && ApiClient._serverInfo ? ApiClient._serverInfo.Id : "") || "";
-            var gpath;
-            if (info.parentId) {
-                gpath = "/videos?serverId=" + encodeURIComponent(srv) +
-                    "&parentId=" + encodeURIComponent(info.parentId) +
-                    "&genreId=" + encodeURIComponent(info.ids.join(",")).replace(/%2C/gi, ",");
-            } else {
-                gpath = "/list/list.html?genreId=" + encodeURIComponent(info.ids.join(",")).replace(/%2C/gi, ",") +
-                    "&serverId=" + encodeURIComponent(srv);
+            if (!info.parentId) {
+                return;
             }
+            var gpath = "/videos?serverId=" + encodeURIComponent(srv) +
+                "&parentId=" + encodeURIComponent(info.parentId) +
+                "&genreId=" + encodeURIComponent(info.ids.join(",")).replace(/%2C/gi, ",");
             if (window.Emby && Emby.Page && Emby.Page.show) {
                 Emby.Page.show(gpath);
             } else {
@@ -733,7 +786,8 @@
             container = document.createElement("div");
             container.className = "verticalFieldItem detail-lineItem mtDetailGenres";
         }
-        var renderSig = itemId + "|" + items.map(function (x) { return x.name; }).join(",");
+        var isNativeView = items.some(function (x) { return x.isNative; });
+        var renderSig = itemId + (isNativeView ? "|native|" : "|r18|") + items.map(function (x) { return x.name + ":" + (x.color || ""); }).join(",");
         if (container.getAttribute("data-render-key") === renderSig &&
             anchor.parentNode &&
             anchor.previousElementSibling === container &&
@@ -745,6 +799,7 @@
         }
         container.setAttribute("data-render-key", renderSig);
         container.setAttribute("data-item-id", itemId);
+        container.setAttribute("data-mt-native", isNativeView ? "1" : "0");
         container.innerHTML = '<div class="mtDetailGenreChips">' +
             items.map(chipHtml).join("") +
             '<button type="button" class="mtDetailGenreToggle" style="display:none"></button>' +
@@ -759,7 +814,7 @@
                     e.stopPropagation();
                     var tagName = chip.getAttribute("data-tag-name") || chip.textContent.trim();
                     if (tagName) {
-                        openGenreView(tagName, container.getAttribute("data-server-id"));
+                        openGenreView(tagName, container.getAttribute("data-server-id"), container.getAttribute("data-mt-native") === "1");
                     }
                 }
             });
@@ -834,7 +889,8 @@
         if (!raw && item.GenreItems) {
             raw = item.GenreItems.map(function (g) { return g && g.Name; });
         }
-        var items = resolveGenres(raw || [], cachedTaxonomy);
+        var detailMode = resolveDetailMode(cachedTaxonomy, raw || []);
+        var items = detailMode === "native" ? resolveNativeDetailGenres(raw || []) : resolveGenres(raw || [], cachedTaxonomy);
         var currentAnchor = findAnchor(view);
         if (!currentAnchor) {
             return;

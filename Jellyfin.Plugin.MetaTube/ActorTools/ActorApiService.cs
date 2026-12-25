@@ -19,6 +19,7 @@ public class GetActorListRequest : IReturn<object>
     public string Search { get; set; }
     public bool OnlyMissingImage { get; set; }
     public bool ActressOnly { get; set; }
+    public string Role { get; set; }
     public int StartIndex { get; set; }
     public int Limit { get; set; } = 48;
     public bool Refresh { get; set; }
@@ -125,6 +126,10 @@ internal sealed class ActorEntry
     public bool HasImage { get; set; }
     public string ImageTag { get; set; } = string.Empty;
     public long Updated { get; set; }
+    public int RoleFlags { get; set; }
+    public int DirectorCount { get; set; }
+    public int StaffCount { get; set; }
+    public int AllCount { get; set; }
 }
 
 internal sealed class GenreEntry
@@ -213,8 +218,16 @@ public class ActorApiService : IService, IRequiresRequest
 
             var parentId = request?.ParentId ?? string.Empty;
             var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
+            var roleParam = (request?.Role ?? string.Empty).Trim().ToLowerInvariant();
+            if (roleParam == "actress") { roleParam = "actor"; }
+            var isRoleMode = roleParam == "all" || roleParam == "actress" || roleParam == "actor" ||
+                             roleParam == "director" || roleParam == "staff";
             List<ActorEntry> actors;
-            if (request != null && request.Refresh)
+            if (isRoleMode)
+            {
+                actors = LoadRoleFilteredActors(libraryManager, user, parentId, roleParam, request?.Refresh == true);
+            }
+            else if (request != null && request.Refresh)
             {
                 actors = BuildActorIndex(libraryManager, user, parentId);
                 StoreCache(cacheKey, actors);
@@ -243,7 +256,7 @@ public class ActorApiService : IService, IRequiresRequest
             }
 
             IEnumerable<ActorEntry> filtered = actors;
-            if (request?.ActressOnly == true)
+            if (!isRoleMode && request?.ActressOnly == true)
             {
                 ActorMappingStore.EnsureLoaded();
                 if (ActorMappingStore.IsLoaded)
@@ -316,6 +329,7 @@ public class ActorApiService : IService, IRequiresRequest
             {
                 total = list.Count,
                 totalAll = actors.Count,
+                role = isRoleMode ? roleParam : (request?.ActressOnly == true ? "actress" : "actorOnly"),
                 startIndex = start,
                 items = page
             };
@@ -368,6 +382,14 @@ public class ActorApiService : IService, IRequiresRequest
                 ActorMappingStore.EnsureLoaded();
             }
 
+            try
+            {
+                ActorMappingStore.EnsureLoaded();
+            }
+            catch
+            {
+            }
+
             var mappingEnabled = actressOnly && ActorMappingStore.IsLoaded;
             var persons = (libraryManager.GetItemList(new InternalItemsQuery
             {
@@ -384,7 +406,8 @@ public class ActorApiService : IService, IRequiresRequest
                     continue;
                 }
 
-                var mappingEntry = mappingEnabled ? ActorMappingStore.Find(name) : null;
+                var lookupEntry = ActorMappingStore.IsLoaded ? ActorMappingStore.Find(name) : null;
+                var mappingEntry = mappingEnabled ? lookupEntry : null;
                 if (mappingEnabled && mappingEntry == null)
                 {
                     continue;
@@ -407,7 +430,9 @@ public class ActorApiService : IService, IRequiresRequest
                     count = works,
                     hasImage,
                     mappingName = mappingEntry?.Canonical ?? string.Empty,
-                    mappingJp = mappingEntry?.Jp ?? string.Empty
+                    mappingJp = mappingEntry?.Jp ?? string.Empty,
+                    mappingNames = lookupEntry?.Names ?? new List<string>(),
+                    overviewAliases = ParseOverviewAliases(personItem.Overview)
                 });
             }
 
@@ -684,6 +709,223 @@ public class ActorApiService : IService, IRequiresRequest
         {
             return 0;
         }
+    }
+
+    private static readonly object RoleCacheLock = new();
+    private static readonly Dictionary<string, CacheEntry> RoleIndexCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static List<ActorEntry> LoadRoleFilteredActors(ILibraryManager libraryManager, User user,
+        string parentId, string role, bool refresh)
+    {
+        var key = LibraryCacheService.CacheKey(user?.Id.ToString("N") ?? "", parentId) + "|role";
+        List<ActorEntry> allEntries = null;
+        lock (RoleCacheLock)
+        {
+            if (!refresh && RoleIndexCache.TryGetValue(key, out var cached) &&
+                DateTime.UtcNow - cached.CreatedAt < CacheDuration)
+            {
+                allEntries = cached.Actors;
+            }
+        }
+
+        if (allEntries == null)
+        {
+            allEntries = BuildRoleIndex(libraryManager, user, parentId);
+            lock (RoleCacheLock)
+            {
+                RoleIndexCache[key] = new CacheEntry { CreatedAt = DateTime.UtcNow, Actors = allEntries };
+            }
+        }
+
+        try
+        {
+            ActorMappingStore.EnsureLoaded();
+        }
+        catch
+        {
+        }
+
+        var result = new List<ActorEntry>(allEntries.Count);
+        foreach (var entry in allEntries)
+        {
+            var flags = entry.RoleFlags;
+            var isActor = (flags & 2) != 0;
+            var count = entry.Count;
+            switch (role)
+            {
+                case "all":
+                    count = entry.AllCount > 0 ? entry.AllCount : entry.Count;
+                    break;
+                case "actor":
+                case "actress":
+                    if (!isActor) { continue; }
+                    break;
+                case "director":
+                    if ((flags & 4) == 0) { continue; }
+                    count = entry.DirectorCount;
+                    break;
+                case "staff":
+                    if ((flags & 8) == 0) { continue; }
+                    count = entry.StaffCount;
+                    break;
+            }
+
+            result.Add(new ActorEntry
+            {
+                Id = entry.Id,
+                Name = entry.Name,
+                Count = count,
+                Plays = entry.Plays,
+                HasImage = entry.HasImage,
+                ImageTag = entry.ImageTag,
+                Updated = entry.Updated
+            });
+        }
+
+        return result;
+    }
+
+    // 角色位标志：2=演员(Actor/GuestStar/SupportingActor)，4=导演(Director)，8=其他职员(制片/编剧/配乐等)。
+    private static List<ActorEntry> BuildRoleIndex(ILibraryManager libraryManager, User user, string parentId)
+    {
+        var map = new Dictionary<string, ActorEntry>(StringComparer.OrdinalIgnoreCase);
+        var started = DateTime.UtcNow;
+        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            MediaTypes = new[] { MediaType.Video },
+            Recursive = true,
+            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var scopedItems = FilterScopedItems(libraryManager, user, parentId, allItems);
+        var userDataManager = ActorRuntime.UserDataManager;
+
+        foreach (var item in scopedItems)
+        {
+            try
+            {
+                var plays = 0;
+                if (user != null && userDataManager != null)
+                {
+                    try
+                    {
+                        var userData = userDataManager.GetUserData(user, item);
+                        if (userData != null)
+                        {
+                            plays = Convert.ToInt32(userData.PlayCount);
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                var people = libraryManager.GetItemPeople(item);
+                if (people == null || people.Count == 0)
+                {
+                    continue;
+                }
+
+                var itemFlagsByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var person in people)
+                {
+                    if (person == null) { continue; }
+                    var name = (person.Name ?? string.Empty).Trim();
+                    if (name.Length == 0) { continue; }
+                    var typeName = person.Type.ToString();
+                    int flag;
+                    if (typeName == "Actor" || typeName == "GuestStar" || typeName == "SupportingActor")
+                    {
+                        flag = 2;
+                    }
+                    else if (typeName == "Director")
+                    {
+                        flag = 4;
+                    }
+                    else if (typeName == "None" || typeName.Length == 0)
+                    {
+                        continue;
+                    }
+                    else
+                    {
+                        flag = 8;
+                    }
+
+                    itemFlagsByName.TryGetValue(name, out var prev);
+                    itemFlagsByName[name] = prev | flag;
+                }
+
+                var itemUpdated = GetItemUpdatedUnix(item);
+                foreach (var pair in itemFlagsByName)
+                {
+                    if (!map.TryGetValue(pair.Key, out var entry))
+                    {
+                        entry = new ActorEntry { Name = pair.Key };
+                        map[pair.Key] = entry;
+                    }
+
+                    var flags = pair.Value;
+                    entry.RoleFlags |= flags;
+                    if ((flags & 2) != 0) { entry.Count++; }
+                    if ((flags & 4) != 0) { entry.DirectorCount++; }
+                    if ((flags & 8) != 0) { entry.StaffCount++; }
+                    entry.AllCount++;
+                    entry.Plays += plays;
+                    if (itemUpdated > entry.Updated) { entry.Updated = itemUpdated; }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        var personByName = new Dictionary<string, BaseItem>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var personItems = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "Person" },
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>();
+            foreach (var personItem in personItems)
+            {
+                var personName = (personItem.Name ?? string.Empty).Trim();
+                if (personName.Length > 0 && !personByName.ContainsKey(personName))
+                {
+                    personByName[personName] = personItem;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        var result = new List<ActorEntry>();
+        foreach (var entry in map.Values)
+        {
+            if (!personByName.TryGetValue(entry.Name, out var personItem)) { continue; }
+            var id = personItem.InternalId;
+            if (id <= 0) { continue; }
+            entry.Id = id;
+            try
+            {
+                entry.HasImage = personItem.HasImage(ImageType.Primary, 0);
+                var imageInfo = personItem.GetImageInfo(ImageType.Primary, 0);
+                if (imageInfo != null)
+                {
+                    entry.ImageTag = imageInfo.DateModified.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+                }
+            }
+            catch
+            {
+                entry.HasImage = false;
+            }
+
+            result.Add(entry);
+        }
+
+        ActorRuntime.WriteLog("人物角色索引 | items=" + scopedItems.Count + " entries=" + result.Count +
+                              " ms=" + (int)(DateTime.UtcNow - started).TotalMilliseconds);
+        return result;
     }
 
     private static List<ActorEntry> BuildActorIndex(ILibraryManager libraryManager, User user, string parentId)
@@ -1461,6 +1703,11 @@ public class ActorApiService : IService, IRequiresRequest
         {
             IndexCache.Clear();
         }
+
+        lock (RoleCacheLock)
+        {
+            RoleIndexCache.Clear();
+        }
     }
 
     public async Task<object> Get(GetActorStillsRequest request)
@@ -1785,6 +2032,45 @@ public class ActorApiService : IService, IRequiresRequest
         {
         }
         return fallback;
+    }
+
+    private static List<string> ParseOverviewAliases(string overview)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(overview))
+        {
+            return result;
+        }
+
+        var text = System.Text.RegularExpressions.Regex.Replace(overview, @"<br\s*/?>", "\n",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            var colon = line.IndexOf(':');
+            var cnColon = line.IndexOf('：');
+            var index = colon < 0 ? cnColon : (cnColon < 0 ? colon : Math.Min(colon, cnColon));
+            if (index <= 0)
+            {
+                continue;
+            }
+
+            var key = line.Substring(0, index).Trim();
+            if (key != "别名" && key != "別名")
+            {
+                continue;
+            }
+
+            foreach (var part in line.Substring(index + 1).Split(',', '，', '、', ';', '；', '|'))
+            {
+                var alias = part.Trim();
+                if (alias.Length > 0 && !result.Contains(alias, StringComparer.OrdinalIgnoreCase))
+                {
+                    result.Add(alias);
+                }
+            }
+        }
+        return result;
     }
 
     private static void SaveConfiguration()

@@ -33,6 +33,16 @@ public sealed class SmartCollectionDefinition
 
     public string UserId { get; set; } = string.Empty;
 
+    // 同步策略：realtime（媒体库变动后自动）、interval（按分钟间隔定时）、cron（5 段 Cron 表达式）。
+    public string SyncMode { get; set; } = "realtime";
+
+    public int SyncIntervalMinutes { get; set; } = 60;
+
+    public string SyncCron { get; set; } = "0 */6 * * *";
+
+    // 前端单条手动「同步」请求标记：仅变化的那条会被立即同步，不影响其它收藏。
+    public string SyncRequestId { get; set; } = string.Empty;
+
     // 下面这些字段由服务端同步后回写，供设置页显示状态。
     public string CollectionId { get; set; } = string.Empty;
 
