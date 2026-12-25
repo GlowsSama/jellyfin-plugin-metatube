@@ -113,8 +113,66 @@ public static class ApiClient
     public static string GetPrimaryImageApiUrl(string provider, string id, string url, double position = -1,
         bool auto = false, string badge = default)
     {
-        return ComposeImageApiUrl(PrimaryImageApi, provider, id, url,
+        return ComposeImageApiUrl(PrimaryImageApi, provider, id, NormalizeUpstreamImageUrl(url),
             Plugin.Instance.Configuration.PrimaryImageRatio, position, auto, badge);
+    }
+
+    // GitHub Raw 在部分网络下直连被限流/拦截，改由 jsDelivr CDN 提供上游文件（去掉原图 ?t= 查询串避免镜像/CDN 异常）。
+    public static string NormalizeUpstreamImageUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return url;
+        }
+
+        const string httpsPrefix = "https://raw.githubusercontent.com/";
+        const string httpPrefix = "http://raw.githubusercontent.com/";
+        string rest;
+        if (url.StartsWith(httpsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            rest = url.Substring(httpsPrefix.Length);
+        }
+        else if (url.StartsWith(httpPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            rest = url.Substring(httpPrefix.Length);
+        }
+        else
+        {
+            return url;
+        }
+
+        var hashIndex = rest.IndexOf('#');
+        if (hashIndex >= 0)
+        {
+            rest = rest.Substring(0, hashIndex);
+        }
+        var queryIndex = rest.IndexOf('?');
+        if (queryIndex >= 0)
+        {
+            rest = rest.Substring(0, queryIndex);
+        }
+
+        var slash1 = rest.IndexOf('/');
+        if (slash1 <= 0)
+        {
+            return url;
+        }
+        var slash2 = rest.IndexOf('/', slash1 + 1);
+        if (slash2 <= 0)
+        {
+            return url;
+        }
+        var slash3 = rest.IndexOf('/', slash2 + 1);
+        if (slash3 <= 0 || slash3 == rest.Length - 1)
+        {
+            return url;
+        }
+
+        var owner = rest.Substring(0, slash1);
+        var repo = rest.Substring(slash1 + 1, slash2 - slash1 - 1);
+        var branch = rest.Substring(slash2 + 1, slash3 - slash2 - 1);
+        var path = rest.Substring(slash3 + 1);
+        return $"https://cdn.jsdelivr.net/gh/{owner}/{repo}@{branch}/{path}";
     }
 
     public static string GetThumbImageApiUrl(string provider, string id)

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MediaBrowser.Controller.Collections;
@@ -28,7 +30,12 @@ public static class SmartCollectionEngine
     };
 
     private static readonly SemaphoreSlim SyncGate = new(1, 1);
-    private static readonly object TimerLock = new();
+    private static readonly object ScheduleLock = new();
+    private static readonly Dictionary<string, string> ItemSignatures = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, DateTimeOffset> PendingDueUtc = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, DateTimeOffset> IntervalNextDueUtc = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> CronLastMinuteKey = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> CronInvalidLogged = new(StringComparer.Ordinal);
 
     private static ILibraryManager _libraryManager;
     private static ICollectionManager _collectionManager;
@@ -36,9 +43,11 @@ public static class SmartCollectionEngine
     private static IUserDataManager _userDataManager;
     private static string _dataPath;
     private static Action<string> _log;
-    private static Timer _timer;
+    private static Timer _scheduleTimer;
+    private static int _schedulerBusy;
     private static int _writingState;
-    private static string _lastSignature = string.Empty;
+    private static int _syncDepth;
+    private static long _libraryEventSuppressUntilTicks;
 
     public static void Initialize(ILibraryManager libraryManager, ICollectionManager collectionManager,
         IUserManager userManager, IUserDataManager userDataManager, string dataPath, Action<string> log)
@@ -53,11 +62,35 @@ public static class SmartCollectionEngine
         try
         {
             var current = Parse(Plugin.Instance?.Configuration?.SmartCollections);
-            _lastSignature = ComputeSignature(current);
+            var now = DateTimeOffset.UtcNow;
+            lock (ScheduleLock)
+            {
+                ItemSignatures.Clear();
+                foreach (var item in current.Items ?? new List<SmartCollectionDefinition>())
+                {
+                    if (string.IsNullOrWhiteSpace(item.Id))
+                    {
+                        continue;
+                    }
+                    ItemSignatures[item.Id] = ComputeItemSignature(item);
+                    if (NormalizeSyncMode(item.SyncMode) == "interval")
+                    {
+                        IntervalNextDueUtc[item.Id] = now.AddMinutes(NormalizeInterval(item.SyncIntervalMinutes));
+                    }
+                }
+            }
         }
         catch
         {
-            _lastSignature = string.Empty;
+        }
+
+        lock (ScheduleLock)
+        {
+            if (_scheduleTimer == null)
+            {
+                _scheduleTimer = new Timer(_ => SchedulerTick(), null,
+                    TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+            }
         }
     }
 
@@ -84,34 +117,70 @@ public static class SmartCollectionEngine
         return JsonSerializer.Serialize(state, JsonOptions);
     }
 
-    private static string ComputeSignature(SmartCollectionsState state)
+    private static string ComputeItemSignature(SmartCollectionDefinition item)
     {
-        if (state == null)
-        {
-            return string.Empty;
-        }
-
-        var signatureSource = new
-        {
-            state.RequestId,
-            state.ImportRequestId,
-            Items = (state.Items ?? new List<SmartCollectionDefinition>()).Select(item => new
-            {
-                item.Id,
-                item.Name,
-                item.Enabled,
-                item.Rules,
-                item.HasLimit,
-                item.MaxItems,
-                item.OrderBy,
-                item.ShufflePeriod,
-                item.UserId
-            }).ToList()
-        };
-        return JsonSerializer.Serialize(signatureSource, JsonOptions);
+        var sb = new StringBuilder();
+        sb.Append(item.Id ?? string.Empty).Append('|')
+            .Append(item.Name ?? string.Empty).Append('|')
+            .Append(item.Enabled ? '1' : '0').Append('|');
+        AppendCanonicalRules(sb, item.Rules);
+        sb.Append('|').Append(item.HasLimit ? '1' : '0').Append('|')
+            .Append(item.MaxItems).Append('|')
+            .Append(item.OrderBy ?? string.Empty).Append('|')
+            .Append(item.ShufflePeriod ?? string.Empty).Append('|')
+            .Append(item.UserId ?? string.Empty).Append('|')
+            .Append(NormalizeSyncMode(item.SyncMode)).Append('|')
+            .Append(NormalizeInterval(item.SyncIntervalMinutes)).Append('|')
+            .Append(NormalizeCron(item.SyncCron)).Append('|')
+            .Append(item.SyncRequestId ?? string.Empty);
+        return sb.ToString();
     }
 
-    public static void OnConfigurationUpdated()
+    // 与前端 metaTubeSmartNormalizeNode 的默认补全规则对齐，避免 null/空串、空 children 造成重启后首存误判全部变更。
+    private static void AppendCanonicalRules(StringBuilder sb, SmartRuleNode node)
+    {
+        if (node == null)
+        {
+            sb.Append("L(name,contains,,)");
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(node.Match) || node.Children != null)
+        {
+            sb.Append("G(").Append(node.Match == "any" ? "any" : "all").Append(':');
+            foreach (var child in node.Children ?? new List<SmartRuleNode>())
+            {
+                AppendCanonicalRules(sb, child);
+                sb.Append(',');
+            }
+            sb.Append(')');
+            return;
+        }
+
+        sb.Append("L(").Append(string.IsNullOrEmpty(node.Field) ? "name" : node.Field)
+            .Append(',').Append(string.IsNullOrEmpty(node.Op) ? "contains" : node.Op)
+            .Append(',').Append(node.Value ?? string.Empty)
+            .Append(',').Append(node.Value2 ?? string.Empty).Append(')');
+    }
+
+    private static string NormalizeSyncMode(string mode)
+    {
+        var value = (mode ?? string.Empty).Trim().ToLowerInvariant();
+        return value == "interval" || value == "cron" ? value : "realtime";
+    }
+
+    private static int NormalizeInterval(int minutes)
+    {
+        return Math.Clamp(minutes <= 0 ? 60 : minutes, 1, 525600);
+    }
+
+    private static string NormalizeCron(string cron)
+    {
+        var value = (cron ?? string.Empty).Trim();
+        return value.Length == 0 ? "0 */6 * * *" : Regex.Replace(value, @"\s+", " ");
+    }
+
+    public static void OnConfigurationUpdated(string previousSmartJson = null)
     {
         if (Volatile.Read(ref _writingState) == 1)
         {
@@ -128,33 +197,130 @@ public static class SmartCollectionEngine
             return;
         }
 
-        var signature = ComputeSignature(state);
-        if (string.Equals(signature, _lastSignature, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _lastSignature = signature;
-        var hasItems = state.Items != null && state.Items.Count > 0;
+        var now = DateTimeOffset.UtcNow;
+        var dueAt = now.AddSeconds(1);
+        var toQueue = new List<string>();
         var hasImport = !string.IsNullOrWhiteSpace(state.ImportRequestId);
-        if (!hasItems && !hasImport)
+
+        lock (ScheduleLock)
+        {
+            // 构造函数阶段 XML 配置尚未加载时 ItemSignatures 可能不完整，用更新前的旧配置补齐基线，避免把全部存量当新增。
+            if (!string.IsNullOrWhiteSpace(previousSmartJson))
+            {
+                var previous = Parse(previousSmartJson);
+                foreach (var oldItem in previous.Items ?? new List<SmartCollectionDefinition>())
+                {
+                    if (!string.IsNullOrWhiteSpace(oldItem.Id) && !ItemSignatures.ContainsKey(oldItem.Id))
+                    {
+                        ItemSignatures[oldItem.Id] = ComputeItemSignature(oldItem);
+                        IntervalNextDueUtc[oldItem.Id] = now.AddMinutes(NormalizeInterval(oldItem.SyncIntervalMinutes));
+                    }
+                }
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in state.Items ?? new List<SmartCollectionDefinition>())
+            {
+                if (string.IsNullOrWhiteSpace(item.Id))
+                {
+                    continue;
+                }
+
+                seen.Add(item.Id);
+                var signature = ComputeItemSignature(item);
+                var isNewOrChanged = !ItemSignatures.TryGetValue(item.Id, out var oldSignature) ||
+                    !string.Equals(signature, oldSignature, StringComparison.Ordinal);
+                if (!isNewOrChanged)
+                {
+                    continue;
+                }
+
+                ItemSignatures[item.Id] = signature;
+                IntervalNextDueUtc[item.Id] = now.AddMinutes(NormalizeInterval(item.SyncIntervalMinutes));
+                toQueue.Add(item.Id);
+            }
+
+            foreach (var staleId in ItemSignatures.Keys.Where(id => !seen.Contains(id)).ToList())
+            {
+                ItemSignatures.Remove(staleId);
+                PendingDueUtc.Remove(staleId);
+                IntervalNextDueUtc.Remove(staleId);
+                CronLastMinuteKey.Remove(staleId);
+                CronInvalidLogged.Remove(staleId);
+            }
+        }
+
+        if (hasImport)
+        {
+            Log("检测到智能收藏导入请求，开始全量同步");
+            ScheduleSync(TimeSpan.FromSeconds(1));
+            return;
+        }
+
+        if (toQueue.Count == 0)
         {
             return;
         }
 
-        Log("检测到智能收藏配置变化，开始同步");
-        ScheduleSync(TimeSpan.FromMilliseconds(200));
+        lock (ScheduleLock)
+        {
+            foreach (var id in toQueue)
+            {
+                PendingDueUtc[id] = dueAt;
+            }
+        }
+
+        Log($"检测到 {toQueue.Count} 个智能收藏定义变更，已加入即时同步队列");
     }
 
     public static void OnLibraryChanged()
     {
-        var state = Parse(Plugin.Instance?.Configuration?.SmartCollections);
-        if (state.Items == null || !state.Items.Any(item => item.Enabled))
+        // 合集同步本身会写库并触发 ItemUpdated/Added 事件，忽略这类自回声避免二次连锁同步。
+        if (Volatile.Read(ref _syncDepth) > 0 ||
+            DateTimeOffset.UtcNow.Ticks < Interlocked.Read(ref _libraryEventSuppressUntilTicks))
         {
             return;
         }
 
-        ScheduleSync(TimeSpan.FromSeconds(30));
+        QueueRealtimeDebounce();
+    }
+
+    public static void OnUserDataChanged()
+    {
+        QueueRealtimeDebounce();
+    }
+
+    private static void QueueRealtimeDebounce()
+    {
+        var state = Parse(Plugin.Instance?.Configuration?.SmartCollections);
+        if (state.Items == null)
+        {
+            return;
+        }
+
+        var realtimeIds = state.Items
+            .Where(item => item.Enabled && NormalizeSyncMode(item.SyncMode) == "realtime" &&
+                !string.IsNullOrWhiteSpace(item.Id))
+            .Select(item => item.Id)
+            .ToList();
+        if (realtimeIds.Count == 0)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var dueAt = now.AddSeconds(15);
+        lock (ScheduleLock)
+        {
+            foreach (var id in realtimeIds)
+            {
+                // 已在队列中的保留更早触发时间，避免长时间连续扫描导致一直推迟。
+                if (!PendingDueUtc.TryGetValue(id, out var existing) || dueAt < existing)
+                {
+                    PendingDueUtc[id] = dueAt;
+                }
+            }
+        }
     }
 
     public static void ScheduleSync(TimeSpan delay)
@@ -164,29 +330,141 @@ public static class SmartCollectionEngine
             return;
         }
 
-        lock (TimerLock)
+        var state = Parse(Plugin.Instance?.Configuration?.SmartCollections);
+        var ids = (state.Items ?? new List<SmartCollectionDefinition>())
+            .Where(item => item.Enabled && !string.IsNullOrWhiteSpace(item.Id))
+            .Select(item => item.Id)
+            .ToList();
+        var dueAt = DateTimeOffset.UtcNow + delay;
+        lock (ScheduleLock)
         {
-            if (_timer == null)
+            foreach (var id in ids)
             {
-                _timer = new Timer(_ => _ = Task.Run(() => SyncAllAsync(CancellationToken.None)),
-                    null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                PendingDueUtc[id] = dueAt;
             }
-
-            _timer.Change(delay, Timeout.InfiniteTimeSpan);
         }
     }
 
-    public static async Task SyncAllAsync(CancellationToken cancellationToken)
+    private static void SchedulerTick()
+    {
+        if (Interlocked.Exchange(ref _schedulerBusy, 1) != 0)
+        {
+            return;
+        }
+
+        List<string> dueIds;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var localNow = DateTimeOffset.Now;
+            var minuteKey = localNow.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture);
+            dueIds = new List<string>();
+
+            lock (ScheduleLock)
+            {
+                foreach (var pair in PendingDueUtc.ToList())
+                {
+                    if (pair.Value <= now)
+                    {
+                        PendingDueUtc.Remove(pair.Key);
+                        dueIds.Add(pair.Key);
+                    }
+                }
+
+                var current = Parse(Plugin.Instance?.Configuration?.SmartCollections);
+                foreach (var item in current.Items ?? new List<SmartCollectionDefinition>())
+                {
+                    if (!item.Enabled || string.IsNullOrWhiteSpace(item.Id) || dueIds.Contains(item.Id))
+                    {
+                        continue;
+                    }
+
+                    var mode = NormalizeSyncMode(item.SyncMode);
+                    if (mode == "interval")
+                    {
+                        var interval = TimeSpan.FromMinutes(NormalizeInterval(item.SyncIntervalMinutes));
+                        if (!IntervalNextDueUtc.TryGetValue(item.Id, out var nextDue))
+                        {
+                            IntervalNextDueUtc[item.Id] = now.Add(interval);
+                        }
+                        else if (nextDue <= now)
+                        {
+                            IntervalNextDueUtc[item.Id] = now.Add(interval);
+                            dueIds.Add(item.Id);
+                        }
+                    }
+                    else if (mode == "cron")
+                    {
+                        var cron = NormalizeCron(item.SyncCron);
+                        if (!IsValidCronExpression(cron))
+                        {
+                            if (CronInvalidLogged.Add(item.Id))
+                            {
+                                Log($"智能收藏「{item.Name}」Cron 表达式无效：{cron}");
+                            }
+                            continue;
+                        }
+
+                        CronInvalidLogged.Remove(item.Id);
+                        if (CronLastMinuteKey.TryGetValue(item.Id, out var lastKey) &&
+                            string.Equals(lastKey, minuteKey, StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (IsCronMatch(cron, localNow.DateTime))
+                        {
+                            CronLastMinuteKey[item.Id] = minuteKey;
+                            dueIds.Add(item.Id);
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            Log("智能收藏调度检查异常: " + exception.Message);
+            dueIds = new List<string>();
+        }
+
+        if (dueIds.Count == 0)
+        {
+            Interlocked.Exchange(ref _schedulerBusy, 0);
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await SyncItemsAsync(dueIds, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                Log("智能收藏调度同步异常: " + exception.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _schedulerBusy, 0);
+            }
+        });
+    }
+
+    public static Task SyncAllAsync(CancellationToken cancellationToken)
+        => SyncCoreAsync(null, cancellationToken);
+
+    public static Task SyncItemsAsync(IEnumerable<string> ids, CancellationToken cancellationToken)
+        => SyncCoreAsync(new HashSet<string>(ids ?? Enumerable.Empty<string>(), StringComparer.Ordinal), cancellationToken);
+
+    private static async Task SyncCoreAsync(HashSet<string> targetIds, CancellationToken cancellationToken)
     {
         if (_libraryManager == null || _collectionManager == null)
         {
             return;
         }
 
-        if (!await SyncGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
-        {
-            return;
-        }
+        await SyncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _syncDepth);
 
         try
         {
@@ -198,21 +476,22 @@ public static class SmartCollectionEngine
 
             var state = Parse(plugin.Configuration.SmartCollections);
 
-            // 导入 Smart Playlist 现有定义（按请求 Id 触发一次）。
+            // 导入 Smart Playlist 现有定义（按请求触发一次；无论目录是否存在都消费并清除请求 Id，避免后续保存配置反复触发全量同步）。
             if (!string.IsNullOrWhiteSpace(state.ImportRequestId))
             {
                 try
                 {
-                    if (TryImportSmartPlaylists(state))
-                    {
-                        SaveState(state);
-                        state = Parse(plugin.Configuration.SmartCollections);
-                    }
+                    TryImportSmartPlaylists(state);
                 }
                 catch (Exception exception)
                 {
                     Log("导入 SmartPlaylist 失败: " + exception);
                 }
+
+                state.ImportRequestId = string.Empty;
+                SaveState(state);
+                state = Parse(plugin.Configuration.SmartCollections);
+                targetIds = null;
             }
 
             if (state.Items == null || state.Items.Count == 0)
@@ -221,12 +500,24 @@ public static class SmartCollectionEngine
             }
 
             var candidates = LoadCandidates();
-            Log($"开始同步智能收藏 | 定义={state.Items.Count} | 候选影片={candidates.Count}");
+            if (targetIds != null)
+            {
+                Log($"开始局部同步智能收藏 | 目标={targetIds.Count} | 候选影片={candidates.Count}");
+            }
+            else
+            {
+                Log($"开始全量同步智能收藏 | 定义={state.Items.Count} | 候选影片={candidates.Count}");
+            }
 
             var changed = false;
             foreach (var definition in state.Items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                if (targetIds != null && (definition.Id == null || !targetIds.Contains(definition.Id)))
+                {
+                    continue;
+                }
 
                 if (!definition.Enabled)
                 {
@@ -289,6 +580,9 @@ public static class SmartCollectionEngine
         }
         finally
         {
+            Interlocked.Exchange(ref _libraryEventSuppressUntilTicks,
+                DateTimeOffset.UtcNow.AddSeconds(10).Ticks);
+            Interlocked.Decrement(ref _syncDepth);
             SyncGate.Release();
         }
     }
@@ -607,7 +901,10 @@ public static class SmartCollectionEngine
         {
         }
 
-        previous ??= new HashSet<string>(definition.ItemIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        if (previous == null || previous.Count == 0)
+        {
+            previous = new HashSet<string>(definition.ItemIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        }
 #else
         var previous = new HashSet<string>(definition.ItemIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
 #endif
@@ -683,10 +980,7 @@ public static class SmartCollectionEngine
 
             // 重新读取最新配置，只合并运行状态字段，避免覆盖用户在同步期间的修改。
             var latest = Parse(plugin.Configuration.SmartCollections);
-            if (!string.IsNullOrWhiteSpace(state.ImportRequestId))
-            {
-                latest.ImportRequestId = state.ImportRequestId;
-            }
+            latest.ImportRequestId = state.ImportRequestId ?? string.Empty;
 
             var byId = (state.Items ?? new List<SmartCollectionDefinition>())
                 .Where(item => !string.IsNullOrWhiteSpace(item.Id))
@@ -741,6 +1035,127 @@ public static class SmartCollectionEngine
         {
             Log("保存智能收藏状态失败: " + exception.Message);
         }
+    }
+
+    public static bool IsValidCronExpression(string expression)
+    {
+        var parts = (expression ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 5)
+        {
+            return false;
+        }
+
+        var ranges = new[] { (0, 59), (0, 23), (1, 31), (1, 12), (0, 7) };
+        for (var i = 0; i < 5; i++)
+        {
+            if (!TryParseCronField(parts[i], ranges[i].Item1, ranges[i].Item2, out _))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsCronMatch(string expression, DateTime localTime)
+    {
+        var parts = (expression ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 5)
+        {
+            return false;
+        }
+
+        var ranges = new[] { (0, 59), (0, 23), (1, 31), (1, 12), (0, 7) };
+        var matches = new bool[5];
+        for (var i = 0; i < 5; i++)
+        {
+            if (!TryParseCronField(parts[i], ranges[i].Item1, ranges[i].Item2, out var values))
+            {
+                return false;
+            }
+            if (i == 4 && values.Remove(7))
+            {
+                values.Add(0); // 周日允许 0 或 7
+            }
+            matches[i] = values.Contains(i switch
+            {
+                0 => localTime.Minute,
+                1 => localTime.Hour,
+                2 => localTime.Day,
+                3 => localTime.Month,
+                _ => (int)localTime.DayOfWeek
+            });
+        }
+
+        var domStar = parts[2] == "*";
+        var dowStar = parts[4] == "*";
+        var dayOk = domStar && dowStar || (domStar ? matches[4] : dowStar ? matches[2] : matches[2] || matches[4]);
+        return matches[0] && matches[1] && matches[3] && dayOk;
+    }
+
+    private static bool TryParseCronField(string field, int min, int max, out HashSet<int> values)
+    {
+        values = new HashSet<int>();
+        if (string.IsNullOrWhiteSpace(field))
+        {
+            return false;
+        }
+
+        foreach (var rawPart in field.Split(','))
+        {
+            var part = rawPart.Trim();
+            if (part.Length == 0)
+            {
+                return false;
+            }
+
+            var step = 1;
+            var slashIndex = part.IndexOf('/');
+            if (slashIndex >= 0)
+            {
+                if (part.IndexOf('/', slashIndex + 1) >= 0 ||
+                    !int.TryParse(part.Substring(slashIndex + 1), out step) || step <= 0)
+                {
+                    return false;
+                }
+                part = part.Substring(0, slashIndex);
+            }
+
+            int start;
+            int end;
+            if (part == "*")
+            {
+                start = min;
+                end = max;
+            }
+            else if (part.Contains('-'))
+            {
+                var dash = part.Split('-');
+                if (dash.Length != 2 ||
+                    !int.TryParse(dash[0], out start) || !int.TryParse(dash[1], out end))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                if (!int.TryParse(part, out start))
+                {
+                    return false;
+                }
+                end = slashIndex >= 0 ? max : start;
+            }
+
+            if (start < min || end > max || start > end)
+            {
+                return false;
+            }
+
+            for (var v = start; v <= end; v += step)
+            {
+                values.Add(v);
+            }
+        }
+        return values.Count > 0;
     }
 
     private static void Log(string message)

@@ -31,21 +31,14 @@ public sealed class SmartCollectionSyncTask : IScheduledTask
 
     public string Name => "同步智能收藏";
 
-    public string Description => "按规则重新计算并同步 MetaTube 的智能收藏合集。";
+    public string Description => "手动全量同步智能收藏；自动同步由各收藏卡片的同步设置（实时/定时/Cron）控制。";
 
     public string Category => Plugin.ProviderName;
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
-        yield return new TaskTriggerInfo
-        {
-#if __EMBY__
-            Type = TaskTriggerInfo.TriggerInterval,
-#else
-            Type = TaskTriggerInfoType.IntervalTrigger,
-#endif
-            IntervalTicks = TimeSpan.FromHours(6).Ticks
-        };
+        // 不再默认每 6 小时全局跑一遍，避免与各收藏独立的定时/Cron 策略重复触发。
+        yield break;
     }
 
 #if __EMBY__

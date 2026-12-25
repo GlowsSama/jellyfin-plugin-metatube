@@ -293,6 +293,215 @@ public static class ActorMergeService
     }
 #endif
 
+#if __EMBY__
+    private static readonly object EnforceLock = new();
+    private static readonly HashSet<long> PendingEnforceIds = new();
+    private static readonly Dictionary<string, Person> EnforcePersonCache = new(StringComparer.OrdinalIgnoreCase);
+    private static Timer _enforceTimer;
+    private static int _enforcingBusy;
+
+    // 影片新增或元数据刷新后触发：若演员名命中别名映射表则强制替换为规范目标名（延迟合并防抖）。
+    public static void SchedulePeopleEnforce(long videoInternalId)
+    {
+        if (_libraryManager == null || videoInternalId <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var config = Plugin.Instance?.Configuration;
+            if (config == null || string.IsNullOrWhiteSpace(config.ActorAliasMappings))
+            {
+                return;
+            }
+
+            var state = ActorNameMapping.Parse(config.ActorAliasMappings);
+            if (state.Groups == null || state.Groups.Count == 0)
+            {
+                return;
+            }
+        }
+        catch
+        {
+            return;
+        }
+
+        lock (EnforceLock)
+        {
+            PendingEnforceIds.Add(videoInternalId);
+            _enforceTimer ??= new Timer(_ => _ = Task.Run(EnforcePendingItems),
+                null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _enforceTimer.Change(TimeSpan.FromSeconds(3), Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private static void EnforcePendingItems()
+    {
+        if (Interlocked.Exchange(ref _enforcingBusy, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            List<long> batch;
+            lock (EnforceLock)
+            {
+                batch = PendingEnforceIds.ToList();
+                PendingEnforceIds.Clear();
+                EnforcePersonCache.Clear();
+            }
+
+            var state = ActorNameMapping.Parse(Plugin.Instance?.Configuration?.ActorAliasMappings);
+            if (state.Groups == null || state.Groups.Count == 0)
+            {
+                return;
+            }
+
+            var fixedCount = 0;
+            foreach (var id in batch)
+            {
+                try
+                {
+                    if (_libraryManager.GetItemById(id) is Video video && EnforceVideoPeople(video, state))
+                    {
+                        fixedCount++;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Log("演员命名归一处理失败 | item=" + id + " | " + exception.Message);
+                }
+            }
+
+            if (fixedCount > 0)
+            {
+                try
+                {
+                    ActorApiService.ClearCache();
+                    LibraryCacheService.ScheduleRefresh(TimeSpan.FromSeconds(2));
+                }
+                catch
+                {
+                }
+                Log($"演员命名强制归一 | 本次修正 {fixedCount} 部影片的演员名称");
+            }
+
+            lock (EnforceLock)
+            {
+                if (PendingEnforceIds.Count > 0)
+                {
+                    _enforceTimer?.Change(TimeSpan.FromSeconds(1), Timeout.InfiniteTimeSpan);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            Log("演员命名归一任务异常: " + exception.Message);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _enforcingBusy, 0);
+        }
+    }
+
+    private static bool EnforceVideoPeople(Video video, ActorNameMapping.AliasState state)
+    {
+        var people = _libraryManager.GetItemPeople(video);
+        if (people == null || people.Count == 0)
+        {
+            return false;
+        }
+
+        var updated = new List<PersonInfo>();
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changed = false;
+
+        foreach (var person in people)
+        {
+            if (person == null)
+            {
+                continue;
+            }
+
+            var resolved = ActorNameMapping.Resolve(Plugin.Instance?.Configuration, person.Name);
+            var name = string.IsNullOrWhiteSpace(resolved) ? (person.Name ?? string.Empty).Trim() : resolved.Trim();
+            if (name.Length == 0)
+            {
+                continue;
+            }
+
+            var dedupKey = name + "\u0001" + person.Type.ToString();
+            if (!seenKeys.Add(dedupKey))
+            {
+                // 同部影片里两个不同旧名映射到同一个目标名时合并为一条，避免重复演员。
+                changed = true;
+                continue;
+            }
+
+            if (!string.Equals(person.Name, name, StringComparison.Ordinal))
+            {
+                changed = true;
+                person.Name = name;
+                var target = FindPersonByExactName(name);
+                if (target != null)
+                {
+                    person.Id = target.InternalId;
+                    person.Guid = target.Id;
+                    person.ProviderIds = target.ProviderIds;
+                }
+                else
+                {
+                    person.Id = 0;
+                    person.Guid = Guid.Empty;
+                }
+            }
+            updated.Add(person);
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        _libraryManager.UpdatePeople(video, updated, false);
+        _libraryManager.UpdateItem(video, null, ItemUpdateType.MetadataEdit);
+        return true;
+    }
+
+    private static Person FindPersonByExactName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+        if (EnforcePersonCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        Person found = null;
+        try
+        {
+            var candidates = _libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "Person" },
+                Name = name,
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>();
+            found = candidates.OfType<Person>()
+                .FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+        }
+
+        EnforcePersonCache[name] = found!;
+        return found;
+    }
+#endif
+
     private static void SaveResult(ActorMergeResult result)
     {
         try
@@ -307,6 +516,33 @@ public static class ActorMergeService
             Interlocked.Exchange(ref _writingState, 1);
             try
             {
+                // 合并成功后把被合并的名字（及其映射表别名）永久记入目标名的别名组，今后刮削自动替换。
+                if (result?.Ok == true && !string.IsNullOrWhiteSpace(result.KeepName) &&
+                    !string.IsNullOrWhiteSpace(result.RemoveName) &&
+                    !string.Equals(result.KeepName, result.RemoveName, StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        List<string> extraAliases = null;
+                        try
+                        {
+                            extraAliases = ActorMappingStore.Find(result.RemoveName)?.Names;
+                        }
+                        catch
+                        {
+                        }
+                        var outcome = ActorNameMapping.Rename(plugin.Configuration, result.RemoveName,
+                            result.KeepName, extraAliases);
+                        plugin.Configuration.ActorAliasMappings = outcome.State != null
+                            ? ActorNameMapping.Serialize(outcome.State)
+                            : plugin.Configuration.ActorAliasMappings;
+                    }
+                    catch (Exception aliasException)
+                    {
+                        Log("写入演员合并别名映射失败: " + aliasException.Message);
+                    }
+                }
+
                 plugin.UpdateConfiguration(plugin.Configuration);
             }
             finally

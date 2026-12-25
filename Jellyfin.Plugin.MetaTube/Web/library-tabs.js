@@ -203,6 +203,114 @@
         });
     }
 
+    function genreTaxonomyMode(config) {
+        var mode = String(userEnhanceValue(config || {}, "GenreTaxonomyMode", "auto") || "auto").toLowerCase();
+        return (mode === "native" || mode === "r18") ? mode : "auto";
+    }
+
+    var NATIVE_GENRE_FIXED_COLORS = {
+        "动作": "#ef6c6c", "action": "#ef6c6c",
+        "冒险": "#e8915d", "adventure": "#e8915d",
+        "喜剧": "#dfb53b", "comedy": "#dfb53b",
+        "剧情": "#6f9de0", "drama": "#6f9de0",
+        "爱情": "#f07ea8", "romance": "#f07ea8",
+        "悬疑": "#7d8de0", "mystery": "#7d8de0",
+        "恐怖": "#9b59b6", "horror": "#9b59b6",
+        "惊悚": "#d4547c", "thriller": "#d4547c",
+        "犯罪": "#6f8fa8", "crime": "#6f8fa8",
+        "科幻": "#35b6cf", "sci-fi": "#35b6cf", "science fiction": "#35b6cf",
+        "奇幻": "#a678e8", "fantasy": "#a678e8",
+        "动画": "#ff9f43", "anime": "#ff9f43", "animation": "#ff9f43",
+        "家庭": "#f39c4a", "family": "#f39c4a",
+        "历史": "#b8954c", "history": "#b8954c",
+        "战争": "#7fa05f", "war": "#7fa05f",
+        "西部": "#d18b45", "western": "#d18b45",
+        "音乐": "#d46fd4", "music": "#d46fd4",
+        "歌舞": "#ee6cb2", "musical": "#ee6cb2",
+        "纪录片": "#3fb29c", "documentary": "#3fb29c", "纪录": "#3fb29c",
+        "真人秀": "#76b852", "reality": "#76b852", "综艺": "#76b852",
+        "儿童": "#54b8ec", "kids": "#54b8ec"
+    };
+    var NATIVE_GENRE_PALETTE = [
+        "#5b9bd5", "#e05d5d", "#58b368", "#f39c4a", "#a678e8", "#2fb7c9", "#e86fa4",
+        "#78909c", "#8d6e63", "#7e57c2", "#26a69a", "#c0ca33", "#ec6c86", "#5c7cfa"
+    ];
+
+    function nativeGenreColor(name) {
+        var key = String(name || "").trim().toLowerCase();
+        if (NATIVE_GENRE_FIXED_COLORS[key]) {
+            return NATIVE_GENRE_FIXED_COLORS[key];
+        }
+        var hash = 0;
+        for (var i = 0; i < key.length; i++) {
+            hash = ((hash * 31) + key.charCodeAt(i)) >>> 0;
+        }
+        return NATIVE_GENRE_PALETTE[hash % NATIVE_GENRE_PALETTE.length];
+    }
+
+    function rawGenreHitsR18(name) {
+        var key = normalizeGenreKey(name);
+        if (!key) {
+            return false;
+        }
+        return !!(TAXONOMY_ALIASES[key] || TAXONOMY_NORMALIZED[key] || TAXONOMY_TAGS[String(name || "").trim()]);
+    }
+
+    function genresLookLikeR18(rawItems) {
+        var total = 0;
+        var hits = 0;
+        (rawItems || []).forEach(function (g) {
+            var name = String((g && (g.name || g.Name)) || "").trim();
+            if (!name || Number(g.count || g.Count || 1) <= 0) {
+                return;
+            }
+            total++;
+            if (rawGenreHitsR18(name)) {
+                hits++;
+            }
+        });
+        return total > 0 && (hits / total) >= 0.6;
+    }
+
+    function buildNativeGenres(items) {
+        var map = {};
+        var order = [];
+        (items || []).forEach(function (g) {
+            if (!g || !g.name) {
+                return;
+            }
+            var name = String(g.name).trim();
+            var count = Number(g.count) || 0;
+            if (!name || count <= 0) {
+                return;
+            }
+            var key = name.toLowerCase();
+            if (map[key]) {
+                map[key].count += count;
+                if (g.id) {
+                    String(g.id).split(",").forEach(function (pid) {
+                        pid = pid.trim();
+                        if (pid && ("," + map[key].id + ",").indexOf("," + pid + ",") === -1) {
+                            map[key].id = map[key].id ? (map[key].id + "," + pid) : pid;
+                        }
+                    });
+                }
+                return;
+            }
+            var entry = {
+                id: g.id ? String(g.id) : "",
+                name: name,
+                count: count,
+                category: "",
+                color: nativeGenreColor(name),
+                native: true
+            };
+            map[key] = entry;
+            order.push(entry);
+        });
+        return order;
+    }
+
     function loadTaxonomy() {
         if (state.taxonomyPromise) {
             return state.taxonomyPromise;
@@ -215,12 +323,13 @@
             }
             return response.json();
         }).then(function (config) {
+            var userGenreMode = genreTaxonomyMode(config);
             var server = String((config && config.Server) || "").trim().replace(/\/+$/, "");
             if (server && !/^https?:\/\//i.test(server)) {
                 server = "http://" + server;
             }
             if (!server || typeof fetch !== "function") {
-                return { categories: {}, canonicalTags: [], customTags: [], decisions: {} };
+                return { categories: {}, canonicalTags: [], customTags: [], decisions: {}, genreTaxonomyMode: userGenreMode };
             }
             var headers = { Accept: "application/json" };
             if (config && config.Token) {
@@ -254,10 +363,10 @@
                         decisions[normalizeGenreKey(row.source_genre)] = row.tag || "";
                     }
                 });
-                return { categories: map, canonicalTags: canonicalTags, customTags: customTags, decisions: decisions };
+                return { categories: map, canonicalTags: canonicalTags, customTags: customTags, decisions: decisions, genreTaxonomyMode: userGenreMode };
             });
         }).catch(function () {
-            return { categories: {}, canonicalTags: [], customTags: [], decisions: {} };
+            return { categories: {}, canonicalTags: [], customTags: [], decisions: {}, genreTaxonomyMode: "auto" };
         });
         return state.taxonomyPromise;
     }
@@ -269,6 +378,7 @@
         normalized: TAXONOMY_NORMALIZED,
         tags: TAXONOMY_TAGS,
         normalizeKey: normalizeGenreKey,
+        nativeColor: nativeGenreColor,
         load: loadTaxonomy
     };
 
@@ -373,20 +483,11 @@
     }
 
     function freshActorState() {
-        var actressOnly = true;
-        try {
-            var saved = localStorage.getItem("metatube.library.actor.actressOnly");
-            if (saved === "0") {
-                actressOnly = false;
-            }
-        } catch (e) {
-        }
         return {
             page: 0,
             pageSize: 60,
             query: "",
             sort: "count",
-            actressOnly: actressOnly,
             items: [],
             total: 0,
             loading: false,
@@ -583,7 +684,7 @@
                     '<button type="button" class="mtLibBtn isPrimary mtLibActorSearchBtn">搜索</button>' +
                 '</div>' +
                 '<div class="mtLibToolbarRight">' +
-                    '<label class="mtLibToggle"><input type="checkbox" class="mtLibActorActress"/> 只看女演员</label>' +
+
                     '<select class="mtLibSelect mtLibActorSort">' +
                         '<option value="random">随机</option>' +
                         '<option value="recent">最近更新</option>' +
@@ -695,7 +796,7 @@
             parentId: state.parentId,
             search: st.query,
             sort: st.sort,
-            actressOnly: st.actressOnly ? "true" : "false",
+            actressOnly: "false",
             startIndex: st.page * st.pageSize,
             limit: st.pageSize
         }).then(function (data) {
@@ -733,10 +834,6 @@
         var search = panel.querySelector(".mtLibActorSearch");
         if (search && document.activeElement !== search) {
             search.value = st.query;
-        }
-        var actress = panel.querySelector(".mtLibActorActress");
-        if (actress) {
-            actress.checked = st.actressOnly;
         }
         var sort = panel.querySelector(".mtLibActorSort");
         if (sort) {
@@ -804,7 +901,11 @@
             if (data.error) {
                 throw new Error(data.error);
             }
-            st.items = buildCanonicalGenres(data.items || []);
+            var cfg = state.configData || null;
+            var mode = cfg ? genreTaxonomyMode(cfg) : ((state.taxonomyData && state.taxonomyData.genreTaxonomyMode) || "auto");
+            var rawItems = data.items || [];
+            st.nativeMode = mode === "native" || (mode === "auto" && !genresLookLikeR18(rawItems));
+            st.items = st.nativeMode ? buildNativeGenres(rawItems) : buildCanonicalGenres(rawItems);
             st.loading = false;
             st.loadedFor = parentId;
             renderGenres();
@@ -856,7 +957,7 @@
 
     function genreChipHtml(st, item) {
         var categoryKey = genreCategoryOf(st, item.name);
-        var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
+        var color = item.color || CATEGORY_COLORS[categoryKey] || "#b9b9b9";
         var label = CATEGORY_LABELS[categoryKey] || "";
         var clickable = !!item.id;
         return '<span class="mtLibGenreChip' + (clickable ? " isClickable" : "") + '"' +
@@ -869,7 +970,7 @@
 
     function genreRowHtml(st, item) {
         var categoryKey = genreCategoryOf(st, item.name);
-        var color = CATEGORY_COLORS[categoryKey] || "#b9b9b9";
+        var color = item.color || CATEGORY_COLORS[categoryKey] || "#b9b9b9";
         var label = CATEGORY_LABELS[categoryKey] || "";
         var clickable = !!item.id;
         return '<div class="mtLibGenreRow' + (clickable ? " isClickable" : "") + '"' +
@@ -898,9 +999,11 @@
         if (sort) {
             sort.value = st.sort;
         }
+        var nativeMode = !!st.nativeMode;
         var sourceItems = st.items.filter(function (item) { return Number(item.count) > 0; });
         var categorySelect = panel.querySelector(".mtLibGenreCategory");
         if (categorySelect) {
+            categorySelect.style.display = nativeMode ? "none" : "";
             var categoryCounts = {};
             sourceItems.forEach(function (item) {
                 var category = genreCategoryOf(st, item.name);
@@ -924,10 +1027,15 @@
         if (toggle) {
             var styleLabel = st.style === "list" ? "列表风格" : "卡片风格";
             var groupLabel = st.grouped ? "展开" : "合并";
-            toggle.textContent = styleLabel + "-" + groupLabel;
+            toggle.textContent = nativeMode ? styleLabel : (styleLabel + "-" + groupLabel);
             var styleMenu = panel.querySelector(".mtLibGenreStyleMenu");
             if (styleMenu) {
                 Array.prototype.forEach.call(styleMenu.querySelectorAll(".mtLibMenuItem"), function (item) {
+                    if (nativeMode && item.hasAttribute("data-genre-group")) {
+                        item.style.display = "none";
+                        return;
+                    }
+                    item.style.display = "";
                     var selected = false;
                     if (item.hasAttribute("data-genre-style")) {
                         selected = item.getAttribute("data-genre-style") === (st.style === "list" ? "list" : "chips");
@@ -940,7 +1048,7 @@
         }
 
         var query = (st.query || "").trim().toLowerCase();
-        var category = st.category || "all";
+        var category = nativeMode ? "all" : (st.category || "all");
         var tags = sourceItems.filter(function (item) {
             if (category !== "all" && genreCategoryOf(st, item.name) !== category) {
                 return false;
@@ -956,7 +1064,7 @@
 
         var list = panel.querySelector(".mtLibGenreContent");
         var html = [];
-        if (st.grouped && tags.length) {
+        if (st.grouped && !nativeMode && tags.length) {
             var groups = {};
             tags.forEach(function (item) {
                 var key = genreCategoryOf(st, item.name) || "other";
@@ -1018,7 +1126,7 @@
         var used = st.items.filter(function (item) { return Number(item.count) > 0; }).length;
         var summary = panel.querySelector(".mtLibGenreSummary");
         if (summary) {
-            summary.textContent = used + " 个使用中 / " + st.items.length + " 个标签";
+            summary.textContent = nativeMode ? (used + " 个流派") : (used + " 个使用中 / " + st.items.length + " 个标签");
         }
     }
 
@@ -1359,6 +1467,7 @@
             return response.ok ? response.json() : {};
         }).then(function (config) {
             state.configData = config || {};
+            try { applyLibraryTabOrder(state.parentId, getCachedLibraryGuid(state.parentId)); } catch (e) { }
             ensureHomeActorWall();
             ensureActorStills();
             return state.configData;
@@ -1492,6 +1601,122 @@
         }
     }
 
+    function libraryTabOrderForScope(parentId, guid) {
+        var value = userEnhanceValue(state.configData || {}, "LibraryTabOrder", []);
+        var scoped = [];
+        var globalOrder = [];
+        if (!Array.isArray(value)) {
+            return { scoped: scoped, globalOrder: globalOrder };
+        }
+        parentId = String(parentId || "").toLowerCase();
+        guid = String(guid || "").toLowerCase();
+        value.forEach(function (raw) {
+            raw = String(raw || "").trim();
+            if (!raw) { return; }
+            var sep = raw.lastIndexOf("|");
+            if (sep < 0) {
+                var glabel = canonicalTabLabel(raw);
+                if (glabel && globalOrder.indexOf(glabel) === -1) { globalOrder.push(glabel); }
+                return;
+            }
+            var scope = raw.slice(0, sep).trim().toLowerCase();
+            var label = canonicalTabLabel(raw.slice(sep + 1));
+            if (!label) { return; }
+            if ((parentId && scope === parentId) || (guid && scope === guid)) {
+                if (scoped.indexOf(label) === -1) { scoped.push(label); }
+            }
+        });
+        return { scoped: scoped, globalOrder: globalOrder };
+    }
+
+    // 保持各按钮原 data-index 不变，只调整 DOM 顺序，并兼容 selectedIndex(n) 按 data-index 定位。
+    function ensureTabsSelectedIndexPatched(slider) {
+        var tabsElem = (slider && slider.closest) ? slider.closest('[is="emby-tabs"]') : null;
+        if (!tabsElem || typeof tabsElem.selectedIndex !== "function" || tabsElem.__mtSelectedIndexPatched) {
+            return;
+        }
+        var original = tabsElem.selectedIndex;
+        tabsElem.__mtOrigSelectedIndex = original;
+        tabsElem.__mtSelectedIndexPatched = true;
+        tabsElem.selectedIndex = function (selected, triggerEvent) {
+            if (selected == null) { return original.call(this); }
+            var target = this.querySelector('.main-tab-button[data-index="' + selected + '"]');
+            if (!target) { return original.call(this, selected, triggerEvent); }
+            if (target === this.querySelector(".emby-tab-button-active")) {
+                this.selectedTabIndex = selected;
+                return;
+            }
+            if (triggerEvent === false) {
+                var cur = this.querySelector(".emby-tab-button-active");
+                if (cur) { cur.classList.remove("emby-tab-button-active"); }
+                target.classList.add("emby-tab-button-active");
+                this.selectedTabIndex = selected;
+                return;
+            }
+            target.click();
+        };
+    }
+
+    function applyLibraryTabOrder(parentId, guid) {
+        var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
+        if (!slider) { return; }
+        parentId = String(parentId || state.parentId || "").toLowerCase();
+        try {
+            guid = String(guid || getCachedLibraryGuid(parentId) || "").toLowerCase();
+        } catch (e) {
+            guid = String(guid || "").toLowerCase();
+        }
+        var buttons = Array.prototype.slice.call(slider.children).filter(function (el) {
+            return el && el.classList && el.classList.contains("main-tab-button");
+        });
+        buttons.forEach(function (btn, idx) {
+            if (typeof btn.__mtOrigDomOrder !== "number") { btn.__mtOrigDomOrder = idx; }
+        });
+        if (!buttons.length) { return; }
+
+        function isSameOrder(a, b) {
+            if (a.length !== b.length) { return false; }
+            for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return false; } }
+            return true;
+        }
+
+        var info = libraryTabOrderForScope(parentId, guid);
+        if (!info.scoped.length && !info.globalOrder.length) {
+            if (slider.__mtLibraryOrderApplied) {
+                var originalOrder = buttons.slice().sort(function (a, b) {
+                    return a.__mtOrigDomOrder - b.__mtOrigDomOrder;
+                });
+                if (!isSameOrder(buttons, originalOrder)) {
+                    originalOrder.forEach(function (btn) { slider.appendChild(btn); });
+                }
+                slider.__mtLibraryOrderApplied = false;
+            }
+            return;
+        }
+
+        ensureTabsSelectedIndexPatched(slider);
+        var decorated = buttons.map(function (btn, idx) {
+            var label = canonicalTabLabel(btn.textContent);
+            var rank = 20000 + btn.__mtOrigDomOrder;
+            var pos = info.scoped.indexOf(label);
+            if (pos !== -1) {
+                rank = pos;
+            } else {
+                var gpos = info.globalOrder.indexOf(label);
+                if (gpos !== -1) { rank = 10000 + gpos; }
+            }
+            return { btn: btn, rank: rank, orig: btn.__mtOrigDomOrder, cur: idx };
+        });
+        decorated.sort(function (a, b) {
+            return (a.rank - b.rank) || (a.orig - b.orig);
+        });
+        var desired = decorated.map(function (item) { return item.btn; });
+        if (!isSameOrder(buttons, desired)) {
+            desired.forEach(function (btn) { slider.appendChild(btn); });
+            slider.__mtLibraryOrderApplied = true;
+        }
+    }
+
     function applyHiddenLibraryTabsWithGuid(parentId, guid) {
         var slider = document.querySelector(".headerMiddle .tabs-viewmenubar-slider");
         if (!slider) {
@@ -1509,6 +1734,7 @@
             }
         });
         deactivateHiddenCustomTab(parentId, guid);
+        applyLibraryTabOrder(parentId, guid);
     }
 
     function applyHiddenLibraryTabs() {
@@ -2457,14 +2683,6 @@
         }
         if (target.classList.contains("mtLibActorSort") && state.actor) {
             state.actor.sort = target.value || "count";
-            state.actor.page = 0;
-            loadActors();
-        } else if (target.classList.contains("mtLibActorActress") && state.actor) {
-            state.actor.actressOnly = !!target.checked;
-            try {
-                localStorage.setItem("metatube.library.actor.actressOnly", state.actor.actressOnly ? "1" : "0");
-            } catch (e) {
-            }
             state.actor.page = 0;
             loadActors();
         } else if (target.classList.contains("mtLibGenreCategory") && state.genre) {

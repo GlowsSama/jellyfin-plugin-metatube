@@ -145,8 +145,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
+        // base.UpdateConfiguration 之前 Configuration 仍是磁盘加载的旧配置，传给引擎用于补齐启动时的签名基线。
+        var previousSmartJson = Configuration?.SmartCollections;
         base.UpdateConfiguration(configuration);
-        SmartCollectionEngine.OnConfigurationUpdated();
+        SmartCollectionEngine.OnConfigurationUpdated(previousSmartJson);
         ActorMergeService.OnConfigurationUpdated();
         try
         {
@@ -179,6 +181,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             {
                 LibraryCacheService.OnItemAdded();
             }
+            if (args?.Item is Video videoItem)
+            {
+                ActorTools.ActorMergeService.SchedulePeopleEnforce(videoItem.InternalId);
+            }
 #endif
         }
         catch
@@ -194,6 +200,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             if (args?.Item is Video)
             {
                 LibraryCacheService.OnItemAdded();
+                SmartCollectionEngine.OnUserDataChanged();
             }
         }
         catch

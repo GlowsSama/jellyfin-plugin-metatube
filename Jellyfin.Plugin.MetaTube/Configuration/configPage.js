@@ -1,4 +1,4 @@
-// 由 configPage.html 的 // __SETUP_BEGIN__ ... // __SETUP_END__ 之间的脚本生成（见 /tmp/gen_configpage_js.py）。
+// 由 configPage.html 的 // __SETUP_BEGIN__ ... // __SETUP_END__ 之间的脚本生成（见会话目录 gen_configpage_js.py）。
 // Emby 注入页面 HTML 时不会执行内联 <script>，所以通过 data-controller="__plugin/MetaTubejs" 加载本模块。
 define([], function () {
     function metaTubeSetup() {
@@ -673,7 +673,100 @@ define([], function () {
             item.lastSeriesCount = Number(item.lastSeriesCount) || 0;
             item.lastSyncAt = item.lastSyncAt || "";
             item.lastStatus = item.lastStatus || "";
+            item.syncMode = (item.syncMode === "interval" || item.syncMode === "cron") ? item.syncMode : "realtime";
+            item.syncIntervalMinutes = Number(item.syncIntervalMinutes) > 0 ? Math.min(525600, Math.floor(Number(item.syncIntervalMinutes))) : 60;
+            item.syncCron = typeof item.syncCron === "string" && item.syncCron.trim() ? item.syncCron.trim() : "0 */6 * * *";
+            item.syncRequestId = typeof item.syncRequestId === "string" ? item.syncRequestId : "";
             return item;
+        }
+
+        var MetaTubeSmartSyncModes = [
+            ["realtime", "实时同步"],
+            ["interval", "间隔"],
+            ["cron", "自定义（Cron）"]
+        ];
+
+        function metaTubeSmartValidateCron(expr) {
+            var parts = String(expr || "").trim().split(/\s+/);
+            if (parts.length !== 5 || !String(expr || "").trim()) { return false; }
+            var ranges = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+            function checkField(field, min, max) {
+                if (!field) { return false; }
+                var list = field.split(",");
+                for (var i = 0; i < list.length; i++) {
+                    var part = list[i];
+                    var step = 1;
+                    var slash = part.indexOf("/");
+                    if (slash >= 0) {
+                        if (part.indexOf("/", slash + 1) >= 0) { return false; }
+                        var stepStr = part.slice(slash + 1);
+                        if (!/^\d+$/.test(stepStr)) { return false; }
+                        step = parseInt(stepStr, 10);
+                        if (step <= 0) { return false; }
+                        part = part.slice(0, slash);
+                    }
+                    var start, end;
+                    if (part === "*") {
+                        start = min; end = max;
+                    } else if (part.indexOf("-") >= 0) {
+                        var dash = part.split("-");
+                        if (dash.length !== 2 || !/^\d+$/.test(dash[0]) || !/^\d+$/.test(dash[1])) { return false; }
+                        start = parseInt(dash[0], 10); end = parseInt(dash[1], 10);
+                    } else {
+                        if (!/^\d+$/.test(part)) { return false; }
+                        start = parseInt(part, 10); end = slash >= 0 ? max : start;
+                    }
+                    if (start < min || end > max || start > end) { return false; }
+                }
+                return true;
+            }
+            for (var i = 0; i < 5; i++) {
+                if (!checkField(parts[i], ranges[i][0], ranges[i][1])) { return false; }
+            }
+            return true;
+        }
+
+        function metaTubeSmartIntervalParts(minutes, preferredUnit) {
+            var m = Number(minutes) > 0 ? Math.floor(Number(minutes)) : 60;
+            var unit = preferredUnit === 1 || preferredUnit === 60 || preferredUnit === 1440 ? preferredUnit : null;
+            if (!unit) {
+                if (m % 1440 === 0) { unit = 1440; }
+                else if (m % 60 === 0) { unit = 60; }
+                else { unit = 1; }
+            }
+            var value = Math.max(1, Math.round(m / unit));
+            return { value: value, unit: unit };
+        }
+
+        function metaTubeSmartSyncSummaryText(item) {
+            var mode = item.syncMode || "realtime";
+            if (mode === "interval") {
+                var parts = metaTubeSmartIntervalParts(item.syncIntervalMinutes || 60, 0);
+                var label = parts.unit === 1440 ? "天" : (parts.unit === 60 ? "小时" : "分钟");
+                return "间隔 " + parts.value + " " + label;
+            }
+            if (mode === "cron") { return (item.syncCron || "0 */6 * * *"); }
+            return "实时同步";
+        }
+
+        function metaTubeSmartDraftSyncParamHtml(draft) {
+            var mode = draft.syncMode || "realtime";
+            if (mode === "interval") {
+                var parts = metaTubeSmartIntervalParts(draft.syncIntervalMinutes || 60, draft.intervalUnit || 0);
+                var units = [[1, "分钟"], [60, "小时"], [1440, "天"]];
+                var unitOptions = units.map(function (u) {
+                    return '<option value="' + u[0] + '"' + (u[0] === parts.unit ? ' selected' : '') + '>' + u[1] + '</option>';
+                }).join("");
+                return '<input type="number" min="1" step="1" class="metaTubeSmartInput metaTubeDraftIntervalValue" style="width:5.5em" value="' +
+                    metaTubeSmartEsc(parts.value) + '" />' +
+                    '<select class="metaTubeSmartInput metaTubeDraftIntervalUnit" style="min-width:5em">' + unitOptions + '</select>';
+            }
+            if (mode === "cron") {
+                return '<input type="text" class="metaTubeSmartInput metaTubeDraftCron" spellcheck="false" style="flex:1 1 14em;min-width:11em;font-family:ui-monospace,Consolas,monospace" value="' +
+                    metaTubeSmartEsc(draft.syncCron || "0 */6 * * *") +
+                    '" placeholder="分 时 日 月 周，如 0 */6 * * *" title="5 段 Cron（分 时 日 月 周），如 0 */6 * * * 表示每 6 小时" />';
+            }
+            return '';
         }
 
         function metaTubeSmartMergeRuntime(target, server) {
@@ -843,6 +936,13 @@ define([], function () {
                 '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartHasLimit"' + (draft.hasLimit ? ' checked' : '') + '/> 限制数量</label>' +
                 '<input type="number" min="1" class="metaTubeSmartInput metaTubeSmartMaxItems" style="width:6em" value="' + metaTubeSmartEsc(draft.maxItems || "") + '"' + (draft.hasLimit ? '' : ' disabled') + '/>' +
                 '</div>' +
+                '<div class="metaTubeSmartEditorRow">' +
+                '<label>同步周期</label>' +
+                '<select class="metaTubeSmartInput metaTubeDraftSyncMode">' + MetaTubeSmartSyncModes.map(function (m) {
+                    return '<option value="' + m[0] + '"' + (m[0] === (draft.syncMode || "realtime") ? ' selected' : '') + '>' + m[1] + '</option>';
+                }).join("") + '</select>' +
+                metaTubeSmartDraftSyncParamHtml(draft) +
+                '</div>' +
                 '<div class="fieldDescription">「随机」开启时按所选周期重新随机排序与抽取（配合「限制数量」可实现每日随机推荐）；「已看 / 收藏 / 播放次数 / 用户评分 / 上次播放」按当前用户统计。</div>' +
                 '<div class="metaTubeSmartEditorActions">' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartSave">保存</button>' +
@@ -877,6 +977,7 @@ define([], function () {
                     if (parts.length) { metaLines.push({ text: parts.join(" "), cls: 'metaTubeSmartCardCount' }); }
                 }
                 if (ruleCount > 0) { metaLines.push({ text: ruleCount + " 条规则", cls: 'metaTubeSmartCardRuleCount' }); }
+                metaLines.push({ text: "同步：" + metaTubeSmartSyncSummaryText(item), cls: 'metaTubeSmartCardRuleCount' });
                 var metaHtml = metaLines.map(function (line) {
                     return '<span class="' + line.cls + '">' + metaTubeSmartEsc(line.text) + '</span>';
                 }).join("");
@@ -956,21 +1057,28 @@ define([], function () {
             });
         }
 
+        var MetaTubeSmartWriteQueue = Promise.resolve();
+
         function saveSmartCollections(page) {
             var data = JSON.stringify(MetaTubeSmartState);
             $('#txtSmartCollections', page).val(data);
             Dashboard.showLoadingMsg();
-            return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
-                var server = metaTubeSmartParse(config.SmartCollections);
-                metaTubeSmartMergeRuntime(MetaTubeSmartState, server);
-                var payload = JSON.stringify(MetaTubeSmartState);
-                $('#txtSmartCollections', page).val(payload);
-                config.SmartCollections = payload;
-                if (!MetaTubeSmartState.requestId) {
-                    MetaTubeSmartState.requestId = String(Date.now());
-                }
-                return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
-            }).then(function () {
+            // 串行执行写请求，避免下拉框与参数框快速连改时旧请求后落地覆盖新设置。
+            var writeTask = MetaTubeSmartWriteQueue.then(function () {
+                return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
+                    var server = metaTubeSmartParse(config.SmartCollections);
+                    metaTubeSmartMergeRuntime(MetaTubeSmartState, server);
+                    var payload = JSON.stringify(MetaTubeSmartState);
+                    $('#txtSmartCollections', page).val(payload);
+                    config.SmartCollections = payload;
+                    if (!MetaTubeSmartState.requestId) {
+                        MetaTubeSmartState.requestId = String(Date.now());
+                    }
+                    return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
+                });
+            });
+            MetaTubeSmartWriteQueue = writeTask.catch(function () {});
+            return writeTask.then(function () {
                 Dashboard.hideLoadingMsg();
                 return metaTubeSmartPollStatus(page, 16);
             }).catch(function (error) {
@@ -1031,7 +1139,10 @@ define([], function () {
                     maxItems: item.maxItems || 10,
                     orderBy: item.orderBy || "releaseDateDesc",
                     shufflePeriod: item.shufflePeriod || "none",
-                    userId: item.userId || ""
+                    userId: item.userId || "",
+                    syncMode: item.syncMode || "realtime",
+                    syncIntervalMinutes: item.syncIntervalMinutes || 60,
+                    syncCron: item.syncCron || "0 */6 * * *"
                 };
             } else {
                 MetaTubeSmartDraft = {
@@ -1044,7 +1155,10 @@ define([], function () {
                     maxItems: 10,
                     orderBy: "releaseDateDesc",
                     shufflePeriod: "none",
-                    userId: metaTubeSmartCurrentUserId()
+                    userId: metaTubeSmartCurrentUserId(),
+                    syncMode: "realtime",
+                    syncIntervalMinutes: 60,
+                    syncCron: "0 */6 * * *"
                 };
             }
             metaTubeSmartRenderEditor(page);
@@ -1066,8 +1180,10 @@ define([], function () {
 
         $(document).on("click", ".metaTubeSmartSync", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-            renderSmartCollections(page);
+            var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
+            var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
+            if (!item) { return; }
+            item.syncRequestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
             saveSmartCollections(page);
         });
 
@@ -1247,6 +1363,35 @@ define([], function () {
             if (MetaTubeSmartDraft) { MetaTubeSmartDraft.shufflePeriod = $(this).val(); }
         });
 
+        $(document).on("change", ".metaTubeDraftSyncMode", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            draft.syncMode = $(this).val();
+            metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("input change", ".metaTubeDraftIntervalValue", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var row = $(this).closest('.metaTubeSmartEditorRow');
+            var unit = parseInt(row.find('.metaTubeDraftIntervalUnit').val(), 10) || 1;
+            draft.intervalUnit = unit;
+            draft.syncIntervalMinutes = Math.min(525600, Math.max(1, (parseInt($(this).val(), 10) || 1) * unit));
+        });
+
+        $(document).on("change", ".metaTubeDraftIntervalUnit", function () {
+            var draft = MetaTubeSmartDraft;
+            if (!draft) { return; }
+            var row = $(this).closest('.metaTubeSmartEditorRow');
+            var unit = parseInt($(this).val(), 10) || 1;
+            draft.intervalUnit = unit;
+            draft.syncIntervalMinutes = Math.min(525600, Math.max(1, (parseInt(row.find('.metaTubeDraftIntervalValue').val(), 10) || 1) * unit));
+        });
+
+        $(document).on("input", ".metaTubeDraftCron", function () {
+            if (MetaTubeSmartDraft) { MetaTubeSmartDraft.syncCron = $(this).val(); }
+        });
+
         $(document).on("change", ".metaTubeSmartHasLimit", function () {
             if (!MetaTubeSmartDraft) { return; }
             MetaTubeSmartDraft.hasLimit = $(this).prop('checked');
@@ -1275,6 +1420,27 @@ define([], function () {
                 return;
             }
             var rules = metaTubeSmartNormalizeNode(draft.rules || { match: "all", children: [] });
+            var syncMode = draft.syncMode === "interval" || draft.syncMode === "cron" ? draft.syncMode : "realtime";
+            var valInput = $(page).find('.metaTubeDraftIntervalValue');
+            var unitSelect = $(page).find('.metaTubeDraftIntervalUnit');
+            var syncIntervalMinutes;
+            if (valInput.length && unitSelect.length) {
+                var iv = parseInt(valInput.val(), 10) || 1;
+                var iu = parseInt(unitSelect.val(), 10) || 1;
+                syncIntervalMinutes = Math.min(525600, Math.max(1, iv * iu));
+            } else {
+                syncIntervalMinutes = parseInt(draft.syncIntervalMinutes, 10) || 60;
+                syncIntervalMinutes = Math.min(525600, Math.max(1, syncIntervalMinutes));
+            }
+            var syncCron = $.trim(draft.syncCron || "0 */6 * * *").replace(/\s+/g, " ") || "0 */6 * * *";
+            if (syncMode === "cron" && !metaTubeSmartValidateCron(syncCron)) {
+                var cronInput = $(page).find('.metaTubeDraftCron');
+                if (cronInput.length) { cronInput.trigger('focus'); }
+                if (window.Dashboard && Dashboard.alert) {
+                    Dashboard.alert('Cron 表达式无效，请填写 5 段表达式（分 时 日 月 周），例如 0 */6 * * *（每 6 小时）');
+                }
+                return;
+            }
             if (draft.existing) {
                 var existing = MetaTubeSmartState.items.filter(function (x) { return x.id === draft.id; })[0];
                 if (existing) {
@@ -1286,6 +1452,9 @@ define([], function () {
                     existing.shufflePeriod = draft.shufflePeriod || "none";
                     existing.userId = draft.userId || existing.userId || metaTubeSmartCurrentUserId();
                     existing.enabled = draft.enabled !== false;
+                    existing.syncMode = syncMode;
+                    existing.syncIntervalMinutes = syncIntervalMinutes;
+                    existing.syncCron = syncCron;
                 }
             } else {
                 MetaTubeSmartState.items.push({
@@ -1298,6 +1467,9 @@ define([], function () {
                     orderBy: draft.orderBy || "releaseDateDesc",
                     shufflePeriod: draft.shufflePeriod || "none",
                     userId: draft.userId || metaTubeSmartCurrentUserId(),
+                    syncMode: syncMode,
+                    syncIntervalMinutes: syncIntervalMinutes,
+                    syncCron: syncCron,
                     collectionId: "",
                     itemIds: [],
                     lastCount: 0,
@@ -1323,27 +1495,14 @@ define([], function () {
             pageSize: 60,
             query: "",
             onlyMissingImage: false,
-            actressOnly: true,
+            actressOnly: false,
             loadSeq: 0,
             items: [],
             total: 0,
             loading: false,
             detail: null,
-            dup: { scanned: false, scanning: false, all: [], groups: [], filter: "" }
+            dup: { scanned: false, scanning: false, all: [], groups: [], filter: "", selected: {}, aliasCache: {}, aliasGroups: [], networkLoading: false }
         };
-
-        function metaTubeActorLoadActressPref() {
-            try {
-                var saved = localStorage.getItem("metatube.actor.actressOnly");
-                return saved === null ? true : saved !== "0";
-            } catch (e) {
-                return true;
-            }
-        }
-
-        function metaTubeActorSaveActressPref(value) {
-            try { localStorage.setItem("metatube.actor.actressOnly", value ? "1" : "0"); } catch (e) { }
-        }
 
         function metaTubeEmbyUrl(path) {
             try {
@@ -1402,7 +1561,6 @@ define([], function () {
                 "&startIndex=" + (st.page * st.pageSize) + "&limit=" + st.pageSize;
             if (st.query) { params += "&search=" + encodeURIComponent(st.query); }
             if (st.onlyMissingImage) { params += "&onlyMissingImage=true"; }
-            if (st.actressOnly) { params += "&actressOnly=true"; }
             var grid = $("#actorListGrid", page);
             if (!st.items.length) { grid.html('<div class="fieldDescription">加载中…</div>'); }
             return metaTubeActorApi("actors" + params).then(function (data) {
@@ -1629,7 +1787,7 @@ define([], function () {
                     '<div class="metaTubeActorFilmName">' + metaTubeSmartEsc(film.Name || "") + '</div></div>';
             }).join("");
             var aliasChips = aliases.map(function (alias) {
-                return '<button type="button" class="metaTubeActorChip metaTubeActorAliasChip" data-alias="' + metaTubeSmartEsc(alias) + '" title="点击把演员改名成这个名字">' + metaTubeSmartEsc(alias) + '</button>';
+                return '<button type="button" class="metaTubeActorChip metaTubeActorAliasChip" data-alias="' + metaTubeSmartEsc(alias) + '" title="改名为此名称（同时写入别名映射：今后刮削或刷新出现旧名也会自动归一）">' + metaTubeSmartEsc(alias) + '</button>';
             }).join("");
             var html = '<div class="metaTubeActorBack"><button type="button" class="metaTubeSmartAction metaTubeActorBackBtn">← 返回</button></div>' +
                 '<div class="metaTubeActorDetail">' +
@@ -1668,16 +1826,190 @@ define([], function () {
             }
         }
 
-        function metaTubeActorDupScan(page) {
+        function metaTubeDupRadioName(key) {
+            var text = String(key || "");
+            var h = 2166136261;
+            for (var i = 0; i < text.length; i++) {
+                h ^= text.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return "dupRadio" + (h >>> 0);
+        }
+
+        function metaTubeActorDupAddCandidate(group, value) {
+            var text = String(value == null ? "" : value).trim().replace(/\s+/g, " ");
+            if (!text || text.length > 60) { return; }
+            var norm = metaTubeActorDupNormalize(text);
+            var isLocal = group.persons.some(function (p) { return metaTubeActorDupNormalize(p.name) === norm; });
+            if (isLocal) { return; }
+            if (!group.candidates) { group.candidates = []; }
+            var exists = group.candidates.some(function (c) { return metaTubeActorDupNormalize(c) === norm; });
+            if (!exists) { group.candidates.push(text); }
+        }
+
+        function metaTubeActorDupRebuildCandidates(group, dup, aliasGroups) {
+            group.candidates = [];
+            group.persons.forEach(function (person) {
+                (Array.isArray(person.mappingNames) ? person.mappingNames : []).forEach(function (n) { metaTubeActorDupAddCandidate(group, n); });
+                (Array.isArray(person.overviewAliases) ? person.overviewAliases : []).forEach(function (n) { metaTubeActorDupAddCandidate(group, n); });
+                if (person.mappingName) { metaTubeActorDupAddCandidate(group, person.mappingName); }
+                var cached = dup.aliasCache && dup.aliasCache[metaTubeActorDupNormalize(person.name)];
+                if (Array.isArray(cached)) { cached.forEach(function (n) { metaTubeActorDupAddCandidate(group, n); }); }
+            });
+            (aliasGroups || []).forEach(function (ag) {
+                if (!ag || !ag.name) { return; }
+                var names = [ag.name].concat(Array.isArray(ag.aliases) ? ag.aliases : []);
+                var hit = names.some(function (n) {
+                    var nn = metaTubeActorDupNormalize(n);
+                    return group.key === nn || group.persons.some(function (p) { return metaTubeActorDupNormalize(p.name) === nn; });
+                });
+                if (hit) { names.forEach(function (n) { metaTubeActorDupAddCandidate(group, n); }); }
+            });
+        }
+
+        function metaTubeActorDupCandidatesHtml(group, dup) {
+            var cands = group.candidates || [];
+            if (!cands.length) {
+                return dup.networkLoading ? '<div style="font-size:0.84em;opacity:0.65;padding-top:0.3em">正在获取其他命名…</div>' : '';
+            }
+            var radioName = metaTubeDupRadioName(group.key);
+            var checkedVal = (dup.selected && dup.selected[group.key]) || (group.persons[0] && group.persons[0].id) || "";
+            var chips = cands.map(function (c) {
+                var val = "cand::" + c;
+                var isChecked = checkedVal === val;
+                return '<label class="metaTubeDupCandidateChip' + (isChecked ? ' isSelected' : '') + '" title="选为合并目标名称">' +
+                    '<input type="radio" name="' + radioName + '" class="metaTubeDupKeep metaTubeDupCandidateRadio metaTubeDupChipRadio" value="' + metaTubeSmartEsc(val) + '" data-candidate-name="' + metaTubeSmartEsc(c) + '"' + (isChecked ? ' checked' : '') + '/>' +
+                    '<span>' + metaTubeSmartEsc(c) + '</span></label>';
+            }).join("");
+            return '<div class="metaTubeDupSectionLabel">其他命名：</div><div class="metaTubeDupCandidateChips">' + chips + '</div>';
+        }
+
+        function metaTubeActorDupRenderCandidatesSlot(page, group) {
             var dup = MetaTubeActorState.dup;
+            var container = $("#actorDupView", page);
+            var groupsEl = container.find('.metaTubeDupGroup').filter(function () {
+                return $(this).attr('data-key') === group.key;
+            });
+            groupsEl.each(function () {
+                var slot = $(this).find('.metaTubeDupCandidatesSlot');
+                if (slot.length) { slot.html(metaTubeActorDupCandidatesHtml(group, dup)); }
+            });
+        }
+
+        function metaTubeActorDupUpdateNetStatus(page) {
+            var dup = MetaTubeActorState.dup;
+            var el = $("#actorDupNetStatus", page);
+            if (!el.length) { return; }
+            el.text(dup.networkLoading ? ("网络别名扫描中 " + (dup.netDone || 0) + "/" + (dup.netTotal || 0)) : (dup.netDone ? "网络别名已加载" : ""));
+        }
+
+        function metaTubeActorDupLoadNetworkAliases(page) {
+            var dup = MetaTubeActorState.dup;
+            if (dup.networkLoading) { return; }
+            dup.aliasCache = dup.aliasCache || {};
+            dup.selected = dup.selected || {};
+            var seenLookup = {};
+            var queue = [];
+            dup.groups.forEach(function (group) {
+                group.persons.forEach(function (person) {
+                    var name = String(person.name || "").trim();
+                    var norm = metaTubeActorDupNormalize(name);
+                    if (!norm || seenLookup[norm] || dup.aliasCache[norm] !== undefined) { return; }
+                    seenLookup[norm] = true;
+                    queue.push({ name: name, norm: norm });
+                });
+            });
+            dup.netDone = 0;
+            dup.netTotal = queue.length;
+            if (!queue.length) {
+                dup.networkLoading = false;
+                metaTubeActorDupUpdateNetStatus(page);
+                return;
+            }
+            dup.networkLoading = true;
+            var token = (dup.networkToken || 0) + 1;
+            dup.networkToken = token;
+            metaTubeActorDupUpdateNetStatus(page);
+            metaTubeActorDupRender(page);
+
+            var cursor = 0;
+            var runLookup = function (item) {
+                var timeoutPromise = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 25000); });
+                return Promise.race([metaTubeActorLookup(page, item.name), timeoutPromise]).then(function (res) {
+                    var info = (res && res.info) || {};
+                    var list = [];
+                    var add = function (v) {
+                        var t = String(v == null ? "" : v).trim().replace(/\s+/g, " ");
+                        if (t && t.length <= 60 && !list.some(function (x) { return metaTubeActorDupNormalize(x) === metaTubeActorDupNormalize(t); })) { list.push(t); }
+                    };
+                    if (info && typeof info.name === "string") { add(info.name); }
+                    if (info && Array.isArray(info.aliases)) { info.aliases.forEach(add); }
+                    if (res && res.search && res.search.name) { add(res.search.name); }
+                    return list;
+                }).catch(function () { return []; });
+            };
+
+            var worker = function () {
+                if (token !== dup.networkToken) { return Promise.resolve(); }
+                if (cursor >= queue.length) { return Promise.resolve(); }
+                var item = queue[cursor++];
+                return runLookup(item).then(function (names) {
+                    if (token !== dup.networkToken) { return; }
+                    dup.aliasCache[item.norm] = names;
+                    dup.netDone = (dup.netDone || 0) + 1;
+                    metaTubeActorDupUpdateNetStatus(page);
+                    if (names.length && MetaTubeActorState.view === "dup") {
+                        var changedGroups = [];
+                        dup.groups.forEach(function (g) {
+                            var hasPerson = g.persons.some(function (p) { return metaTubeActorDupNormalize(p.name) === item.norm; });
+                            if (!hasPerson) { return; }
+                            var beforeLen = (g.candidates || []).length;
+                            metaTubeActorDupRebuildCandidates(g, dup, dup.aliasGroups);
+                            if ((g.candidates || []).length !== beforeLen) { changedGroups.push(g); }
+                        });
+                        changedGroups.forEach(function (g) { metaTubeActorDupRenderCandidatesSlot(page, g); });
+                    }
+                    return worker();
+                });
+            };
+
+            var workers = [];
+            for (var i = 0; i < 4; i++) { workers.push(worker()); }
+            Promise.all(workers).then(function () {
+                if (token !== dup.networkToken) { return; }
+                dup.networkLoading = false;
+                dup.groups.forEach(function (g) { metaTubeActorDupRebuildCandidates(g, dup, dup.aliasGroups); });
+                if (MetaTubeActorState.view === "dup") {
+                    metaTubeActorDupRender(page);
+                    metaTubeActorDupUpdateNetStatus(page);
+                }
+            });
+        }
+
+        function metaTubeActorDupScan(page, forceNetwork) {
+            var dup = MetaTubeActorState.dup;
+            dup.networkToken = (dup.networkToken || 0) + 1;
+            dup.networkLoading = false;
+            if (forceNetwork) { dup.aliasCache = {}; dup.selected = {}; }
+            dup.aliasCache = dup.aliasCache || {};
+            dup.selected = dup.selected || {};
             dup.scanning = true;
             dup.scanned = false;
             dup.groups = [];
             $("#actorDupView", page).html('<div class="fieldDescription">正在扫描演员列表…</div>');
             var params = "?userId=" + encodeURIComponent(metaTubeSmartCurrentUserId()) + "&refresh=true";
             if (MetaTubeActorState.actressOnly) { params += "&actressOnly=true"; }
-            metaTubeActorApi("persons" + params).then(function (data) {
+            var personsReq = metaTubeActorApi("persons" + params);
+            var cfgReq = ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).catch(function () { return null; });
+            Promise.all([personsReq, cfgReq]).then(function (results) {
+                var data = results[0];
                 if (data && data.error) { throw new Error(data.error); }
+                var aliasGroups = [];
+                try {
+                    var parsed = JSON.parse((results[1] && results[1].ActorAliasMappings) || "{}");
+                    if (parsed && Array.isArray(parsed.groups)) { aliasGroups = parsed.groups; }
+                } catch (e) { }
+                dup.aliasGroups = aliasGroups;
                 var items = (data && data.items) || [];
                 dup.all = items;
                 var map = {};
@@ -1704,55 +2036,72 @@ define([], function () {
                     return b.persons.length - a.persons.length || String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
                 });
                 dup.groups = groups;
+                dup.groups.forEach(function (g) { metaTubeActorDupRebuildCandidates(g, dup, dup.aliasGroups); });
                 dup.scanned = true;
                 dup.scanning = false;
+                if (MetaTubeActorState.view !== "dup") { return; }
                 metaTubeActorDupRender(page);
+                metaTubeActorDupLoadNetworkAliases(page);
             }).catch(function (error) {
                 dup.scanning = false;
+                if (MetaTubeActorState.view !== "dup") { return; }
                 $("#actorDupView", page).html('<div class="fieldDescription">扫描失败：' + metaTubeSmartEsc(error && error.message ? error.message : String(error)) + '</div>');
             });
         }
-
 
         function metaTubeActorDupRender(page) {
             var dup = MetaTubeActorState.dup;
             var container = $("#actorDupView", page);
             if (!container.length || MetaTubeActorState.view !== "dup" || dup.scanning) { return; }
+            var active = document.activeElement;
+            var filterFocused = active && active.id === "txtDupFilter";
             var header = '<div class="metaTubeActorToolbar">' +
                 '<button type="button" class="metaTubeSmartAction metaTubeActorBackBtn">← 返回演员列表</button>' +
-                '<input type="text" id="txtDupFilter" class="metaTubeSmartInput metaTubeActorSearch" placeholder="筛选重名组" value="' + metaTubeSmartEsc(dup.filter || "") + '"/>' +
+                '<input type="text" id="txtDupFilter" class="metaTubeSmartInput metaTubeActorSearch" placeholder="筛选重名组（或候选名）" value="' + metaTubeSmartEsc(dup.filter || "") + '"/>' +
                 '<button type="button" class="metaTubeSmartAction" id="btnDupRescan">重新扫描</button>' +
-                '<span class="fieldDescription">重名演员管理 · ' + dup.groups.length + ' 组 · 扫描 ' + (dup.all ? dup.all.length : 0) + ' 位演员</span>' +
+                '<span class="fieldDescription metaTubeDupSummaryInfo">重名演员管理 · ' + dup.groups.length + ' 组 · 扫描 ' + (dup.all ? dup.all.length : 0) + ' 位演员</span>' +
+                '<span class="fieldDescription" id="actorDupNetStatus"></span>' +
                 '</div>' +
-                (dup.statusMessage ? '<div class="fieldDescription" style="margin-bottom:0.6em;">' + metaTubeSmartEsc(dup.statusMessage) + '</div>' : '');
+                '<div id="actorDupGroupStatus" class="fieldDescription" style="margin-bottom:0.6em;">' + metaTubeSmartEsc(dup.statusMessage || '') + '</div>';
             var filter = (dup.filter || "").trim().toLowerCase();
             var groups = dup.groups.filter(function (group) {
                 if (!filter) { return true; }
                 if (String(group.name || "").toLowerCase().indexOf(filter) !== -1) { return true; }
-                return group.persons.some(function (person) { return String(person.name || "").toLowerCase().indexOf(filter) !== -1; });
+                if (group.persons.some(function (person) { return String(person.name || "").toLowerCase().indexOf(filter) !== -1; })) { return true; }
+                return (group.candidates || []).some(function (c) { return String(c).toLowerCase().indexOf(filter) !== -1; });
             });
-            var body = groups.map(function (group, gi) {
-                var groupId = "dupGroup" + gi;
-                var personsHtml = group.persons.map(function (person, pi) {
-                    var img = person.hasImage ? '<img src="' + metaTubeActorImageUrl(person.id, null, 160) + '" alt=""/>'
-                        : '<div class="metaTubeActorAvatarPlaceholder">' + metaTubeSmartEsc((person.name || "?").charAt(0)) + '</div>';
-                    var extra = person.mappingJp && person.mappingJp !== person.name ? (' · ' + person.mappingJp) : "";
-                    var worksText = (Number(person.count) || 0) + " 部作品" + extra;
-                    return '<div class="metaTubeDupPerson" data-id="' + metaTubeSmartEsc(person.id) + '">' +
-                        '<input type="radio" name="' + groupId + '" class="metaTubeDupKeep" value="' + metaTubeSmartEsc(person.id) + '"' + (pi === 0 ? ' checked' : '') + ' title="保留此演员"/>' +
-                        img +
-                        '<div class="metaTubeDupPersonName"><a href="javascript:void(0)" class="metaTubeDupPersonLink">' + metaTubeSmartEsc(person.name) + '</a>' +
-                        '<div class="metaTubeDupPersonId">ID ' + metaTubeSmartEsc(person.id) + '</div></div>' +
-                        '<div class="metaTubeDupPersonMeta">' + metaTubeSmartEsc(worksText) + '</div>' +
+            var body = groups.map(function (group) {
+                var radioName = metaTubeDupRadioName(group.key);
+                var checkedVal = (dup.selected && dup.selected[group.key]) || (group.persons[0] && group.persons[0].id) || "";
+                var personsHtml = group.persons.map(function (person) {
+                    var img = person.hasImage ? '<img class="metaTubeDupAvatarRound" loading="lazy" src="' + metaTubeActorImageUrl(person.id, null, 200) + '" alt=""/>'
+                        : '<div class="metaTubeDupAvatarFallback">' + metaTubeSmartEsc((person.name || "?").charAt(0)) + '</div>';
+                    var namePillSelected = checkedVal === String(person.id);
+                    var worksText = (Number(person.count) || 0) + " 部作品";
+                    return '<div class="metaTubeDupLocalTile" data-id="' + metaTubeSmartEsc(person.id) + '">' +
+                        '<div class="metaTubeDupAvatarCard metaTubeDupAvatarOpen" data-id="' + metaTubeSmartEsc(person.id) + '" data-name="' + metaTubeSmartEsc(person.name || "") + '" title="点击查看演员详情">' + img +
+                        '<div class="metaTubeDupWorkCount">' + metaTubeSmartEsc(worksText) + '</div></div>' +
+                        '<label class="metaTubeDupNamePill' + (namePillSelected ? ' isSelected' : '') + '" title="选为保留演员（点此胶囊选中）">' +
+                        '<input type="radio" name="' + radioName + '" class="metaTubeDupKeep metaTubeDupChipRadio" value="' + metaTubeSmartEsc(person.id) + '" data-target-type="local"' + (namePillSelected ? ' checked' : '') + '/>' +
+                        '<span>' + metaTubeSmartEsc(person.name) + '</span></label>' +
                         '</div>';
                 }).join("");
                 return '<div class="metaTubeDupGroup" data-key="' + metaTubeSmartEsc(group.key) + '">' +
-                    '<div class="metaTubeDupGroupTitle">' + metaTubeSmartEsc(group.name || group.key) + ' <span class="metaTubeActorInfoLabel">（' + group.persons.length + ' 位）</span></div>' +
-                    personsHtml +
-                    '<div class="metaTubeDupGroupActions"><button type="button" class="metaTubeSmartAction isPrimary metaTubeDupMergeBtn">合并到所选保留演员</button> <span class="metaTubeDupResult fieldDescription"></span></div>' +
+                    '<div class="metaTubeDupGroupTitle">' + metaTubeSmartEsc(group.name || group.key) + '</div>' +
+                    '<div class="metaTubeDupSectionLabel">本地演员：</div>' +
+                    '<div class="metaTubeDupLocalTiles">' + personsHtml + '</div>' +
+                    '<div class="metaTubeDupCandidatesSlot">' + metaTubeActorDupCandidatesHtml(group, dup) + '</div>' +
+                    '<div class="metaTubeDupGroupActions" style="margin-top:0.55em"><button type="button" class="metaTubeSmartAction isPrimary metaTubeDupMergeBtn">合并到所选目标</button> <span class="metaTubeDupResult fieldDescription"></span></div>' +
                     '</div>';
             }).join("");
             container.html(header + (groups.length ? body : '<div class="fieldDescription">没有找到重名演员</div>'));
+            metaTubeActorDupUpdateNetStatus(page);
+            if (filterFocused) {
+                var input = $("#txtDupFilter", page);
+                input.trigger("focus");
+                var v = input.val() || "";
+                try { input[0].setSelectionRange(v.length, v.length); } catch (e) { }
+            }
         }
 
         function metaTubeActorWaitMergeResult(requestId, attempts) {
@@ -1774,65 +2123,102 @@ define([], function () {
             });
         }
 
-        function metaTubeActorMergeSeries(page, keepPerson, removePersons, resultEl) {
+        function metaTubeActorMergeOne(keepId, removePerson) {
+            var requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+            var request = { requestId: requestId, keepId: String(keepId), removeId: String(removePerson.id) };
+            return ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
+                config.ActorMergeRequest = JSON.stringify(request);
+                return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
+            }).then(function () {
+                return metaTubeActorWaitMergeResult(requestId, 40);
+            });
+        }
+
+        function metaTubeActorFinishMergeGroup(page, group, removeIds, renameToName, summary) {
             var dup = MetaTubeActorState.dup;
+            group._merging = false;
+            dup.statusMessage = summary || '';
+            // 只标记演员列表缓存过期，返回演员列表页时再按需加载，绝不在合并完触发全量重扫。
+            MetaTubeActorState.items = [];
+            MetaTubeActorState.total = 0;
+
+            var removeSet = {};
+            (removeIds || []).forEach(function (id) { removeSet[String(id)] = true; });
+            group.persons = group.persons.filter(function (p) { return !removeSet[String(p.id)]; });
+            if (renameToName && group.persons[0]) { group.persons[0].name = renameToName; }
+            if (Array.isArray(dup.all)) {
+                dup.all = dup.all.filter(function (p) { return !removeSet[String(p.id)]; });
+                if (renameToName) {
+                    dup.all.forEach(function (p) { if (String(p.id) === String(group.persons[0] && group.persons[0].id)) { p.name = renameToName; } });
+                }
+            }
+
+            if (group.persons.length <= 1) {
+                dup.groups = dup.groups.filter(function (g) { return g.key !== group.key; });
+                if (dup.selected) { delete dup.selected[group.key]; }
+                var groupNodes = $('#actorDupView', page).find('.metaTubeDupGroup').filter(function () {
+                    return $(this).attr('data-key') === group.key;
+                });
+                groupNodes.remove();
+            }
+
+            var container = $('#actorDupView', page);
+            container.find('.metaTubeDupSummaryInfo').text('重名演员管理 · ' + dup.groups.length + ' 组 · 扫描 ' + (dup.all ? dup.all.length : 0) + ' 位演员');
+            container.find('#actorDupGroupStatus').text(summary || '');
+            if (container.find('.metaTubeDupGroup').length === 0 && !container.find('#actorDupEmptyTip').length) {
+                container.append('<div class="fieldDescription" id="actorDupEmptyTip">当前筛选下暂无重名演员</div>');
+            }
+            if (summary && window.Dashboard && Dashboard.showToast) {
+                try { Dashboard.showToast(summary); } catch (e) { }
+            }
+        }
+
+        function metaTubeActorRunMergeBatch(page, keepPerson, removePersons, renameToName) {
             var index = 0;
             var messages = [];
             var next = function () {
                 if (index >= removePersons.length) {
-                    dup.statusMessage = messages.join("；");
-                    if (MetaTubeActorState.view === "dup") { metaTubeActorDupRender(page); }
-                    return;
+                    if (!renameToName || String(keepPerson.name) === String(renameToName)) {
+                        return Promise.resolve(messages.join("；"));
+                    }
+                    return metaTubeActorApi("actors/rename", { method: "POST", body: { personId: keepPerson.id, newName: renameToName } }).then(function (r) {
+                        if (r && r.ok) { messages.push("已改名为「" + (r.name || renameToName) + "」"); }
+                        else { messages.push("改名失败：" + ((r && r.message) || "未知错误")); }
+                        return messages.join("；");
+                    }).catch(function (e) {
+                        messages.push("改名失败：" + String(e && e.message ? e.message : e));
+                        return messages.join("；");
+                    });
                 }
                 var removePerson = removePersons[index++];
-                var requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-                var request = { requestId: requestId, keepId: keepPerson.id, removeId: removePerson.id };
-                resultEl.text("合并中… " + removePerson.name);
-                ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
-                    config.ActorMergeRequest = JSON.stringify(request);
-                    return ApiClient.updatePluginConfiguration(MetaTubePluginConfig.pluginUniqueId, config);
-                }).then(function () {
-                    return metaTubeActorWaitMergeResult(requestId, 30);
-                }).then(function (result) {
-                    if (!result) {
-                        messages.push("合并超时：" + removePerson.name);
-                        return;
-                    }
-                    messages.push(result.message || (result.ok ? "合并成功" : "合并失败"));
-                    if (result.ok) {
-                        MetaTubeActorState.items = [];
-                        MetaTubeActorState.total = 0;
-                        MetaTubeActorState.dup.scanned = false;
-                        dup.groups.forEach(function (group) {
-                            if (group.persons.some(function (p) { return p.id === removePerson.id; })) {
-                                group.persons = group.persons.filter(function (p) { return p.id !== removePerson.id; });
-                            }
-                        });
-                        dup.groups = dup.groups.filter(function (group) { return group.persons.length > 1; });
-                    }
-                }).then(next);
+                return metaTubeActorMergeOne(keepPerson.id, removePerson).then(function (result) {
+                    if (!result) { messages.push("合并超时：" + removePerson.name); }
+                    else { messages.push(result.message || (result.ok ? "合并成功" : "合并失败")); }
+                    return next();
+                }).catch(function (e) {
+                    messages.push("合并出错：" + String(e && e.message ? e.message : e));
+                    return next();
+                });
             };
-            next();
+            return next();
         }
 
         function initActorSection(page) {
-            var actressOnly = metaTubeActorLoadActressPref();
             MetaTubeActorState = {
                 view: "list",
                 page: 0,
                 pageSize: 60,
                 query: "",
                 onlyMissingImage: false,
-                actressOnly: actressOnly,
+                actressOnly: false,
                 loadSeq: 0,
                 items: [],
                 total: 0,
                 loading: false,
                 detail: null,
-                dup: { scanned: false, scanning: false, all: [], groups: [], filter: "" }
+                dup: { scanned: false, scanning: false, all: [], groups: [], filter: "", selected: {}, aliasCache: {}, aliasGroups: [], networkLoading: false }
             };
             $("#chkActorNoImage", page).prop("checked", false);
-            $("#chkActorActress", page).prop("checked", actressOnly);
             metaTubeActorShowView(page, "list");
             metaTubeActorLoad(page);
         }
@@ -1933,6 +2319,30 @@ define([], function () {
             $(".metaTubeAvatarModalHost").remove();
         }
 
+        function metaTubeAvatarUnderlyingUrl(url) {
+            try {
+                var u = new URL(url);
+                var inner = u.searchParams.get("url");
+                return inner || url;
+            } catch (e) {
+                return url;
+            }
+        }
+
+        function metaTubeAvatarCdnUrl(url) {
+            var m = String(url || "").match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/([^\s?#]+)/i);
+            if (!m) { return url; }
+            return "https://cdn.jsdelivr.net/gh/" + m[1] + "/" + m[2] + "@" + m[3] + "/" + m[4];
+        }
+
+        function metaTubeAvatarCdnProxyUrl(cdnUrl, label) {
+            var server = ($('#txtServer').first().val() || "").trim().replace(/\/+$/, "");
+            if (server && !/^https?:\/\//i.test(server)) { server = "http://" + server; }
+            if (!server || !cdnUrl) { return cdnUrl; }
+            return server + "/v1/images/primary/Gfriends/" + encodeURIComponent(label || "actor") +
+                "?url=" + encodeURIComponent(cdnUrl) + "&ratio=-1&pos=0.5&auto=True&quality=100";
+        }
+
         function metaTubeAvatarCollectMetaTubeImages(page, detail) {
             var names = [];
             var addName = function (value) {
@@ -1946,24 +2356,37 @@ define([], function () {
                 addName(mi.zhCn); addName(mi.jp); addName(mi.zhTw);
                 (mi.names || []).slice(0, 6).forEach(addName);
             }
-            var urls = [];
-            var chain = Promise.resolve();
-            names.slice(0, 6).forEach(function (candidate) {
-                chain = chain.then(function () {
-                    return metaTubeGenreRequest(page, "GET", "/v1/actors/search?q=" + encodeURIComponent(candidate)).then(function (list) {
-                        if (!Array.isArray(list)) { return; }
-                        list.forEach(function (entry) {
-                            (entry.images || []).forEach(function (url) {
-                                if (url && urls.indexOf(url) === -1) { urls.push(url); }
-                            });
-                        });
-                    }).catch(function () { });
-                });
+            var tasks = names.slice(0, 6).map(function (candidate) {
+                var timeout = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 12000); });
+                return Promise.race([
+                    metaTubeGenreRequest(page, "GET", "/v1/actors/search?q=" + encodeURIComponent(candidate)),
+                    timeout
+                ]).catch(function () { return null; });
             });
-            return chain.then(function () { return urls; });
+            var allowedNames = {};
+            names.slice(0, 6).forEach(function (n) {
+                allowedNames[String(n).replace(/\s+/g, '').toLowerCase()] = true;
+            });
+            return Promise.all(tasks).then(function (lists) {
+                var urls = [];
+                (lists || []).forEach(function (list) {
+                    if (!Array.isArray(list)) { return; }
+                    list.forEach(function (entry) {
+                        if (!entry) { return; }
+                        // 只收与演员候选名精确匹配的结果，避免宽松搜索混入其他演员的照片。
+                        var norm = String(entry.name || '').replace(/\s+/g, '').toLowerCase();
+                        if (norm && !allowedNames[norm]) { return; }
+                        (entry.images || []).forEach(function (url) {
+                            if (url && urls.indexOf(url) === -1) { urls.push(url); }
+                        });
+                    });
+                });
+                return urls;
+            });
         }
 
         function metaTubeActorOpenAvatarModal(page) {
+            var mainPage = page;
             var detail = MetaTubeActorState.detail;
             if (!detail) { return; }
             var personId = detail.id;
@@ -1983,81 +2406,160 @@ define([], function () {
                 '<div class="metaTubeAvatarModalBody"><div class="fieldDescription">正在加载头像候选…</div></div>' +
                 '</div></div>';
             $('body').append('<div class="MetaTubeConfigurationPage metaTubeAvatarModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '">' + modalHtml + '</div>');
-            page = $(".metaTubeAvatarModalHost")[0];
+            var host = $(".metaTubeAvatarModalHost").last();
+            page = host[0];
+            // GitHub raw 在部分网络不可达时，失败自动回退一次备用 URL（如 CDN 失效则退回 MetaTube 代理）
+            page.addEventListener("error", function (ev) {
+                var el = ev.target;
+                if (!el || el.tagName !== "IMG") { return; }
+                if (el.getAttribute("data-fb-done") === "1") { return; }
+                var fb = el.getAttribute("data-fallback");
+                if (fb && fb !== el.src) { el.setAttribute("data-fb-done", "1"); el.src = fb; }
+            }, true);
             var body = $(".metaTubeAvatarModalBody", page);
+
+            var renderItems = function (items) {
+                return '<div class="metaTubeAvatarGrid">' + items.map(function (item) {
+                    var dims = (item.width && item.height) ? (item.width + "x" + item.height) : "";
+                    return '<div class="metaTubeAvatarCandidate" data-url="' + metaTubeSmartEsc(item.url) +
+                        '" data-provider="' + metaTubeSmartEsc(item.provider || "") + '" title="点击设为头像">' +
+                        '<div class="metaTubeAvatarCandidateImg"><img loading="lazy" src="' + metaTubeSmartEsc(item.srcUrl || item.url) + '" data-fallback="' + metaTubeSmartEsc(item.fallbackUrl || "") + '" alt=""/></div>' +
+                        '<div class="metaTubeAvatarCandidateMeta"><div class="metaTubeAvatarCandidateName">' + metaTubeSmartEsc(name) + '</div>' +
+                        (dims ? '<div class="metaTubeAvatarCandidateDims">' + metaTubeSmartEsc(dims) + '</div>' : '') +
+                        '</div></div>';
+                }).join("") + '</div>';
+            };
+            var customRowHtml = '<div class="metaTubeAvatarCustomRow">' +
+                '<input type="text" class="metaTubeSmartInput metaTubeAvatarCustomUrl" placeholder="或填写图片地址 https://..."/>' +
+                '<button type="button" class="metaTubeSmartAction metaTubeAvatarCustomApply">应用</button>' +
+                '</div>';
+            var seen = {};
+            var renderedSections = [];
+            var flush = function () {
+                var html = renderedSections.map(function (s) {
+                    return '<div class="metaTubeAvatarSectionTitle" data-sec-key="' + metaTubeSmartEsc(s.title) + '">' + metaTubeSmartEsc(s.title) +
+                        '（' + s.items.length + '）</div>' + renderItems(s.items);
+                }).join("");
+                var custom = body.find('.metaTubeAvatarCustomUrl');
+                var prevVal = custom.length ? (custom.val() || "") : "";
+                body.html(html + customRowHtml);
+                if (prevVal) { body.find('.metaTubeAvatarCustomUrl').val(prevVal); }
+            };
+
+            // 远端 MetaTube 等来源立即渲染；若底层是 GitHub raw 图片则改用 jsDelivr CDN 显示与下载。
             var remoteReq = metaTubeEmbyGet("Items/" + encodeURIComponent(personId) + "/RemoteImages?Type=Primary&Limit=200&StartIndex=0")
                 .catch(function () { return null; });
-            var metaReq = metaTubeAvatarCollectMetaTubeImages(page, detail);
-            Promise.all([remoteReq, metaReq]).then(function (results) {
-                var remote = results[0];
+            remoteReq.then(function (remote) {
                 var remoteImages = (remote && remote.Images) || [];
-                var metaUrls = results[1] || [];
                 var groups = {};
-                var seen = {};
                 remoteImages.forEach(function (image) {
                     if (!image || !image.Url) { return; }
-                    if (seen[image.Url.toLowerCase()]) { return; }
-                    seen[image.Url.toLowerCase()] = true;
-                    var provider = image.ProviderName || "其他来源";
+                    var underlying = metaTubeAvatarUnderlyingUrl(image.Url);
+                    var key = underlying.toLowerCase();
+                    if (seen[key]) { return; }
+                    seen[key] = true;
+                    var isRaw = /^https?:\/\/raw\.githubusercontent\.com\//i.test(underlying);
+                    var cdnUrl = isRaw ? metaTubeAvatarCdnUrl(underlying) : "";
+                    var provider = /gfriends\/gfriends/i.test(underlying) ? "Gfriends" : (image.ProviderName || "其他来源");
                     if (!groups[provider]) { groups[provider] = []; }
-                    groups[provider].push({ url: image.Url, width: image.Width || 0, height: image.Height || 0, provider: provider });
+                    groups[provider].push({
+                        url: isRaw ? metaTubeAvatarCdnProxyUrl(cdnUrl, name) : image.Url,
+                        srcUrl: isRaw ? cdnUrl : image.Url,
+                        fallbackUrl: isRaw ? cdnUrl : image.Url,
+                        width: image.Width || 0,
+                        height: image.Height || 0,
+                        provider: provider
+                    });
                 });
+                Object.keys(groups).forEach(function (provider) {
+                    if (groups[provider].length) {
+                        renderedSections.push({ title: provider + " 头像", items: groups[provider] });
+                    }
+                });
+                flush();
+            });
+
+            // Gfriends / MetaTube 搜索补充来源异步补齐（去重后插入到自定义地址栏之前，不打断已有内容）。
+            var metaReq = metaTubeAvatarCollectMetaTubeImages(mainPage, detail).catch(function () { return []; });
+            Promise.all([remoteReq, metaReq]).then(function (results) {
+                var metaUrls = results[1] || [];
                 var extra = [];
                 metaUrls.forEach(function (url) {
-                    if (!url || seen[url.toLowerCase()]) { return; }
-                    seen[url.toLowerCase()] = true;
-                    extra.push({ url: url, width: 0, height: 0, provider: "Gfriends" });
+                    if (!url) { return; }
+                    var key = metaTubeAvatarUnderlyingUrl(url).toLowerCase();
+                    if (seen[key]) { return; }
+                    seen[key] = true;
+                    var cdn = metaTubeAvatarCdnUrl(url);
+                    extra.push({ url: metaTubeAvatarCdnProxyUrl(cdn, name), srcUrl: cdn, fallbackUrl: cdn, width: 0, height: 0, provider: "Gfriends" });
                 });
-                var sections = [];
-                Object.keys(groups).forEach(function (provider) {
-                    sections.push({ title: provider + " 头像", items: groups[provider] });
-                });
-                if (extra.length) { sections.push({ title: "Gfriends 头像", items: extra }); }
-
-                var renderItems = function (items) {
-                    return '<div class="metaTubeAvatarGrid">' + items.map(function (item) {
-                        var dims = (item.width && item.height) ? (item.width + "x" + item.height) : "";
-                        return '<div class="metaTubeAvatarCandidate" data-url="' + metaTubeSmartEsc(item.url) +
-                            '" data-provider="' + metaTubeSmartEsc(item.provider || "") + '" title="点击设为头像">' +
-                            '<div class="metaTubeAvatarCandidateImg"><img loading="lazy" src="' + metaTubeSmartEsc(item.url) + '" alt=""/></div>' +
-                            '<div class="metaTubeAvatarCandidateMeta"><div class="metaTubeAvatarCandidateName">' + metaTubeSmartEsc(name) + '</div>' +
-                            (dims ? '<div class="metaTubeAvatarCandidateDims">' + metaTubeSmartEsc(dims) + '</div>' : '') +
-                            '</div></div>';
-                    }).join("") + '</div>';
-                };
-
-                var html = "";
-                if (!sections.length) {
-                    html += '<div class="fieldDescription">没有找到头像候选，可以填写图片地址或本地上传。</div>';
-                } else {
-                    html += sections.map(function (section) {
-                        return '<div class="metaTubeAvatarSectionTitle">' + metaTubeSmartEsc(section.title) +
-                            '（' + section.items.length + '）</div>' + renderItems(section.items);
-                    }).join("");
+                if (!extra.length) { return; }
+                if (body.find('.metaTubeAvatarCustomUrl').length === 0) { flush(); }
+                // 已有 Gfriends 分组则直接并入其网格并更新计数，避免同名分组出现两次。
+                var existingTitle = body.find('.metaTubeAvatarSectionTitle').filter(function () {
+                    return $.trim($(this).text().split('（')[0]) === 'Gfriends 头像';
+                }).first();
+                if (existingTitle.length && existingTitle.next('.metaTubeAvatarGrid').length) {
+                    var existingGrid = existingTitle.next('.metaTubeAvatarGrid');
+                    var tmpGrid = $(renderItems(extra));
+                    existingGrid.append(tmpGrid.children());
+                    existingTitle.text('Gfriends 头像（' + existingGrid.children('.metaTubeAvatarCandidate').length + '）');
+                    return;
                 }
-                html += '<div class="metaTubeAvatarCustomRow">' +
-                    '<input type="text" class="metaTubeSmartInput metaTubeAvatarCustomUrl" placeholder="或填写图片地址 https://..."/>' +
-                    '<button type="button" class="metaTubeSmartAction metaTubeAvatarCustomApply">应用</button>' +
-                    '</div>';
-                body.html(html);
+                var extraHtml = '<div class="metaTubeAvatarSectionTitle">Gfriends 头像（' + extra.length + '）</div>' + renderItems(extra);
+                var customRow = body.find('.metaTubeAvatarCustomRow');
+                if (customRow.length) { customRow.before(extraHtml); } else { body.html(extraHtml + customRowHtml); }
             });
         }
 
-        function metaTubeActorApplyAvatarUrl(page, personId, name, url, provider) {
+        function metaTubeActorApplyAvatarUrl(page, personId, name, url, provider, fallbackUrl) {
             var token = "";
             try { token = ApiClient.accessToken ? ApiClient.accessToken() : ""; } catch (e) { }
+            var mainPage = $(".MetaTubeConfigurationPage").filter(function () {
+                return !$(this).hasClass('metaTubeAvatarModalHost') && getComputedStyle(this).display !== 'none';
+            }).last()[0] || page;
             var target = metaTubeEmbyUrl("Items/" + encodeURIComponent(personId) + "/RemoteImages/Download?Type=Primary&ImageUrl=" +
-                encodeURIComponent(url) + (provider ? "&ProviderName=" + encodeURIComponent(provider) : ""));
+                encodeURIComponent(url));
             $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">正在设置头像…</div>');
-            fetch(target, { method: "POST", headers: token ? { "X-Emby-Token": token } : {} }).then(function (response) {
-                if (!response.ok) { throw new Error("HTTP " + response.status); }
+
+            var finish = function () {
                 metaTubeAvatarCloseModal();
                 MetaTubeActorImageStamp = Date.now();
                 MetaTubeActorState.items = [];
-                metaTubeActorOpenDetail(page, personId, name);
-            }).catch(function (error) {
+                metaTubeActorOpenDetail(mainPage, personId, name);
+            };
+
+            // 首选服务端经 MetaTube 本地代理下载（内网可达，mime 标准）；失败则浏览器取图转 base64 上传到 Emby 图片接口兜底。
+            fetch(target, { method: "POST", headers: token ? { "X-Emby-Token": token } : {} }).then(function (response) {
+                if (response.ok) { finish(); return null; }
+                var firstErr = "HTTP " + response.status;
+                return fetch(fallbackUrl || url).then(function (r) {
+                    if (!r.ok) { throw new Error(firstErr + " / 图片下载 " + r.status); }
+                    return r.blob();
+                }).then(function (blob) {
+                    return new Promise(function (resolve, reject) {
+                        var reader = new FileReader();
+                        reader.onload = function () {
+                            var res = String(reader.result || "");
+                            var base64 = res.indexOf(",") >= 0 ? res.slice(res.indexOf(",") + 1) : res;
+                            var headers = { "Content-Type": blob.type || "image/jpeg" };
+                            if (token) { headers["X-Emby-Token"] = token; }
+                            fetch(metaTubeEmbyUrl("Items/" + encodeURIComponent(personId) + "/Images/Primary"), {
+                                method: "POST", headers: headers, body: base64
+                            }).then(function (up) {
+                                if (!up.ok) { reject(new Error("上传失败 HTTP " + up.status)); }
+                                else { resolve(true); }
+                            }).catch(reject);
+                        };
+                        reader.onerror = reject;
+                        reader.readAsDataURL(blob);
+                    });
+                }).then(function () { finish(); }).catch(function (err) {
+                    $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">设置头像失败：' +
+                        metaTubeSmartEsc(err && err.message ? err.message : String(err)) + '</div>');
+                });
+            }).catch(function (err) {
                 $(".metaTubeAvatarModalBody", page).html('<div class="fieldDescription">设置头像失败：' +
-                    metaTubeSmartEsc(error && error.message ? error.message : String(error)) + '</div>');
+                    metaTubeSmartEsc(err && err.message ? err.message : String(err)) + '</div>');
             });
         }
 
@@ -2123,7 +2625,7 @@ define([], function () {
             var detail = MetaTubeActorState.detail;
             if (!detail) { return; }
             var name = (detail.item && detail.item.Name) || detail.name || "";
-            metaTubeActorApplyAvatarUrl(page, detail.id, name, $(this).attr("data-url"), $(this).attr("data-provider"));
+            metaTubeActorApplyAvatarUrl(page, detail.id, name, $(this).attr("data-url"), $(this).attr("data-provider"), $(this).find('img').first().attr('src'));
         });
 
         $(document).on("click", ".metaTubeAvatarCustomApply", function () {
@@ -2232,16 +2734,6 @@ define([], function () {
         $(document).on("change", "#chkEnableActorWall", function () {
             metaTubeUpdateActorWallSortState($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
-        $(document).on("change", "#chkActorActress", function () {
-            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            var value = $(this).prop("checked");
-            MetaTubeActorState.actressOnly = value;
-            metaTubeActorSaveActressPref(value);
-            MetaTubeActorState.dup.scanned = false;
-            MetaTubeActorState.page = 0;
-            MetaTubeActorState.items = [];
-            metaTubeActorLoad(page);
-        });
 
         $(document).on("click", ".metaTubeActorFilm", function () {
             var id = $(this).attr('data-id');
@@ -2284,13 +2776,31 @@ define([], function () {
 
         $(document).on("click", "#btnDupRescan", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            metaTubeActorDupScan(page);
+            metaTubeActorDupScan(page, true);
         });
 
-        $(document).on("change", "#txtDupFilter", function () {
+        $(document).on("change", ".metaTubeDupKeep", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var groupEl = $(this).closest('.metaTubeDupGroup');
+            var groupKey = groupEl.attr('data-key');
+            var dup = MetaTubeActorState.dup;
+            if (!dup.selected) { dup.selected = {}; }
+            if (groupKey) { dup.selected[groupKey] = $(this).val(); }
+            groupEl.find('.metaTubeDupNamePill, .metaTubeDupCandidateChip').each(function () {
+                var chip = $(this);
+                chip.toggleClass('isSelected', chip.find('input.metaTubeDupKeep').prop('checked') === true);
+            });
+        });
+
+        $(document).on("input", "#txtDupFilter", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             MetaTubeActorState.dup.filter = $(this).val() || "";
             metaTubeActorDupRender(page);
+        });
+
+        $(document).on("click", ".metaTubeDupAvatarOpen", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            metaTubeActorOpenDetail(page, $(this).attr('data-id'), $(this).attr('data-name') || '');
         });
 
         $(document).on("click", ".metaTubeDupPersonLink", function () {
@@ -2307,17 +2817,42 @@ define([], function () {
             var groupEl = $(this).closest('.metaTubeDupGroup');
             var groupKey = groupEl.attr('data-key');
             var group = MetaTubeActorState.dup.groups.filter(function (g) { return g.key === groupKey; })[0];
-            if (!group) { return; }
-            var keepId = groupEl.find('.metaTubeDupKeep:checked').val();
-            var keepPerson = group.persons.filter(function (p) { return p.id === keepId; })[0];
-            var removePersons = group.persons.filter(function (p) { return p.id !== keepId; });
+            if (!group || group._merging) { return; }
+            var selected = groupEl.find('.metaTubeDupKeep:checked');
+            if (!selected.length) {
+                window.alert('请先选择一个保留演员或候选名称');
+                return;
+            }
+            var dup = MetaTubeActorState.dup;
+            var resultEl = groupEl.find('.metaTubeDupResult');
+            var candName = selected.hasClass('metaTubeDupCandidateRadio') ? (selected.attr('data-candidate-name') || '') : "";
+            if (candName) {
+                var keepShell = group.persons[0];
+                var others = group.persons.filter(function (p) { return p.id !== keepShell.id; });
+                var allNames = group.persons.map(function (p) { return p.name; }).join("、");
+                if (!window.confirm('将合并这 ' + group.persons.length + ' 位本地演员：' + allNames + '\n\n统一合并并改名为候选名：「' + candName + '」\n（以「' + keepShell.name + '」(ID ' + keepShell.id + ') 为保留条目并改名为「' + candName + '」，其余演员的作品关联转移后删除多余条目）\n以后新片刮削或旧片刷新出现这些旧名时，也会自动归为「' + candName + '」。\n\n确定执行？')) { return; }
+                group._merging = true;
+                dup.statusMessage = "";
+                resultEl.text("正在合并到「" + candName + "」…");
+                $(groupEl).find('button, input').prop('disabled', true);
+                metaTubeActorRunMergeBatch(page, keepShell, others, candName).then(function (summary) {
+                    metaTubeActorFinishMergeGroup(page, group, others.map(function (p) { return p.id; }), candName, summary);
+                });
+                return;
+            }
+            var keepId = selected.val();
+            var keepPerson = group.persons.filter(function (p) { return String(p.id) === String(keepId); })[0];
+            var removePersons = group.persons.filter(function (p) { return String(p.id) !== String(keepId); });
             if (!keepPerson || !removePersons.length) { return; }
             var names = removePersons.map(function (p) { return p.name; }).join("、");
-            if (!window.confirm('将「' + names + '」合并到「' + keepPerson.name + '」（保留 ID ' + keepId + '）？\n会把这些演员的影片关联转移到保留演员，并删除被合并的演员条目。')) { return; }
-            var resultEl = groupEl.find('.metaTubeDupResult');
-            MetaTubeActorState.dup.statusMessage = "";
+            if (!window.confirm('将「' + names + '」合并到「' + keepPerson.name + '」（保留 ID ' + keepId + '）？\n会把这些演员的影片关联转移到保留演员，并删除被合并的演员条目。\n同时会把这些旧名字记入别名映射，以后新片刮削或旧片刷新出现它们时也会自动归为「' + keepPerson.name + '」。')) { return; }
+            group._merging = true;
+            dup.statusMessage = "";
             resultEl.text("合并中…");
-            metaTubeActorMergeSeries(page, keepPerson, removePersons, resultEl);
+            $(groupEl).find('button, input').prop('disabled', true);
+            metaTubeActorRunMergeBatch(page, keepPerson, removePersons, null).then(function (summary) {
+                metaTubeActorFinishMergeGroup(page, group, removePersons.map(function (p) { return p.id; }), null, summary);
+            });
         });
 
         var MetaTubeExternalPlayers = [
@@ -2626,6 +3161,7 @@ define([], function () {
                 }
                 var scannedBtn = target.closest(".metaTubeScannedTabBtn");
                 if (scannedBtn) {
+                    if (Date.now() - (page.__mtTabDragEndAt || 0) < 350) { return; }
                     var chip = scannedBtn.closest(".metaTubeScannedTab");
                     var tabName = chip ? (chip.getAttribute("data-tab-name") || "") : "";
                     var tabKey = chip ? (chip.getAttribute("data-tab-key") || tabName) : "";
@@ -2706,6 +3242,7 @@ define([], function () {
                     }
                 }
             });
+            metaTubeBindLibraryTabLongPressSort(page);
             page.addEventListener("change", function (event) {
                 var target = event.target;
                 if (!target || !target.classList) {
@@ -2737,6 +3274,242 @@ define([], function () {
                     list[index].state = target.checked ? "on" : "off";
                     metaTubeSyncCustomInputs(page);
                 }
+            });
+        }
+
+        function metaTubeApplySavedTabOrder(page, libraryId, tabs) {
+            var scope = String(libraryId || "").trim().toLowerCase();
+            if (!scope) { return tabs.slice(); }
+            var all = Array.isArray(page.__mtLibraryTabOrder) ? page.__mtLibraryTabOrder : [];
+            var ordered = [];
+            all.forEach(function (raw) {
+                raw = String(raw || "").trim();
+                var sep = raw.lastIndexOf("|");
+                if (sep < 0) { return; }
+                if (raw.slice(0, sep).trim().toLowerCase() !== scope) { return; }
+                var name = raw.slice(sep + 1).trim();
+                if (name && ordered.indexOf(name) === -1) { ordered.push(name); }
+            });
+            if (!ordered.length) { return tabs.slice(); }
+            var result = tabs.filter(function (n) { return ordered.indexOf(n) !== -1; });
+            result.sort(function (a, b) { return ordered.indexOf(a) - ordered.indexOf(b); });
+            tabs.forEach(function (n) { if (result.indexOf(n) === -1) { result.push(n); } });
+            return result;
+        }
+
+        function metaTubeCommitLibraryGroupOrder(page, container, names) {
+            if (!container || !container.length && !container.children) { return; }
+            var firstChip = (container.querySelectorAll) ? container.querySelector(".metaTubeScannedTab") : container[0];
+            var libraryId = firstChip ? String(firstChip.getAttribute("data-library-id") || "").trim().toLowerCase() : "";
+            if (!libraryId || !names || !names.length) { return; }
+            var all = Array.isArray(page.__mtLibraryTabOrder) ? page.__mtLibraryTabOrder.slice() : [];
+            all = all.filter(function (entry) {
+                var raw = String(entry || "").trim();
+                var sep = raw.lastIndexOf("|");
+                if (sep < 0) { return true; }
+                return raw.slice(0, sep).trim().toLowerCase() !== libraryId;
+            });
+            names.forEach(function (name) { all.push(libraryId + "|" + name); });
+            page.__mtLibraryTabOrder = all;
+        }
+
+        function metaTubeBindLibraryTabLongPressSort(page) {
+            if (page.__mtLibraryTabDragBound) { return; }
+            var host = page.querySelector("#libraryTabsScanList");
+            if (!host) { return; }
+            page.__mtLibraryTabDragBound = true;
+
+            var LONG_PRESS_MS = 350;
+            var MOVE_TOLERANCE = 9;
+            var press = null;
+            var drag = null;
+
+            function clearDocListeners() {
+                document.removeEventListener("pointermove", onPointerMove, true);
+                document.removeEventListener("pointerup", onPointerUp, true);
+                document.removeEventListener("pointercancel", onPointerCancel, true);
+            }
+
+            function stopTouchPrevent() {
+                if (drag && drag.touchPrevent) {
+                    document.removeEventListener("touchmove", drag.touchPrevent, { passive: false });
+                    drag.touchPrevent = null;
+                }
+            }
+
+            function autoScrollStep() {
+                if (!drag) { return; }
+                var cRect = drag.container.getBoundingClientRect();
+                var x = drag.lastX;
+                if (drag.container.scrollWidth > drag.container.clientWidth + 2) {
+                    if (x < cRect.left + 48) { drag.container.scrollLeft -= 9; }
+                    else if (x > cRect.right - 48) { drag.container.scrollLeft += 9; }
+                }
+                drag.raf = requestAnimationFrame(autoScrollStep);
+            }
+
+            function beginDrag() {
+                if (!press) { return; }
+                var chip = press.chip;
+                var container = chip.closest(".metaTubeScannedTabs");
+                if (!container) { cleanupPress(); return; }
+                chip.classList.remove("isPressing");
+                var rect = chip.getBoundingClientRect();
+                var cs = getComputedStyle(chip);
+                var ghost = chip.cloneNode(true);
+                ghost.classList.remove("isPressing", "isDragSource");
+                ghost.className = "metaTubeScannedTab metaTubeDragGhost";
+                Object.assign(ghost.style, {
+                    position: "fixed",
+                    left: rect.left + "px",
+                    top: rect.top + "px",
+                    width: rect.width + "px",
+                    height: rect.height + "px",
+                    margin: "0",
+                    padding: cs.padding,
+                    fontSize: cs.fontSize,
+                    fontFamily: cs.fontFamily,
+                    lineHeight: cs.lineHeight,
+                    color: cs.color,
+                    background: cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : "#262930",
+                    borderColor: "#8c6ff0",
+                    boxShadow: "0 10px 26px rgba(0,0,0,0.42)",
+                    zIndex: "100000",
+                    pointerEvents: "none",
+                    opacity: "0.96",
+                    cursor: "grabbing"
+                });
+                document.body.appendChild(ghost);
+                chip.classList.add("isDragSource");
+                try { chip.setPointerCapture(press.pointerId); } catch (err) { }
+
+                drag = {
+                    chip: chip,
+                    container: container,
+                    ghost: ghost,
+                    offsetX: press.startX - rect.left,
+                    offsetY: press.startY - rect.top,
+                    lastX: press.lastX,
+                    lastY: press.lastY,
+                    raf: 0,
+                    touchPrevent: function (e) { if (drag) { e.preventDefault(); } }
+                };
+                document.addEventListener("touchmove", drag.touchPrevent, { passive: false });
+                drag.raf = requestAnimationFrame(autoScrollStep);
+                if (window.navigator && navigator.vibrate) {
+                    try { navigator.vibrate(12); } catch (err) { }
+                }
+            }
+
+            function cleanupPress() {
+                if (press) {
+                    clearTimeout(press.timer);
+                    press.chip.classList.remove("isPressing");
+                    press = null;
+                }
+            }
+
+            function moveDrag(e) {
+                if (!drag) { return; }
+                drag.lastX = e.clientX;
+                drag.lastY = e.clientY;
+                drag.ghost.style.left = (e.clientX - drag.offsetX) + "px";
+                drag.ghost.style.top = (e.clientY - drag.offsetY) + "px";
+                var chip = drag.chip;
+                var container = drag.container;
+                var siblings = Array.prototype.slice.call(container.children).filter(function (el) {
+                    return el !== chip && el.classList && el.classList.contains("metaTubeScannedTab");
+                });
+                var before = null;
+                for (var i = 0; i < siblings.length; i++) {
+                    var r = siblings[i].getBoundingClientRect();
+                    if (e.clientX < r.left + r.width / 2) { before = siblings[i]; break; }
+                }
+                var currentNext = chip.nextElementSibling;
+                if (before !== chip && before !== currentNext) {
+                    if (before === null) {
+                        if (container.lastElementChild !== chip) { container.appendChild(chip); }
+                    } else {
+                        container.insertBefore(chip, before);
+                    }
+                }
+            }
+
+            function endDrag(cancelled) {
+                cleanupPress();
+                clearDocListeners();
+                if (!drag) { return; }
+                var chip = drag.chip;
+                var container = drag.container;
+                if (drag.raf) { cancelAnimationFrame(drag.raf); }
+                stopTouchPrevent();
+                if (drag.ghost && drag.ghost.parentNode) { drag.ghost.parentNode.removeChild(drag.ghost); }
+                chip.classList.remove("isDragSource");
+                page.__mtTabDragEndAt = Date.now();
+                if (!cancelled) {
+                    var names = Array.prototype.map.call(
+                        container.querySelectorAll(".metaTubeScannedTab"),
+                        function (el) { return el.getAttribute("data-tab-name") || ""; }
+                    ).filter(Boolean);
+                    metaTubeCommitLibraryGroupOrder(page, container, names);
+                    try {
+                        if (window.Emby && typeof window.Emby.toast === "function") {
+                            window.Emby.toast("标签顺序已调整，点击页面底部保存后生效");
+                        }
+                    } catch (err) { }
+                }
+                drag = null;
+            }
+
+            function onPointerMove(e) {
+                if (drag) {
+                    if (e.cancelable) { e.preventDefault(); }
+                    moveDrag(e);
+                    return;
+                }
+                if (press && e.pointerId === press.pointerId) {
+                    press.lastX = e.clientX;
+                    press.lastY = e.clientY;
+                    var dx = e.clientX - press.startX;
+                    var dy = e.clientY - press.startY;
+                    if (dx * dx + dy * dy > MOVE_TOLERANCE * MOVE_TOLERANCE) {
+                        cleanupPress();
+                        clearDocListeners();
+                    }
+                }
+            }
+
+            function onPointerUp(e) {
+                if (drag) { endDrag(false); }
+                else { cleanupPress(); clearDocListeners(); }
+            }
+
+            function onPointerCancel(e) {
+                endDrag(true);
+            }
+
+            host.addEventListener("pointerdown", function (e) {
+                if (drag || press) { return; }
+                if (e.pointerType === "mouse" && e.button !== 0) { return; }
+                var target = e.target;
+                if (!target || !target.closest) { return; }
+                if (target.closest(".metaTubeScannedTabBtn")) { return; }
+                var chip = target.closest(".metaTubeScannedTab");
+                if (!chip || !host.contains(chip)) { return; }
+                press = {
+                    chip: chip,
+                    pointerId: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    lastX: e.clientX,
+                    lastY: e.clientY,
+                    timer: 0
+                };
+                chip.classList.add("isPressing");
+                press.timer = setTimeout(beginDrag, LONG_PRESS_MS);
+                document.addEventListener("pointermove", onPointerMove, true);
+                document.addEventListener("pointerup", onPointerUp, true);
+                document.addEventListener("pointercancel", onPointerCancel, true);
             });
         }
 
@@ -2772,7 +3545,7 @@ define([], function () {
                 groups.push({
                     id: String(library.id || "").toLowerCase(),
                     name: String(library.name || "未命名媒体库"),
-                    tabs: tabs
+                    tabs: metaTubeApplySavedTabOrder(page, String(library.id || "").toLowerCase(), tabs)
                 });
                 tabs.forEach(function (name) {
                     seen[name] = true;
@@ -2912,7 +3685,13 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDanmaku', metaTubeUserBool(userEnhance, config, 'EnableDanmaku', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
+                var genreModeVal = (userEnhance && (userEnhance.GenreTaxonomyMode === "r18" || userEnhance.GenreTaxonomyMode === "native"))
+                    ? userEnhance.GenreTaxonomyMode : "auto";
+                $('#selectGenreTaxonomyMode', page).val(genreModeVal);
                 metaTubeLoadCustomManager(page, config, userEnhance);
+                page.__mtLibraryTabOrder = (userEnhance && Array.isArray(userEnhance.LibraryTabOrder))
+                    ? userEnhance.LibraryTabOrder.slice()
+                    : [];
                 metaTubeLoadLibraryTabScan(page);
                 var actorWallSort = (userEnhance && userEnhance.ActorWallSort) ? userEnhance.ActorWallSort : "random";
                 if ($('#selectActorWallSort', page).length) {
@@ -3106,11 +3885,11 @@ define([], function () {
         }
 
         function metaTubeGenreRequest(page, method, path, body) {
-            var server = ($('#txtServer', page).val() || "").trim().replace(/\/+$/, "");
+            var server = ($('#txtServer', page).val() || $('#txtServer').first().val() || "").trim().replace(/\/+$/, "");
             if (server && !/^https?:\/\//i.test(server)) {
                 server = "http://" + server;
             }
-            var token = ($('#txtToken', page).val() || "").trim();
+            var token = ($('#txtToken', page).val() || $('#txtToken').first().val() || "").trim();
             if (!server || typeof fetch !== "function") {
                 return Promise.reject(new Error("未配置 MetaTube 服务端"));
             }
@@ -3589,10 +4368,12 @@ define([], function () {
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
+                    userSettings.GenreTaxonomyMode = $('#selectGenreTaxonomyMode', form).val() || "auto";
                     userSettings.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     userSettings.ExternalPlayerIconOnly = $('#chkExternalPlayerIconOnly', form).prop('checked');
                     userSettings.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
                     userSettings.HiddenLibraryTabs = Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : [];
+                    userSettings.LibraryTabOrder = Array.isArray(pageEl.__mtLibraryTabOrder) ? pageEl.__mtLibraryTabOrder : [];
                     if (form.querySelector('#externalPlayerList')) {
                         var allExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer')).map(function (el) { return el.value; });
                         var checkedExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer:checked')).map(function (el) { return el.value; });
