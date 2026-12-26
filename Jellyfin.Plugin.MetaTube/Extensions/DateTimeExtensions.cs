@@ -11,4 +11,14 @@ public static class DateTimeExtensions
     {
         return dateTime.GetValidDateTime()?.Year;
     }
+
+    public static DateTime? GetValidDateTime(this DateTime? dateTime)
+    {
+        return dateTime.HasValue && dateTime.Value.Year > 1 ? dateTime : null;
+    }
+
+    public static int? GetValidYear(this DateTime? dateTime)
+    {
+        return dateTime.GetValidDateTime()?.Year;
+    }
 }

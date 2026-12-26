@@ -2225,7 +2225,6 @@ public class ActorApiService : IService, IRequiresRequest
                 {
                     try
                     {
-                        Jellyfin.Plugin.MetaTube.ScheduledTasks.JavDbMetadataEventSuppressor.Suppress(item.Id, TimeSpan.FromSeconds(45));
                         item.Genres = target.ToArray();
                         libraryManager.UpdateItem(item, item, ItemUpdateType.MetadataEdit, null);
                         updated++;

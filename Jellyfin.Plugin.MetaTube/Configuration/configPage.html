@@ -593,6 +593,7 @@
         }.MetaTubeConfigurationPage .metaTubeProviderFilter[open] .metaTubeProviderFilterChevron {
             transform: rotate(225deg);
         }.MetaTubeConfigurationPage .metaTubeProviderFilterOptions {
+            --metaTubeProviderNameWidth: 22ch;
             border-top: 1px solid rgba(128, 128, 128, 0.35);
             max-height: 24em;
             overflow-y: auto;
@@ -614,6 +615,36 @@
         }.MetaTubeConfigurationPage .metaTubeProviderFilterOption.isLocked .emby-checkbox[disabled]:checked + .checkboxLabel::before,
         .MetaTubeConfigurationPage .metaTubeProviderFilterOption.isLocked .emby-checkbox[disabled]:checked + .checkboxLabel::after {
             opacity: 1 !important;
+        }.MetaTubeConfigurationPage .metaTubeProviderFilterOption.hasProviderNote {
+            gap: 0;
+            padding: 0 0.35em;
+        }.MetaTubeConfigurationPage .metaTubeProviderFilterOption.hasProviderNote > input {
+            align-self: center;
+        }.MetaTubeConfigurationPage .metaTubeProviderFilterOption .metaTubeProviderName {
+            box-sizing: border-box;
+            flex: 0 0 auto;
+            white-space: nowrap;
+            width: var(--metaTubeProviderNameWidth, 22ch);
+        }.MetaTubeConfigurationPage .metaTubeProviderFilterOption .metaTubeProviderDivider {
+            align-self: stretch;
+            background-color: rgba(128, 128, 128, 0.55);
+            flex: 0 0 1px;
+            width: 1px;
+        }.MetaTubeConfigurationPage .metaTubeProviderFilterOption .metaTubeProviderNote {
+            align-items: center;
+            align-self: stretch;
+            display: flex;
+            flex: 1 1 auto;
+            line-height: 1.45;
+            margin-left: 0.45em;
+            min-width: 0;
+            opacity: 0.76;
+            overflow-wrap: anywhere;
+            padding: 0.25em 0;
+            white-space: normal;
+        }.MetaTubeConfigurationPage .metaTubeProviderFilterOption .metaTubeProviderNote.isPlaceholder {
+            opacity: 0.45;
+        }
         }.MetaTubeConfigurationPage .metaTubeProviderSelectAll {
             border-bottom: 1px solid rgba(128, 128, 128, 0.3);
             margin-bottom: 0.25em;
@@ -1691,7 +1722,6 @@
         .MetaTubeConfigurationPage #txtOpenAiModel { max-width: 18em; }
         .MetaTubeConfigurationPage #txtNameTemplate,
         .MetaTubeConfigurationPage #txtTaglineTemplate { max-width: 40em; }
-        .MetaTubeConfigurationPage #txtJavDbBackupDomains,
         .MetaTubeConfigurationPage #txtMissAvBackupDomains { max-width: 36em; }
         .MetaTubeConfigurationPage #txtBaiduAppId,
         .MetaTubeConfigurationPage #txtBaiduAppKey { max-width: 28em; }
@@ -2132,88 +2162,6 @@
                     </div>
                 </div>
 
-                <!--
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">JAVDB</h2>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableBasicMetadataOnly" is="emby-checkbox" name="chkEnableBasicMetadataOnly" type="checkbox"/>
-                            <span>只从JAVDB获取其它元数据(建议保持关闭)</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">未勾选时从来源站点获取全部可用元数据；勾选后不再从来源站点获取“其它元数据”，只会从JAVDB获取。JAVDB中的流派、标签等信息更规整。</div>
-                    </div>
-
-                    <details class="metaTubeMetadataDropdown" id="javDbReplacementFilter">
-                        <summary>
-                            <span class="metaTubeProviderFilterSummaryText">
-                                <span class="inputLabel inputLabelUnfocused">其它元数据：</span>
-                                <span id="javDbReplacementFilterSummary">未选择其他元数据</span>
-                            </span>
-                            <span class="metaTubeProviderFilterCount" id="javDbReplacementFilterCount">已选择 0 个</span>
-                            <span class="metaTubeProviderFilterChevron" aria-hidden="true"></span>
-                        </summary>
-                        <div class="metaTubeProviderFilterOptions metaTubeMetadataDropdownOptions" id="javDbReplacementFilterOptions" role="group" aria-label="其它元数据"></div>
-                    </details>
-                    <div class="fieldDescription">其它元数据可自由选择，删除后可重新全量补全；“流派”由「标签」页的流派来源开关控制。</div>
-
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="chkEnableJavDbMetadataEventQueue" is="emby-checkbox" name="chkEnableJavDbMetadataEventQueue" type="checkbox"/>
-                            <span>入库时从JAVDB补充其它元数据</span>
-                        </label>
-                        <div class="fieldDescription checkboxFieldDescription">新入库影片自动补充所选元数据。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbAuthorization">JAVDB Authorization：</label>
-                        <input id="txtJavDbAuthorization" is="emby-input" name="txtJavDbAuthorization" type="text" spellcheck="false" autocomplete="off"/>
-                        <div class="fieldDescription">填写 JAVDB Authorization，例如 Authorization:eyxxxx。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbBackupDomains">JAVDB 备用域名：</label>
-                        <input id="txtJavDbBackupDomains" is="emby-input" name="txtJavDbBackupDomains" type="text"/>
-                        <div class="fieldDescription">多个域名用英文逗号分隔，按顺序轮询；主站仅用于登录兜底。</div>
-                    </div>
-
-                    <div class="inputContainer" style="display: none;">
-                        <label class="inputLabel inputLabelUnfocused" for="txtMissAvBackupDomains">MissAV 备用域名：</label>
-                        <input id="txtMissAvBackupDomains" is="emby-input" name="txtMissAvBackupDomains" type="text"/>
-                        <div class="fieldDescription">主域名不可用时按顺序尝试。多个域名使用英文逗号分隔。</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 成功记录：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataSuccessCount">0</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 失败记录：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataFailureCount">0</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 上次运行：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataLastRun">尚未运行</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused">JAVDB 上次模式：</label>
-                        <div class="fieldDescription" id="txtJavDbMetadataLastMode">尚未运行</div>
-                    </div>
-
-                    <div class="fieldDescription">事件队列自动处理新入库；JAVDB 请求间隔至少 10 秒，其他刮削源不受影响。</div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="txtJavDbMetadataFailureTasks">JAVDB 失败任务：</label>
-                        <textarea class="emby-input" id="txtJavDbMetadataFailureTasks" is="emby-input" name="txtJavDbMetadataFailureTasks" rows="12" spellcheck="false"></textarea>
-                        <div class="fieldDescription">
-                            每行一个番号，可手动新增。支持“原番号=实际番号”；删除该行视为完成，成功后会从列表移除。
-                        </div>
-                    </div>
-                </div>
-                -->
 
 
                 <div class="verticalSection">
@@ -2622,7 +2570,6 @@
             "SOD",
             "FALENO",
             "DAHLIA",
-            "AV-LEAGUE",
             "Pcolle",
             "AVE",
             "Caribbeancom",
@@ -2641,14 +2588,13 @@
             "HeyDouga",
             "Gcolle",
             "FC2",
-            "FC2PPVDB",
-            "fc2hub",
+            "FC2CMADB",
+            "FC2DB",
+            "FC2HUB",
             "Fantia",
             "FantiaPost",
-            "MadouQu",
             "7MMTV",
             "MissAV",
-            "JavVerse",
             "JavLibrary",
             "JavBus",
             "JAVFREE",
@@ -2657,21 +2603,167 @@
             "AVSOX",
             "AVFan",
             "Manko",
-            "ThePornDBScene",
-            "ThePornDBMovie"
+            "JavTen",
+            "Jav321",
+            "JavArchive",
+            "Airav",
+            "FreeJavBT",
+            "XChina",
+            "HBOX",
+            "Madou",
+            "MadouQu"
         ];
 
-        var MetaTubeJavDbReplacementOptions = [
-            { value: "tags", label: "标签（系列）", configKey: "ReplaceJavDbTags" },
-            { value: "studios", label: "工作室（厂牌、发行商）", configKey: "ReplaceJavDbStudios" },
-            { value: "rating", label: "评分", configKey: "ReplaceJavDbRating" }
-        ];
+
+        // 仅界面显示名映射，checkbox 的 value 与后端 ProviderId 仍保持原名（如 FC2HUB），避免破坏历史绑定与筛选配置
+        var MetaTubeMovieProviderDisplayNames = {
+            "FC2HUB": "FC2HUB(伪)"
+        };
+
+        var MetaTubeMovieProviderNotes = {
+            "AVBASE": "综合有码资料库，汇总了多家厂牌的作品数据。",
+            "FANZA": "主流有码平台（DMM/FANZA），数据源最稳定，建议作为主力首选。",
+            "DUGA": "老牌综合有码商城，早期及冷门厂牌收录较全，部分老片缺少简介或演员信息，查询较慢。",
+            "MGS": "综合有码商城，素人及各大厂牌的收录量都比较充足。",
+            "Getchu": "同人游戏与独立视频商城，仅支持按商品 ID 检索，不含演员信息。",
+            "SOD": "以 SOD 官方目录为基础，缺失字段可结合 FANZA 补充。",
+            "FALENO": "FALENO 官方直营站，字段较精简，不含流派标签。",
+            "DAHLIA": "FALENO 旗下 DAHLIA 厂牌直营站，同样缺少流派标签。",
+            "Pcolle": "原创素人投稿贩卖站，仅支持按商品 ID 检索，不含演员信息。",
+            "AVE": "海外英文站点，标题为英文且日期采用美式格式，无流派标签；人机验证即使用 FlareSolverr 也难以绕过，响应慢且易卡顿，仅作兜底备选。",
+            "Caribbeancom": "加勒比官方无码片商源。",
+            "CaribbeancomPR": "加勒比高级无码片库源。",
+            "10musume": "天然素人系无码片商源。",
+            "1Pondo": "一本道官方无码片商源。",
+            "HEYZO": "HEYZO 官方无码片商源，详情页须经由 FlareSolverr 获取，整体响应较慢。",
+            "TOKYO-HOT": "東京熱（东热），老牌无码步兵片商源。",
+            "H0930": "熟女向无码片商源（H0930），仅支持按编号检索；简介不完整，流派标签较少。",
+            "C0930": "人妻熟女向无码片商源（C0930），仅支持按编号检索，无完整简介。",
+            "H4610": "素人系无码片商源（H4610），仅支持按编号检索；简介不完整，流派标签几乎没有。",
+            "KIN8": "素人无码片商源（金8天国），仅支持纯数字编号检索。",
+            "PACOPACOMAMA": "熟女人妻向无码片商源（パコパコママ）。",
+            "MURAMURA": "素人系无码片商源（ムラムラ系）。",
+            "MYWIFE": "人妻熟女向站点，仅支持纯数字编号检索；无流派标签，通常也不提供发售日期。",
+            "HeyDouga": "素人投稿类无码站，仅支持按编号检索，部分条目缺少演员信息。",
+            "Gcolle": "同人摄影与素人作品贩卖站，仅支持纯数字 ID 检索；无演员与简介字段，流派极少，且通常未标注发售日期。",
+            "FC2": "FC2 官方个人投稿平台，未登录访问详情页会强制跳转，无法抓取简介、演员及流派信息，日常建议改用 FC2DB 或 FC2CMADB。",
+            "FC2CMADB": "FC2 作品资料库，不含剧情简介，素人条目也常缺失演员名。",
+            "FC2DB": "FC2 作品资料库，首次通过年龄验证需借助 FlareSolverr；无剧情简介，素人条目常缺演员信息，查询较慢。",
+            "FC2HUB": "收录 FC2 编号的博客站，标题为英文机翻，日期取自网页发布时间（与实际发售日有偏差）；需配合 FlareSolverr 使用，缺简介、演员及流派信息，响应较慢。",
+            "Fantia": "同人创作者作品页，仅支持按商品 ID 检索，不含演员信息。",
+            "FantiaPost": "Fantia 帖子页，仅支持按帖子 ID（非商品 ID）检索；演员栏填入的是创作者名，无真实演员信息。",
+            "7MMTV": "综合有码收录站，部分作品缺少简介。",
+            "MissAV": "综合流媒体收录站，涵盖较多流出及无码内容；触发 Cloudflare 时需配合 FlareSolverr 使用，响应偏慢。",
+            "JavLibrary": "老牌有码资料库，早期作品收录较全；详情页需用 FlareSolverr 绕过 Cloudflare，无简介字段，查询偏慢。",
+            "JavBus": "老牌综合有码资料库，仅缺失简介字段。",
+            "JAVFREE": "有码番号收录站。",
+            "123AV": "有码在线收录站，不含简介信息。",
+            "AVMOO": "综合有码收录站，详情页须经 FlareSolverr 绕过 Cloudflare 方可访问；无简介，流派较少，响应较慢。",
+            "AVSOX": "与 AVMOO 同模板的综合收录站，详情页需经 FlareSolverr 获取；无简介，流派极少，响应较慢。",
+            "AVFan": "综合有码资料站。",
+            "Manko": "无码在线收录站，遇 Cloudflare 拦截时可用 FlareSolverr 兜底；简介不全，流派偏少，响应较慢。",
+            "JavTen": "原FC2HUB（javten.com），主要收录 FC2-PPV 个人作品；仅支持 FC2 数字编号精确查询，详情页须经 FlareSolverr 获取；不含演员信息，访问较慢。",
+            "Jav321": "日系有码资料索引站，仅支持准确番号检索（含无分隔符写法），不支持关键词或演员搜索；不收录 FC2 作品，部分新作缺少简介或流派标签。",
+            "JavArchive": "英文综合有码资料站，收录基础影片资料；源站搜索较宽泛需按番号精确筛选；部分早期作品未标注发售日期。",
+            "Airav": "中日文混排的综合有码收录站，支持番号或关键词检索；详情页须经 FlareSolverr 过 Cloudflare 获取；部分标签偏口语化。",
+            "FreeJavBT": "繁体中文番号收录站，支持番号或详情链接精确查询；不含剧情简介，部分 FC2 条目封面等信息不全，偶发 Cloudflare 拦截时需 FlareSolverr 兜底。",
+            "XChina": "小黄书（xchina.co）的 JAV 视频专区，仅收录其已入库作品；源站常需 FlareSolverr 过 Cloudflare 才能访问；不含剧情简介，部分条目缺少可靠发售日期，响应较慢。",
+            "HBOX": "日本综合付费影片商城（hbox.jp），条目用站内数字编号而非标准 JAV 番号；支持站内编号或标题关键词检索；不含剧情简介与演员信息。",
+            "Madou": "麻豆社国产中文原创视频站（madou.club，与 MadouQu 不同站），支持标题关键词检索；不含剧情简介、发售日期与演员信息。",
+            "MadouQu": "中文原创国产片资料站（madouqu.com，与 Madou 不同站），支持编号或关键词检索；源站目前受 Cloudflare 520 故障影响，暂时无法正常返回数据。"
+        };
+
+        function getMovieProviderNote(provider) {
+            if (!provider) {
+                return "";
+            }
+            if (Object.prototype.hasOwnProperty.call(MetaTubeMovieProviderNotes, provider)) {
+                return MetaTubeMovieProviderNotes[provider];
+            }
+            var lower = provider.toLowerCase();
+            for (var key in MetaTubeMovieProviderNotes) {
+                if (Object.prototype.hasOwnProperty.call(MetaTubeMovieProviderNotes, key) &&
+                    key.toLowerCase() === lower) {
+                    return MetaTubeMovieProviderNotes[key];
+                }
+            }
+            return "";
+        }
+
+        function updateMovieProviderNameColumnWidth(container) {
+            if (!container || !container.style || !window.getComputedStyle) {
+                return;
+            }
+            var names = container.querySelectorAll(".metaTubeProviderName");
+            if (!names.length) {
+                return;
+            }
+            var target = null;
+            for (var i = 0; i < names.length; i++) {
+                if (names[i].textContent === "PACOPACOMAMA") {
+                    target = names[i];
+                    break;
+                }
+            }
+            if (!target) {
+                target = names[0];
+            }
+            try {
+                // Measure with natural width first; the fixed column width
+                // would otherwise shrink the text node and skew the range.
+                var previousWidth = target.style.width;
+                target.style.width = "auto";
+                var rect = target.getBoundingClientRect();
+                if (!rect.width) {
+                    target.style.width = previousWidth;
+                    return;
+                }
+                var textNode = null;
+                for (var j = 0; j < target.childNodes.length; j++) {
+                    if (target.childNodes[j].nodeType === 3 &&
+                        target.childNodes[j].textContent.trim()) {
+                        textNode = target.childNodes[j];
+                        break;
+                    }
+                }
+                var textRight = 0;
+                if (textNode && document.createRange) {
+                    var range = document.createRange();
+                    range.selectNodeContents(textNode);
+                    textRight = range.getBoundingClientRect().right - rect.left;
+                } else {
+                    textRight = target.scrollWidth;
+                }
+                var style = window.getComputedStyle(target);
+                var canvas = document.createElement("canvas");
+                var context = canvas.getContext && canvas.getContext("2d");
+                var extra = 0;
+                if (context) {
+                    context.font = (style.fontStyle || "normal") + " " +
+                        (style.fontWeight || "normal") + " " +
+                        (style.fontSize || "13px") + " " +
+                        (style.fontFamily || "sans-serif");
+                    extra = context.measureText("00").width;
+                }
+                if (extra <= 0) {
+                    extra = parseFloat(style.fontSize || "13") * 1.2;
+                }
+                target.style.width = previousWidth;
+                // Divider boundary: right edge of PACOPACOMAMA plus two characters.
+                var width = Math.ceil(textRight + extra);
+                if (width > 0) {
+                    container.style.setProperty("--metaTubeProviderNameWidth", width + "px");
+                }
+            } catch (error) {
+                // Keep the CSS fallback width (22ch).
+            }
+        }
 
         function splitMovieProviderFilter(value) {
             var providers = [];
             (value || "").split(",").forEach(function (provider) {
                 provider = provider.trim();
-                if (provider && provider.toLowerCase() !== "javdb" && !providers.some(function (item) {
+                if (provider && !providers.some(function (item) {
                     return item.toLowerCase() === provider.toLowerCase();
                 })) {
                     providers.push(provider);
@@ -2738,14 +2830,9 @@
             }
         }
 
-        function normalizeJavDbAuthorization(value) {
-            value = (value || "").trim();
-            return value.toLowerCase().indexOf("authorization:") === 0 ? value : "";
-        }
-
         function addMovieProviderOption(container, provider) {
             var label = document.createElement("label");
-            label.className = "metaTubeProviderFilterOption emby-checkbox-label";
+            label.className = "metaTubeProviderFilterOption hasProviderNote emby-checkbox-label";
 
             var input = document.createElement("input", { is: "emby-checkbox" });
             input.type = "checkbox";
@@ -2753,27 +2840,27 @@
             input.value = provider;
 
             var text = document.createElement("span");
-            text.textContent = provider;
+            text.className = "metaTubeProviderName";
+            text.textContent = MetaTubeMovieProviderDisplayNames[provider] || provider;
+
+            var divider = document.createElement("div");
+            divider.className = "metaTubeProviderDivider";
+            divider.setAttribute("aria-hidden", "true");
+
+            var note = document.createElement("span");
+            note.className = "metaTubeProviderNote";
+            var noteText = getMovieProviderNote(provider);
+            note.textContent = noteText || "暂无备注";
+            if (noteText) {
+                note.title = noteText;
+            } else {
+                note.classList.add("isPlaceholder");
+            }
 
             label.appendChild(input);
             label.appendChild(text);
-            container.appendChild(label);
-        }
-
-        function addJavDbReplacementOption(container, option) {
-            var label = document.createElement("label");
-            label.className = "metaTubeProviderFilterOption emby-checkbox-label";
-
-            var input = document.createElement("input", { is: "emby-checkbox" });
-            input.type = "checkbox";
-            input.className = "metaTubeJavDbReplacementOption";
-            input.value = option.value;
-
-            var text = document.createElement("span");
-            text.textContent = option.label;
-
-            label.appendChild(input);
-            label.appendChild(text);
+            label.appendChild(divider);
+            label.appendChild(note);
             container.appendChild(label);
         }
 
@@ -2802,7 +2889,7 @@
             var ordered = [];
             var add = function (provider) {
                 provider = (provider || "").trim();
-                if (provider && provider.toLowerCase() !== "javdb" &&
+                if (provider &&
                     !ordered.some(function (item) { return item.toLowerCase() === provider.toLowerCase(); })) {
                     ordered.push(provider);
                 }
@@ -2867,12 +2954,6 @@
 
         function getSelectedMovieProviders() {
             return $('.metaTubeMovieProviderFilterOption:checked').map(function () {
-                return this.value;
-            }).get();
-        }
-
-        function getSelectedJavDbReplacementFields() {
-            return $('.metaTubeJavDbReplacementOption:checked').map(function () {
                 return this.value;
             }).get();
         }
@@ -2944,7 +3025,6 @@
             var addProvider = function (provider) {
                 provider = (provider || "").trim();
                 if (provider &&
-                    provider.toLowerCase() !== "javdb" &&
                     !orderedProviders.some(function (item) {
                     return item.toLowerCase() === provider.toLowerCase();
                 })) {
@@ -2992,106 +3072,19 @@
                 });
 
             updateMovieProviderFilterState();
-        }
-
-        function updateJavDbReplacementFilterState() {
-            var selected = getSelectedJavDbReplacementFields();
-            var selectedLabels = MetaTubeJavDbReplacementOptions
-                .filter(function (option) {
-                    return selected.indexOf(option.value) !== -1;
-                })
-                .map(function (option) {
-                    return option.label;
+            updateMovieProviderNameColumnWidth(options[0]);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(function () {
+                    updateMovieProviderNameColumnWidth(options[0]);
                 });
-            var total = $('.metaTubeJavDbReplacementOption').length;
-            var selectAll = $('#chkJavDbReplacementSelectAll');
-
-            $('#javDbReplacementFilterSummary').text(
-                selectedLabels.length ? selectedLabels.join("、") : "未选择其他元数据");
-            $('#javDbReplacementFilterCount').text("已选择 " + selected.length + " 个");
-            var partial = selected.length > 0 && selected.length < total;
-            selectAll.prop("checked", total > 0 && selected.length === total);
-            selectAll.prop("indeterminate", partial);
-            updateProviderSelectAllVisual(selectAll[0], partial);
-        }
-
-        function renderJavDbReplacementFilter(config) {
-            config = config || {};
-            var options = $('#javDbReplacementFilterOptions');
-            if (!options.length) {
-                return;
             }
-            var selectedOptions = MetaTubeJavDbReplacementOptions.filter(function (option) {
-                return config[option.configKey] === true;
-            });
-
-            options.empty();
-
-            var selectAllLabel = document.createElement("label");
-            selectAllLabel.className =
-                "metaTubeProviderFilterOption metaTubeProviderSelectAll emby-checkbox-label";
-
-            var selectAll = document.createElement("input", { is: "emby-checkbox" });
-            selectAll.id = "chkJavDbReplacementSelectAll";
-            selectAll.type = "checkbox";
-            selectAllLabel.appendChild(selectAll);
-
-            var selectAllText = document.createElement("span");
-            selectAllText.className = "metaTubeSelectAllText";
-            selectAllText.textContent = "全选";
-            selectAllLabel.appendChild(selectAllText);
-            options[0].appendChild(selectAllLabel);
-
-            MetaTubeJavDbReplacementOptions.forEach(function (option) {
-                addJavDbReplacementOption(options[0], option);
-            });
-
-            var clearButton = document.createElement("button");
-            clearButton.id = "javDbReplacementFilterClear";
-            clearButton.className = "metaTubeMetadataDropdownClear";
-            clearButton.type = "button";
-            clearButton.textContent = "不选择";
-            options[0].appendChild(clearButton);
-
-            selectedOptions.forEach(function (selectedOption) {
-                $('.metaTubeJavDbReplacementOption').filter(function () {
-                    return this.value === selectedOption.value;
-                }).prop("checked", true);
-            });
-
-            options.off(".metaTubeJavDbReplacementFilter")
-                .on("change.metaTubeJavDbReplacementFilter", ".metaTubeJavDbReplacementOption",
-                    function () {
-                        updateJavDbReplacementFilterState();
-                    });
-            $('#chkJavDbReplacementSelectAll').off(".metaTubeJavDbReplacementFilter")
-                .on("change.metaTubeJavDbReplacementFilter", function () {
-                    $('.metaTubeJavDbReplacementOption').prop("checked", this.checked);
-                    updateJavDbReplacementFilterState();
+            $('#movieProviderFilter').off('toggle.metaTubeProviderNotes')
+                .on('toggle.metaTubeProviderNotes', function () {
+                    if (this.open) {
+                        updateMovieProviderNameColumnWidth(options[0]);
+                    }
                 });
-            $('#javDbReplacementFilterClear').off(".metaTubeJavDbReplacementFilter")
-                .on("click.metaTubeJavDbReplacementFilter", function () {
-                    $('.metaTubeJavDbReplacementOption').prop("checked", false);
-                    updateJavDbReplacementFilterState();
-                });
-
-            updateJavDbReplacementFilterState();
         }
-
-        $(document).off(".metaTubeJavDbReplacementFilter")
-            .on("click.metaTubeJavDbReplacementFilter", function (event) {
-                var filter = document.getElementById("javDbReplacementFilter");
-                if (filter && filter.open && !filter.contains(event.target)) {
-                    filter.open = false;
-                }
-            })
-            .on("keydown.metaTubeJavDbReplacementFilter", function (event) {
-                var filter = document.getElementById("javDbReplacementFilter");
-                if (filter && filter.open && event.key === "Escape") {
-                    filter.open = false;
-                    filter.querySelector("summary").focus();
-                }
-            });
 
         $(document).on('change', '#chkTranslateTitle, #chkTranslateSummary', function () {
             $('.selectTranslationModeEnabled').css('display', 'inherit');
@@ -6555,20 +6548,10 @@
                 metaTubeUpdateActorWallSortState(page);
                 metaTubeUpdateEnhanceConditionalStates(page);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
-                metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
                 $('#chkGenreFollowDefault', page).prop({ checked: true, disabled: true });
                 updateGenreMergeProviderState();
                 metaTubeApplyThemeAttr(page);
-                
-                renderJavDbReplacementFilter(config);
-                $('#txtJavDbMetadataSuccessCount', page).text(config.JavDbMetadataSuccessCount);
-                $('#txtJavDbMetadataFailureCount', page).text(config.JavDbMetadataFailureCount);
-                $('#txtJavDbMetadataFailureTasks', page)
-                    .val(config.JavDbMetadataFailureTaskText || '')
-                    .attr('data-initial-value', config.JavDbMetadataFailureTaskText || '');
-                $('#txtJavDbMetadataLastRun', page).text(config.JavDbMetadataLastRun);
-                $('#txtJavDbMetadataLastMode', page).text(config.JavDbMetadataLastMode);
                 page.querySelector('#chkEnableBadges').checked = config.EnableBadges;
                 $('#txtBadgeUrl', page).val(config.BadgeUrl).change();
                 (function () {
@@ -6613,9 +6596,6 @@
                 });
                 metaTubeSetChecked(page, '#chkEnableLibraryProviderFilter', config.EnableLibraryProviderFilter);
                 $('#txtLibraryProviderFilterRules', page).val(config.LibraryProviderFilterRules).change();
-                metaTubeSetChecked(page, '#chkEnableJavDbMetadataEventQueue', config.EnableJavDbMetadataEventQueue);
-                $('#txtJavDbBackupDomains', page).val(config.JavDbBackupDomains).change();
-                $('#txtJavDbAuthorization', page).val(normalizeJavDbAuthorization(config.JavDbAuthorization)).change();
                 page.querySelector('#chkEnableTemplate').checked = config.EnableTemplate;
                 $('#txtNameTemplate', page).val(config.NameTemplate).change();
                 $('#txtTaglineTemplate', page).val(config.TaglineTemplate).change();
@@ -7376,23 +7356,8 @@
                 if ($('#chkEnableCollections', form).length) {
                     config.EnableCollections = $('#chkEnableCollections', form).prop('checked');
                 }
-                if ($('#chkEnableBasicMetadataOnly', form).length) {
-                    config.EnableBasicMetadataOnly = $('#chkEnableBasicMetadataOnly', form).prop('checked');
-                }
-                var selectedJavDbReplacementFields = getSelectedJavDbReplacementFields();
-                config.UseTaxonomyGenres = true;
-                config.ReplaceJavDbGenres = false;
                 config.GenreMergeProviders = getSelectedGenreMergeProviders().join(",");
                 config.GenreFollowDefault = true;
-                config.ReplaceJavDbTags = selectedJavDbReplacementFields.indexOf("tags") !== -1;
-                config.ReplaceJavDbStudios = selectedJavDbReplacementFields.indexOf("studios") !== -1;
-                config.ReplaceJavDbRating = selectedJavDbReplacementFields.indexOf("rating") !== -1;
-                var failureTaskEditor = $('#txtJavDbMetadataFailureTasks', form);
-                var failureTaskText = failureTaskEditor.val() || '';
-                var initialFailureTaskText = failureTaskEditor.attr('data-initial-value') || '';
-                config.JavDbMetadataFailureEditor = failureTaskText;
-                config.JavDbMetadataFailureEditorDirty =
-                    config.JavDbMetadataFailureEditorDirty || failureTaskText !== initialFailureTaskText;
                 config.EnableBadges = $('#chkEnableBadges', form).prop('checked');
                 config.BadgeUrl = $('#txtBadgeUrl', form).val();
                 config.PrimaryImageRatio = $('#txtPrimaryImageRatio', form).val();
@@ -7401,17 +7366,6 @@
                 config.RawMovieProviderFilter = getSelectedMovieProviders().join(",");
                 config.EnableLibraryProviderFilter = (($('#txtLibraryProviderFilterRules', form).val() || '').trim().length > 0);
                 config.LibraryProviderFilterRules = $('#txtLibraryProviderFilterRules', form).val();
-                if ($('#chkEnableJavDbMetadataEventQueue', form).length) {
-                    config.EnableJavDbMetadataEventQueue = $('#chkEnableJavDbMetadataEventQueue', form).prop('checked');
-                }
-                config.JavDbApiUrl = 'https://jdforrepam.com/api';
-                config.JavDbPrimaryDomain = 'https://javdb.com/';
-                if ($('#txtJavDbBackupDomains', form).length) {
-                    config.JavDbBackupDomains = $('#txtJavDbBackupDomains', form).val();
-                }
-                if ($('#txtJavDbAuthorization', form).length) {
-                    config.JavDbAuthorization = normalizeJavDbAuthorization($('#txtJavDbAuthorization', form).val());
-                }
                 config.EnableTemplate = $('#chkEnableTemplate', form).prop('checked');
                 config.NameTemplate = $('#txtNameTemplate', form).val();
                 config.TaglineTemplate = $('#txtTaglineTemplate', form).val();

@@ -36,9 +36,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
-        JavDbMetadataStatePath = Path.Combine(
-            applicationPaths.PluginConfigurationsPath,
-            ScheduledTasks.JavDbMetadataStateStore.StateFileName);
         MigrateLegacyJsonConfiguration(applicationPaths);
 
         var logger = logManager.CreateLogger<Plugin>();
@@ -112,9 +109,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
-        JavDbMetadataStatePath = Path.Combine(
-            applicationPaths.PluginConfigurationsPath,
-            ScheduledTasks.JavDbMetadataStateStore.StateFileName);
 
         SmartCollectionEngine.Initialize(libraryManager, collectionManager, userManager, userDataManager,
             applicationPaths.DataPath, message => logger.LogInformation("{Message}", message));
@@ -210,8 +204,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 #endif
 
     public static Plugin Instance { get; private set; }
-
-    public string JavDbMetadataStatePath { get; }
 
     public IEnumerable<PluginPageInfo> GetPages()
     {

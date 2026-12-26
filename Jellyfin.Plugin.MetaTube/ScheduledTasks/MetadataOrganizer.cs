@@ -116,7 +116,6 @@ internal static class MetadataOrganizer
         try
         {
             item.Genres = orderedGenres.ToArray();
-            JavDbMetadataEventSuppressor.Suppress(item.Id, TimeSpan.FromSeconds(45));
 
 #if __EMBY__
             libraryManager.UpdateItem(item, item, ItemUpdateType.MetadataEdit, null);
@@ -194,9 +193,6 @@ internal static class MetadataOrganizer
         var pid = item.GetPid(Plugin.ProviderId);
         if (string.IsNullOrWhiteSpace(pid.Id) || string.IsNullOrWhiteSpace(pid.Provider))
             return;
-        if (PluginConfiguration.IsJavDbProvider(pid.Provider))
-            return;
-
         var movieInfo = await ApiClient.GetMovieInfoAsync(pid.Provider, pid.Id, cancellationToken)
             .ConfigureAwait(false);
         item.SetImage(new ItemImageInfo

@@ -1,6 +1,5 @@
 using System.Text;
 using Jellyfin.Plugin.MetaTube.Helpers;
-using Jellyfin.Plugin.MetaTube.ScheduledTasks;
 using Jellyfin.Plugin.MetaTube.Translation;
 #if __EMBY__
 using System.ComponentModel;
@@ -33,7 +32,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("FlareSolverr 地址")]
-    [Description("FlareSolverr API 地址，例如 http://flaresolverr:8191/v1。留空表示禁用。")]
+    [Description("FlareSolverr 地址：用于 JavLibrary、MissAV、AVMOO、AVSOX、FC2DB、DUGA 等遇到 Cloudflare/反爬时回退，例如 http://flaresolverr:8191/v1。留空表示禁用。")]
 #endif
     public string FlareSolverrEndpoint { get; set; } = string.Empty;
 
@@ -55,41 +54,6 @@ public class PluginConfiguration : BasePluginConfiguration
     [Browsable(false)]
 #endif
     public bool EnableTrailers { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("流派由 JAVDB 提供")]
-    [Description("使用 JAVDB 的流派替换影片流派。与「流派由映射表提供」互斥。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbGenres
-    {
-        get => _replaceJavDbGenres;
-        set
-        {
-            _replaceJavDbGenres = value;
-            if (value)
-                _useTaxonomyGenres = false;
-        }
-    }
-
-#if __EMBY__
-    [DisplayName("流派由映射表提供")]
-    [Description("使用服务端流派映射表的规范中文标签作为影片流派，不再由 JAVDB 覆盖。与「流派由 JAVDB 提供」互斥。")]
-    [Browsable(false)]
-#endif
-    public bool UseTaxonomyGenres
-    {
-        get => _useTaxonomyGenres;
-        set
-        {
-            _useTaxonomyGenres = value;
-            if (value)
-                _replaceJavDbGenres = false;
-        }
-    }
-
-    private bool _replaceJavDbGenres = false;
-    private bool _useTaxonomyGenres = true;
 
 #if __EMBY__
     [DisplayName("流派合并来源")]
@@ -262,95 +226,11 @@ public class PluginConfiguration : BasePluginConfiguration
     {
         return (GenreMergeProviders ?? string.Empty)
             .Split(new[] { ',', '，', ';', '；' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(item => item.Trim())
-            .Where(item => item.Length > 0 && !IsJavDbProvider(item))
+            .Select(item => MigrateLegacyProviderName(item))
+            .Where(item => item.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(5)
             .ToList();
-    }
-
-#if __EMBY__
-    [DisplayName("标签(系列)")]
-    [Description("使用 JAVDB 的系列替换影片标签。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbTags { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("工作室(厂牌,发行商)")]
-    [Description("使用 JAVDB 的片商和发行商替换影片工作室。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbStudios { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("演员真实信息")]
-    [Description("使用 JAVDB 的演员列表替换影片演员，同时保留导演等其他人员信息。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbActors { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("导演信息")]
-    [Description("使用 JAVDB 的导演列表替换影片导演，同时保留演员等其他人员信息。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbDirectors { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("评分")]
-    [Description("使用 JAVDB 的公众评分替换影片评分。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbRating { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("发行时间")]
-    [Description("使用 JAVDB 的发行日期替换影片首映日期和发行年份。")]
-    [Browsable(false)]
-#endif
-    public bool ReplaceJavDbReleaseDate { get; set; } = false;
-
-    private JavDbMetadataSummary GetJavDbMetadataSummary()
-    {
-        var state = LoadJavDbMetadataState();
-        return new JavDbMetadataSummary
-        {
-            SuccessCount = state.Successes.Count,
-            FailureCount = state.Failures.Count,
-            LastRunAtUtc = state.LastRunAtUtc,
-            LastRunMode = state.LastRunMode
-        };
-    }
-
-    private JavDbMetadataState LoadJavDbMetadataState()
-    {
-        return JavDbMetadataStateStore.LoadForRead(
-            Plugin.Instance?.JavDbMetadataStatePath,
-            () => new JavDbMetadataState
-            {
-                Successes = JavDbMetadataStateStore.ParseLegacyRecords(JavDbMetadataSuccessRecords),
-                Failures = JavDbMetadataStateStore.ParseLegacyRecords(JavDbMetadataFailureRecords)
-            });
-    }
-
-    private static string FormatJavDbMetadataLastRun(DateTimeOffset lastRunAtUtc)
-    {
-        return lastRunAtUtc == default
-            ? "尚未运行"
-            : lastRunAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
-    }
-
-    private static string FormatJavDbMetadataLastMode(string lastRunMode)
-    {
-        return lastRunMode switch
-        {
-            nameof(JavDbMetadataSyncMode.Full) => "全量替换",
-            nameof(JavDbMetadataSyncMode.Incremental) => "增量补全",
-            nameof(JavDbMetadataSyncMode.Skipped) => "未选择替换项目",
-            "EventQueue" => "事件队列",
-            _ => "尚未运行"
-        };
     }
 
 #if __EMBY__
@@ -401,7 +281,8 @@ public class PluginConfiguration : BasePluginConfiguration
     {
         get => _movieProviderFilter?.Any() == true ? string.Join(',', _movieProviderFilter) : string.Empty;
         set => _movieProviderFilter = value?.Split(',').Select(s => s.Trim()).Where(s => s.Any())
-            .Where(provider => !IsJavDbProvider(provider))
+            .Select(MigrateLegacyProviderName)
+            .Where(provider => provider.Any())
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -414,7 +295,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("媒体库自定义刮削源")]
-    [Description("格式：媒体库名称:来源1,来源2。每行一个，支持空格和符号。JAVDB 维护任务仅处理已配置媒体库；留空为全库。")]
+    [Description("格式：媒体库名称:来源1,来源2。每行一个，支持空格和符号；留空为全库。")]
     [EditMultiline(8)]
 #endif
     public string LibraryProviderFilterRules { get; set; } = string.Empty;
@@ -449,7 +330,6 @@ public class PluginConfiguration : BasePluginConfiguration
         "SOD",
         "FALENO",
         "DAHLIA",
-        "AV-LEAGUE",
         "Pcolle",
         "AVE",
         "Caribbeancom",
@@ -468,14 +348,13 @@ public class PluginConfiguration : BasePluginConfiguration
         "HeyDouga",
         "Gcolle",
         "FC2",
-        "FC2PPVDB",
-        "fc2hub",
+        "FC2CMADB",
+        "FC2DB",
+        "FC2HUB",
         "Fantia",
         "FantiaPost",
-        "MadouQu",
         "7MMTV",
         "MissAV",
-        "JavVerse",
         "JavLibrary",
         "JavBus",
         "JAVFREE",
@@ -484,17 +363,23 @@ public class PluginConfiguration : BasePluginConfiguration
         "AVSOX",
         "AVFan",
         "Manko",
-        "ThePornDBScene",
-        "ThePornDBMovie"
+        "JavTen",
+        "Jav321",
+        "JavArchive",
+        "Airav",
+        "FreeJavBT",
+        "XChina",
+        "HBOX",
+        "Madou",
+        "MadouQu"
     };
 
     private static void AddMovieProviders(ICollection<string> target, IEnumerable<string> providers)
     {
         foreach (var provider in providers ?? Enumerable.Empty<string>())
         {
-            var normalized = provider?.Trim();
+            var normalized = MigrateLegacyProviderName(provider);
             if (!string.IsNullOrEmpty(normalized) &&
-                !IsJavDbProvider(normalized) &&
                 !target.Contains(normalized, StringComparer.OrdinalIgnoreCase))
             {
                 target.Add(normalized);
@@ -502,17 +387,13 @@ public class PluginConfiguration : BasePluginConfiguration
         }
     }
 
-    public static bool IsJavDbProvider(string provider)
-    {
-        return string.Equals(provider?.Trim(), "JavDB", StringComparison.OrdinalIgnoreCase);
-    }
-
     public List<string> GetMovieProviderFilter()
     {
         return _movieProviderFilter?
-                   .Where(provider => !IsJavDbProvider(provider))
-                   .ToList()
-               ?? new List<string>();
+            .Select(MigrateLegacyProviderName)
+            .Where(provider => provider.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? new List<string>();
     }
 
     public IReadOnlyList<string> GetAllEnabledMovieProviders()
@@ -546,8 +427,8 @@ public class PluginConfiguration : BasePluginConfiguration
             var providers = line[(separatorIndex + 1)..]
                 .Split(new[] { ',', '，', ';', '；' },
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(MigrateLegacyProviderName)
                 .Where(provider => provider.Any())
-                .Where(provider => !IsJavDbProvider(provider))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             if (!providers.Any())
@@ -557,6 +438,31 @@ public class PluginConfiguration : BasePluginConfiguration
         }
 
         return rules;
+    }
+
+    private static string MigrateLegacyProviderName(string provider)
+    {
+        var normalized = provider?.Trim();
+
+        // 非影片源（纯演员源 AV-LEAGUE，或后端未注册的 ThePornDB）直接剔除，
+        // 避免旧配置里的历史勾选继续触发不存在的影片来源。
+        if (string.IsNullOrEmpty(normalized))
+            return string.Empty;
+        if (string.Equals(normalized, "AV-LEAGUE", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, "ThePornDB", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, "ThePornDBScene", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, "ThePornDBMovie", StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+        if (string.Equals(normalized, "FC2PPVDB", StringComparison.OrdinalIgnoreCase))
+            return "FC2CMADB";
+        if (string.Equals(normalized, "fc2hub", StringComparison.OrdinalIgnoreCase))
+            return "FC2HUB";
+        foreach (var known in KnownMovieProviders)
+        {
+            if (string.Equals(normalized, known, StringComparison.OrdinalIgnoreCase))
+                return known;
+        }
+        return normalized;
     }
 
     public static string NormalizeLibraryName(string value)
@@ -691,163 +597,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public string OpenAiPrompt { get; set; } = string.Empty;
 
 #if __EMBY__
-    [DisplayName("只从JAVDB获取其它元数据(建议保持关闭)")]
-    [Description("未勾选时从来源站点获取全部可用元数据；勾选后不再从来源站点获取“其它元数据”，只会从JAVDB获取。JAVDB中的流派、标签等信息更规整。")]
-#endif
-    public bool EnableBasicMetadataOnly { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("其它元数据")]
-    [Description("流派由上方「流派来源」开关决定；其它项目可自由选择。")]
-    [EditMultilSelect]
-    [SelectItemsSource(nameof(JavDbReplacementOptions))]
-#endif
-    public string RawJavDbReplacementFilter
-    {
-        get
-        {
-            var selected = new List<string>();
-            if (ReplaceJavDbGenres) selected.Add("genres");
-            if (ReplaceJavDbTags) selected.Add("tags");
-            if (ReplaceJavDbStudios) selected.Add("studios");
-            if (ReplaceJavDbRating) selected.Add("rating");
-            return string.Join(',', selected);
-        }
-        set
-        {
-            var selected = new HashSet<string>(
-                (value ?? string.Empty).Split(',').Select(item => item.Trim()).Where(item => item.Any()),
-                StringComparer.OrdinalIgnoreCase);
-            ReplaceJavDbGenres = selected.Contains("genres");
-            ReplaceJavDbTags = selected.Contains("tags");
-            ReplaceJavDbStudios = selected.Contains("studios");
-            ReplaceJavDbRating = selected.Contains("rating");
-        }
-    }
-
-#if __EMBY__
-    [Browsable(false)]
-    public List<EditorSelectOption> JavDbReplacementOptions => new()
-    {
-        new EditorSelectOption { Name = "流派(标签)", Value = "genres", IsEnabled = true },
-        new EditorSelectOption { Name = "标签(系列)", Value = "tags", IsEnabled = true },
-        new EditorSelectOption { Name = "工作室(厂牌,发行商)", Value = "studios", IsEnabled = true },
-        new EditorSelectOption { Name = "评分", Value = "rating", IsEnabled = true }
-    };
-#endif
-
-#if __EMBY__
-    [DisplayName("入库时从JAVDB补充其它元数据")]
-    [Description("新入库影片自动补充所选元数据。")]
-#endif
-    public bool EnableJavDbMetadataEventQueue { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("JAVDB 主站域名")]
-    [Browsable(false)]
-#endif
-    public string JavDbPrimaryDomain { get; set; } = "https://javdb.com/";
-
-#if __EMBY__
-    [DisplayName("JAVDB API地址")]
-    [Browsable(false)]
-#endif
-    public string JavDbApiUrl { get; set; } = "https://jdforrepam.com/api";
-
-#if __EMBY__
-    [DisplayName("JAVDB Authorization")]
-    [Description("填写 JAVDB Authorization，例如 Authorization:eyxxxx。")]
-#endif
-    public string JavDbAuthorization { get; set; } = string.Empty;
-
-#if __EMBY__
-    [DisplayName("JAVDB 备用域名")]
-    [Description("多个域名用英文逗号分隔，按顺序轮询；主站仅用于登录兜底。")]
-#endif
-    public string JavDbBackupDomains { get; set; } = string.Empty;
-
-#if __EMBY__
     [DisplayName("MissAV 备用域名")]
     [Description("主域名不可用时按顺序尝试。多个域名使用英文逗号分隔。")]
     [Browsable(false)]
 #endif
     public string MissAvBackupDomains { get; set; } = string.Empty;
-
-#if __EMBY__
-    [DisplayName("JAVDB 成功记录")]
-    [Description("只读统计，最多保留 10000 条。")]
-    [ReadOnly(true)]
-#endif
-    public int JavDbMetadataSuccessCount => GetJavDbMetadataSummary().SuccessCount;
-
-#if __EMBY__
-    [DisplayName("JAVDB 失败记录")]
-    [Description("只读统计，最多保留 10000 条。")]
-    [ReadOnly(true)]
-#endif
-    public int JavDbMetadataFailureCount => GetJavDbMetadataSummary().FailureCount;
-
-#if __EMBY__
-    [Browsable(false)]
-#endif
-    public string JavDbMetadataFailureEditor { get; set; } = string.Empty;
-
-#if __EMBY__
-    [Browsable(false)]
-#endif
-    public bool JavDbMetadataFailureEditorDirty { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("JAVDB 上次运行")]
-    [Description("只读统计，按 Emby 本地时区显示。")]
-    [ReadOnly(true)]
-#endif
-    public string JavDbMetadataLastRun => FormatJavDbMetadataLastRun(GetJavDbMetadataSummary().LastRunAtUtc);
-
-#if __EMBY__
-    [DisplayName("JAVDB 上次模式")]
-    [Description("只读统计，显示上一次运行模式。")]
-    [ReadOnly(true)]
-#endif
-    public string JavDbMetadataLastMode => FormatJavDbMetadataLastMode(GetJavDbMetadataSummary().LastRunMode);
-
-#if __EMBY__
-    [Browsable(false)]
-#endif
-    public string JavDbMetadataSuccessRecords { get; set; } = string.Empty;
-
-#if __EMBY__
-    [Browsable(false)]
-#endif
-    public string JavDbMetadataFailureRecords { get; set; } = string.Empty;
-
-#if __EMBY__
-    [Browsable(false)]
-#endif
-    public bool JavDbMetadataRecordsInitialized { get; set; } = false;
-
-#if __EMBY__
-    [DisplayName("JAVDB 失败任务")]
-    [Description("每行一个番号，可手动新增。支持“原番号=实际番号”；删除该行视为完成，成功后会从列表移除。")]
-    [EditMultiline(12)]
-#endif
-    public string JavDbMetadataFailureTaskText
-    {
-        get
-        {
-            if (JavDbMetadataFailureEditorDirty)
-                return JavDbMetadataFailureEditor ?? string.Empty;
-
-            return JavDbMetadataStateStore.GetFailureEditorText(LoadJavDbMetadataState());
-        }
-        set
-        {
-            var text = value ?? string.Empty;
-            JavDbMetadataFailureEditor = text;
-            var currentText = JavDbMetadataStateStore.GetFailureEditorText(LoadJavDbMetadataState());
-            JavDbMetadataFailureEditorDirty = !string.Equals(text, currentText, StringComparison.Ordinal);
-        }
-    }
 
 #if __EMBY__
     [DisplayName("启用标题替换")]

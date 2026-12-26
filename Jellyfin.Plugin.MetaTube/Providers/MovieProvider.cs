@@ -61,15 +61,12 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         var pid = info.GetPid(Plugin.ProviderId);
         if (ShouldSearchByMovieName(pid))
         {
-            // JAVDB is reserved for the scheduled metadata task. Re-resolve an
-            // existing JAVDB provider ID through ordinary non-JAVDB sources.
             var firstResult = (await GetSearchResults(info, cancellationToken)).FirstOrDefault();
             if (firstResult != null) pid = firstResult.GetPid(Plugin.ProviderId);
         }
 
         if (string.IsNullOrWhiteSpace(pid.Id) ||
-            string.IsNullOrWhiteSpace(pid.Provider) ||
-            PluginConfiguration.IsJavDbProvider(pid.Provider))
+            string.IsNullOrWhiteSpace(pid.Provider))
         {
             Logger.Warn("No ordinary movie provider result is available for: {0}", info.Name);
             return new MetadataResult<Movie>();
@@ -153,10 +150,7 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         m.PreviewImages = m.PreviewImages?.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray() ??
                           Array.Empty<string>();
 
-        var includeGenres = ShouldIncludeSourceMetadata(Configuration.ReplaceJavDbGenres);
-        var includeTags = ShouldIncludeSourceMetadata(Configuration.ReplaceJavDbTags);
-        var includeStudios = ShouldIncludeSourceMetadata(Configuration.ReplaceJavDbStudios);
-        var includeRating = ShouldIncludeSourceMetadata(Configuration.ReplaceJavDbRating);
+        var releaseDate = m.ReleaseDate.GetValidDateTime();
 
         // Build parameters.
         var parameters = new Dictionary<string, string>
@@ -171,9 +165,9 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
             { @"{director}", m.Director },
             { @"{actors}", m.Actors?.Any() == true ? string.Join(' ', m.Actors) : string.Empty },
             { @"{first_actor}", m.Actors?.FirstOrDefault() },
-            { @"{year}", $"{m.ReleaseDate:yyyy}" },
-            { @"{month}", $"{m.ReleaseDate:MM}" },
-            { @"{date}", $"{m.ReleaseDate:yyyy-MM-dd}" }
+            { @"{year}", releaseDate?.ToString("yyyy") ?? string.Empty },
+            { @"{month}", releaseDate?.ToString("MM") ?? string.Empty },
+            { @"{date}", releaseDate?.ToString("yyyy-MM-dd") ?? string.Empty }
         };
 
         var result = new MetadataResult<Movie>
@@ -193,10 +187,10 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
                 OfficialRating = Rating,
                 PremiereDate = m.ReleaseDate.GetValidDateTime(),
                 ProductionYear = m.ReleaseDate.GetValidYear(),
-                CommunityRating = includeRating && m.Score > 0
+                CommunityRating = m.Score > 0
                     ? (float?)Math.Round(m.Score * 2, 1)
                     : null,
-                Genres = includeGenres && m.Genres?.Any() == true
+                Genres = m.Genres?.Any() == true
                     ? m.Genres
                     : Array.Empty<string>()
             },
@@ -220,20 +214,17 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
             Logger.Info("Add Collection for movie {0} [{1}]", pid.ToString(), m.Series);
         }
 
-        if (includeTags && !string.IsNullOrWhiteSpace(m.Series))
+        if (!string.IsNullOrWhiteSpace(m.Series))
         {
             result.Item.AddTag(m.Series);
         }
 
-        if (includeStudios)
-        {
-            if (!string.IsNullOrWhiteSpace(m.Maker))
-                result.Item.AddStudio(m.Maker);
+        if (!string.IsNullOrWhiteSpace(m.Maker))
+            result.Item.AddStudio(m.Maker);
 
-            if (!string.IsNullOrWhiteSpace(m.Label) &&
-                !string.Equals(m.Maker?.Trim(), m.Label.Trim(), StringComparison.OrdinalIgnoreCase))
-                result.Item.AddStudio(m.Label);
-        }
+        if (!string.IsNullOrWhiteSpace(m.Label) &&
+            !string.Equals(m.Maker?.Trim(), m.Label.Trim(), StringComparison.OrdinalIgnoreCase))
+            result.Item.AddStudio(m.Label);
 
         // Add actors.
         foreach (var name in m.Actors ?? Enumerable.Empty<string>())
@@ -273,7 +264,6 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         var pid = info.GetPid(Plugin.ProviderId);
         var searchKeyword = GetMovieSearchKeyword(info);
         var providerFilter = GetMovieProviderFilter(info)
-            .Where(provider => !PluginConfiguration.IsJavDbProvider(provider))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -417,13 +407,7 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
     {
         return string.IsNullOrWhiteSpace(pid.Id) ||
                string.IsNullOrWhiteSpace(pid.Provider) ||
-               PluginConfiguration.IsJavDbProvider(pid.Provider) ||
                pid.Update != true;
-    }
-
-    private bool ShouldIncludeSourceMetadata(bool javDbReplacementSelected)
-    {
-        return !Configuration.EnableBasicMetadataOnly || !javDbReplacementSelected;
     }
 
     private static IEnumerable<string> SplitPersonNames(string value)
@@ -442,7 +426,6 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
     {
         var providers = Configuration.GetGenreMergeProviders()
             .Where(provider => !string.Equals(provider, m.Provider, StringComparison.OrdinalIgnoreCase))
-            .Where(provider => !PluginConfiguration.IsJavDbProvider(provider))
             .ToList();
         if (providers.Count == 0)
             return;
@@ -548,7 +531,6 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
     {
         var enabledProviders = providers?
             .Where(provider => !string.IsNullOrWhiteSpace(provider))
-            .Where(provider => !PluginConfiguration.IsJavDbProvider(provider))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList() ?? new List<string>();
         if (!enabledProviders.Any())
@@ -922,11 +904,9 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
         List<MovieSearchResult> searchResults,
         IReadOnlyList<string> providerFilter)
     {
-        // JAVDB is never a valid result for ordinary metadata or image requests.
         searchResults.RemoveAll(m =>
-            PluginConfiguration.IsJavDbProvider(m.Provider) ||
-            (providerFilter.Any() &&
-             !providerFilter.Contains(m.Provider, StringComparer.OrdinalIgnoreCase)));
+            providerFilter.Any() &&
+            !providerFilter.Contains(m.Provider, StringComparer.OrdinalIgnoreCase));
 
         if (!providerFilter.Any())
             return searchResults;
@@ -945,10 +925,9 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
 
         var globalProviders = GetGlobalMovieProviderFilter();
         if (!globalProviders.Any())
-            return libraryProviders.Where(provider => !PluginConfiguration.IsJavDbProvider(provider)).ToList();
+            return libraryProviders.ToList();
 
         return libraryProviders
-            .Where(provider => !PluginConfiguration.IsJavDbProvider(provider))
             .Where(provider => globalProviders.Contains(provider, StringComparer.OrdinalIgnoreCase))
             .ToList();
     }

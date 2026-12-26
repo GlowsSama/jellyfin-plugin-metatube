@@ -2,8 +2,6 @@ using System.Collections.Specialized;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Serialization;
 using System.Web;
 using Jellyfin.Plugin.MetaTube.Metadata;
@@ -41,9 +39,6 @@ public static class ApiClient
     private const string TranslateApi = "/v1/translate";
     private const string FlareSolverrConfigApi = "/v1/config/flaresolverr";
     private const string DomainsConfigApi = "/v1/config/domains";
-    private const string JavDbSessionConfigApi = "/v1/config/javdb-session";
-    private const string DefaultJavDbPrimaryDomain = "https://javdb.com/";
-    private const string DefaultJavDbApiUrl = "https://jdforrepam.com/api";
 
     private static string ComposeUrl(string path, NameValueCollection nv)
     {
@@ -421,88 +416,10 @@ public static class ApiClient
         }
     }
 
-    private static async Task ConfigureJavDbSessionAsync(CancellationToken cancellationToken)
-    {
-        var server = Plugin.Instance.Configuration.Server;
-        var token = Plugin.Instance.Configuration.Token;
-        var authorization = GetJavDbAuthorization();
-        var signature = GetJavDbSessionSignature(authorization);
-
-        if (IsJavDbSessionSyncCurrent(server, token, signature))
-            return;
-
-        await JavDbSessionSyncLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            server = Plugin.Instance.Configuration.Server;
-            token = Plugin.Instance.Configuration.Token;
-            authorization = GetJavDbAuthorization();
-            signature = GetJavDbSessionSignature(authorization);
-
-            if (IsJavDbSessionSyncCurrent(server, token, signature))
-                return;
-
-            var hasCredentials = authorization.Length > 0;
-            if (!IsJavDbSessionSyncInitialized && !hasCredentials)
-            {
-                MarkJavDbSessionSyncComplete(server, token, signature, DateTimeOffset.MaxValue);
-                return;
-            }
-
-            try
-            {
-                var request = new HttpRequestMessage(HttpMethod.Put, ComposeUrl(JavDbSessionConfigApi,
-                    new NameValueCollection()));
-                request.Content = JsonContent.Create(new JavDbSessionConfigRequest
-                {
-                    Username = string.Empty,
-                    Password = string.Empty,
-                    // Cookie credentials are temporarily disabled.
-                    Cookie = string.Empty,
-                    Authorization = authorization,
-                    ApiUrl = DefaultJavDbApiUrl
-                });
-
-                AddGeneralHeaders(request);
-
-                if (!string.IsNullOrWhiteSpace(token))
-                    request.Headers.Authorization =
-                        new AuthenticationHeaderValue("Bearer", token);
-
-                using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                var result = await ReadDataAsync<JavDbSessionConfigResult>(response, cancellationToken)
-                    .ConfigureAwait(false);
-
-                var nextSync = result.Authenticated
-                    ? DateTimeOffset.UtcNow.Add(JavDbSessionAuthenticatedSyncInterval)
-                    : DateTimeOffset.UtcNow.Add(JavDbSessionRetryInterval);
-                if (!hasCredentials && !result.Configured)
-                    nextSync = DateTimeOffset.MaxValue;
-
-                MarkJavDbSessionSyncComplete(server, token, signature, nextSync);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                // Login configuration must not block anonymous metadata requests.
-                MarkJavDbSessionSyncComplete(server, token, signature,
-                    DateTimeOffset.UtcNow.Add(JavDbSessionRetryInterval));
-            }
-        }
-        finally
-        {
-            JavDbSessionSyncLock.Release();
-        }
-    }
-
     private static async Task ConfigureServerAsync(CancellationToken cancellationToken)
     {
         await ConfigureFlareSolverrAsync(cancellationToken).ConfigureAwait(false);
         await ConfigureDomainsAsync(cancellationToken).ConfigureAwait(false);
-        await ConfigureJavDbSessionAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static (string Signature, Dictionary<string, string[]> Providers,
@@ -510,13 +427,9 @@ public static class ApiClient
     {
         var providers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            ["JavDB"] = SplitBackupDomains(Plugin.Instance.Configuration.JavDbBackupDomains),
             ["MissAV"] = SplitBackupDomains(Plugin.Instance.Configuration.MissAvBackupDomains)
         };
-        var primaryDomains = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["JavDB"] = DefaultJavDbPrimaryDomain
-        };
+        var primaryDomains = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var signature = string.Join(";", providers.Select(provider =>
                               $"{provider.Key}={string.Join(",", provider.Value)}"))
                           + ";primary="
@@ -573,59 +486,6 @@ public static class ApiClient
                    _lastFlareSolverrToken == token &&
                    _lastFlareSolverrEndpoint == endpoint &&
                    DateTimeOffset.UtcNow - _lastFlareSolverrSync < FlareSolverrSyncInterval;
-        }
-    }
-
-    private static string GetJavDbAuthorization()
-    {
-        var value = Plugin.Instance.Configuration.JavDbAuthorization?.Trim() ?? string.Empty;
-        if (value.Length == 0)
-            return string.Empty;
-
-        const string AuthorizationPrefix = "Authorization:";
-        if (value.StartsWith(AuthorizationPrefix, StringComparison.OrdinalIgnoreCase))
-            return value[AuthorizationPrefix.Length..].Trim();
-
-        return string.Empty;
-    }
-
-    private static string GetJavDbSessionSignature(string authorization)
-    {
-        var material = string.Join("\n", DefaultJavDbPrimaryDomain, DefaultJavDbApiUrl, authorization);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
-    }
-
-    private static bool IsJavDbSessionSyncCurrent(string server, string token, string signature)
-    {
-        lock (JavDbSessionSyncStateLock)
-        {
-            return _javDbSessionSyncInitialized &&
-                   _lastJavDbSessionServer == server &&
-                   _lastJavDbSessionToken == token &&
-                   _lastJavDbSessionSignature == signature &&
-                   DateTimeOffset.UtcNow < _javDbSessionNextSync;
-        }
-    }
-
-    private static void MarkJavDbSessionSyncComplete(string server, string token, string signature,
-        DateTimeOffset nextSync)
-    {
-        lock (JavDbSessionSyncStateLock)
-        {
-            _javDbSessionSyncInitialized = true;
-            _lastJavDbSessionServer = server;
-            _lastJavDbSessionToken = token;
-            _lastJavDbSessionSignature = signature;
-            _javDbSessionNextSync = nextSync;
-        }
-    }
-
-    private static bool IsJavDbSessionSyncInitialized
-    {
-        get
-        {
-            lock (JavDbSessionSyncStateLock)
-                return _javDbSessionSyncInitialized;
         }
     }
 
@@ -703,14 +563,10 @@ public static class ApiClient
     private static readonly HttpClient HttpClient;
     private static readonly SemaphoreSlim FlareSolverrSyncLock = new(1, 1);
     private static readonly SemaphoreSlim DomainsSyncLock = new(1, 1);
-    private static readonly SemaphoreSlim JavDbSessionSyncLock = new(1, 1);
     private static readonly object FlareSolverrSyncStateLock = new();
     private static readonly object DomainsSyncStateLock = new();
-    private static readonly object JavDbSessionSyncStateLock = new();
     private static readonly TimeSpan FlareSolverrSyncInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan DomainsSyncInterval = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan JavDbSessionAuthenticatedSyncInterval = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan JavDbSessionRetryInterval = TimeSpan.FromMinutes(5);
     private static string _lastFlareSolverrServer;
     private static string _lastFlareSolverrToken;
     private static string _lastFlareSolverrEndpoint;
@@ -720,11 +576,6 @@ public static class ApiClient
     private static string _lastDomainsToken;
     private static string _lastDomainsSignature;
     private static DateTimeOffset _lastDomainsSync = DateTimeOffset.MinValue;
-    private static bool _javDbSessionSyncInitialized;
-    private static string _lastJavDbSessionServer;
-    private static string _lastJavDbSessionToken;
-    private static string _lastJavDbSessionSignature;
-    private static DateTimeOffset _javDbSessionNextSync = DateTimeOffset.MinValue;
     private static string DefaultUserAgent => $"{Plugin.ProviderName}/{Plugin.Instance.Version}";
 
     static ApiClient()
@@ -780,36 +631,4 @@ public static class ApiClient
         public Dictionary<string, string> PrimaryDomains { get; set; }
     }
 
-    private sealed class JavDbSessionConfigRequest
-    {
-        [JsonPropertyName("username")]
-        public string Username { get; set; }
-
-        [JsonPropertyName("password")]
-        public string Password { get; set; }
-
-        [JsonPropertyName("cookie")]
-        public string Cookie { get; set; }
-
-        [JsonPropertyName("authorization")]
-        public string Authorization { get; set; }
-
-        [JsonPropertyName("api_url")]
-        public string ApiUrl { get; set; }
-    }
-
-    private sealed class JavDbSessionConfigResult
-    {
-        [JsonPropertyName("configured")]
-        public bool Configured { get; set; }
-
-        [JsonPropertyName("authenticated")]
-        public bool Authenticated { get; set; }
-
-        [JsonPropertyName("mode")]
-        public string Mode { get; set; }
-
-        [JsonPropertyName("message")]
-        public string Message { get; set; }
-    }
 }
