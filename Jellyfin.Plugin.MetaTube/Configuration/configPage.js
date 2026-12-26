@@ -77,6 +77,40 @@ define([], function () {
             return providers;
         }
 
+        function metaTubeUpdateEnhanceConditionalStates(page) {
+            if (!page) {
+                return;
+            }
+            var homeChk = page.querySelector("#chkEnableHomeBeautify");
+            var homeTitle = page.querySelector("#chkEnableHomeBeautifyLibraryTitle");
+            if (homeChk && homeTitle) {
+                var homeEnabled = !!homeChk.checked;
+                homeTitle.disabled = !homeEnabled;
+                homeTitle.setAttribute("aria-disabled", homeEnabled ? "false" : "true");
+                var homeTitleLabel = homeTitle.closest ? homeTitle.closest("label") : null;
+                if (homeTitleLabel) {
+                    homeTitleLabel.style.opacity = homeEnabled ? "" : "0.5";
+                }
+            }
+            var extChk = page.querySelector("#chkEnableExternalPlayer");
+            if (extChk) {
+                var extEnabled = !!extChk.checked;
+                Array.prototype.forEach.call(page.querySelectorAll("#externalPlayerFilter input, #chkExternalPlayerIconOnly"), function (el) {
+                    el.disabled = !extEnabled;
+                    el.setAttribute("aria-disabled", extEnabled ? "false" : "true");
+                });
+                var extFilter = page.querySelector("#externalPlayerFilter");
+                if (extFilter) {
+                    extFilter.style.opacity = extEnabled ? "" : "0.55";
+                }
+                var iconOnly = page.querySelector("#chkExternalPlayerIconOnly");
+                var iconOnlyLabel = iconOnly && iconOnly.closest ? iconOnly.closest("label") : null;
+                if (iconOnlyLabel) {
+                    iconOnlyLabel.style.opacity = extEnabled ? "" : "0.55";
+                }
+            }
+        }
+
         function metaTubeUpdateActorWallSortState(page) {
             if (!page) {
                 return;
@@ -182,6 +216,7 @@ define([], function () {
             followInput.id = "chkGenreFollowDefault";
             followInput.type = "checkbox";
             followInput.checked = true;
+            followInput.setAttribute("checked", "checked");
             followInput.disabled = true;
             followInput.setAttribute("aria-disabled", "true");
             followLabel.appendChild(followInput);
@@ -250,8 +285,18 @@ define([], function () {
             }
             $('#movieProviderFilterSummary').text(summary || "未选择来源");
             $('#movieProviderFilterCount').text("已选择 " + selected.length + " 个");
+            var partial = selected.length > 0 && selected.length < total;
             allProviders.prop("checked", total > 0 && selected.length === total);
-            allProviders.prop("indeterminate", selected.length > 0 && selected.length < total);
+            allProviders.prop("indeterminate", partial);
+            updateProviderSelectAllVisual(allProviders[0], partial);
+        }
+
+        function updateProviderSelectAllVisual(check, partial) {
+            if (!check) { return; }
+            var label = check.closest ? check.closest("label") : null;
+            if (label) { label.classList.toggle("metaTubeSelectAllPartial", !!partial); }
+            var text = check.parentNode ? check.parentNode.querySelector(".metaTubeSelectAllText") : null;
+            if (text) { text.textContent = partial ? "全选（部分已选）" : "全选"; }
         }
 
         function getRemoteMovieProviderNames(payload) {
@@ -319,6 +364,7 @@ define([], function () {
             selectAllLabel.appendChild(selectAll);
 
             var selectAllText = document.createElement("span");
+            selectAllText.className = "metaTubeSelectAllText";
             selectAllText.textContent = "全选";
             selectAllLabel.appendChild(selectAllText);
             options[0].appendChild(selectAllLabel);
@@ -360,8 +406,10 @@ define([], function () {
             $('#javDbReplacementFilterSummary').text(
                 selectedLabels.length ? selectedLabels.join("、") : "未选择其他元数据");
             $('#javDbReplacementFilterCount').text("已选择 " + selected.length + " 个");
+            var partial = selected.length > 0 && selected.length < total;
             selectAll.prop("checked", total > 0 && selected.length === total);
-            selectAll.prop("indeterminate", selected.length > 0 && selected.length < total);
+            selectAll.prop("indeterminate", partial);
+            updateProviderSelectAllVisual(selectAll[0], partial);
         }
 
         function renderJavDbReplacementFilter(config) {
@@ -386,6 +434,7 @@ define([], function () {
             selectAllLabel.appendChild(selectAll);
 
             var selectAllText = document.createElement("span");
+            selectAllText.className = "metaTubeSelectAllText";
             selectAllText.textContent = "全选";
             selectAllLabel.appendChild(selectAllText);
             options[0].appendChild(selectAllLabel);
@@ -442,8 +491,7 @@ define([], function () {
             });
 
         $(document).on('change', '#chkTranslateTitle, #chkTranslateSummary', function () {
-            var enabled = $('#chkTranslateTitle').prop('checked') || $('#chkTranslateSummary').prop('checked');
-            $('.selectTranslationModeEnabled').css('display', enabled ? 'inherit' : 'none');
+            $('.selectTranslationModeEnabled').css('display', 'inherit');
         });
 
         $(document).on('change', '.selectTranslationEngine', function (_) {
@@ -945,12 +993,14 @@ define([], function () {
                 '</div>' +
                 '<div class="fieldDescription">「随机」开启时按所选周期重新随机排序与抽取（配合「限制数量」可实现每日随机推荐）；「已看 / 收藏 / 播放次数 / 用户评分 / 上次播放」按当前用户统计。</div>' +
                 '<div class="metaTubeSmartEditorActions">' +
-                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartSave">保存</button>' +
+                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartSave">保存规则</button>' +
                 '<button type="button" class="metaTubeSmartAction metaTubeSmartCancel">取消</button>' +
                 '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDeleteDraft" style="margin-left:auto">删除</button>' +
                 '</div></div>';
             wrap.html(html);
         }
+
+        var MetaTubeSmartSyncingIds = {};
 
         function renderSmartCollections(page) {
             var list = $('#smartCollectionList', page);
@@ -974,12 +1024,20 @@ define([], function () {
                     var parts = [];
                     if (movies > 0) { parts.push(movies + " 部电影"); }
                     if (series > 0) { parts.push(series + " 部电视剧"); }
-                    if (parts.length) { metaLines.push({ text: parts.join(" "), cls: 'metaTubeSmartCardCount' }); }
+                    if (parts.length) {
+                        metaLines.push({ text: parts.join(" "), cls: 'metaTubeSmartCardCount' });
+                    } else {
+                        metaLines.push({ text: "0 部电影", cls: 'metaTubeSmartCardCount' });
+                    }
                 }
                 if (ruleCount > 0) { metaLines.push({ text: ruleCount + " 条规则", cls: 'metaTubeSmartCardRuleCount' }); }
-                metaLines.push({ text: "同步：" + metaTubeSmartSyncSummaryText(item), cls: 'metaTubeSmartCardRuleCount' });
+                if (MetaTubeSmartSyncingIds[item.id]) {
+                    metaLines.push({ html: '同步周期：正在同步…<span class="metaTubeSmartSpinner" aria-hidden="true"></span>', cls: 'metaTubeSmartCardRuleCount' });
+                } else {
+                    metaLines.push({ text: "同步周期：" + metaTubeSmartSyncSummaryText(item), cls: 'metaTubeSmartCardRuleCount' });
+                }
                 var metaHtml = metaLines.map(function (line) {
-                    return '<span class="' + line.cls + '">' + metaTubeSmartEsc(line.text) + '</span>';
+                    return '<span class="' + line.cls + '">' + (line.html || metaTubeSmartEsc(line.text)) + '</span>';
                 }).join("");
                 return '<div class="metaTubeSmartCard' + (item.enabled ? '' : ' isDisabled') + '" data-id="' + metaTubeSmartEsc(item.id) + '" style="--smart-color:' + color + ';--smart-bg:' + metaTubeSmartRgba(color, 0.16) + ';">' +
                     '<div class="metaTubeSmartCardHeader">' +
@@ -990,7 +1048,9 @@ define([], function () {
                     '<div class="metaTubeSmartCardActions">' +
                     (item.collectionId && item.enabled ? '<button type="button" class="metaTubeSmartAction metaTubeSmartOpen">打开</button>' : '') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartEdit">编辑</button>' +
-                    '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">同步</button>' +
+                    (MetaTubeSmartSyncingIds[item.id]
+                        ? '<button type="button" class="metaTubeSmartAction metaTubeSmartSync" disabled style="opacity:.55;cursor:wait">同步中…</button>'
+                        : '<button type="button" class="metaTubeSmartAction metaTubeSmartSync">同步</button>') +
                     '<button type="button" class="metaTubeSmartAction metaTubeSmartDuplicate">复制</button>' +
                     '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDelete">删除</button>' +
                     '</div></div>';
@@ -1053,6 +1113,54 @@ define([], function () {
                             resolve();
                         }
                     }).catch(function () { resolve(); });
+                })(left);
+            });
+        }
+
+        function metaTubeSmartWaitItemSync(page, id, prevSyncAt, maxPolls) {
+            var left = maxPolls || 60;
+            return new Promise(function (resolve) {
+                (function poll(remaining) {
+                    if (!page || !$.contains(document.documentElement, page)) {
+                        delete MetaTubeSmartSyncingIds[id];
+                        resolve();
+                        return;
+                    }
+                    ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
+                        var server = metaTubeSmartParse(config.SmartCollections);
+                        applyServerSmartCollections(server);
+                        var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
+                        var changed = !!(item && (item.lastSyncAt || "") !== (prevSyncAt || ""));
+                        renderSmartCollections(page);
+                        if (changed) {
+                            delete MetaTubeSmartSyncingIds[id];
+                            renderSmartCollections(page);
+                            var status = item.lastStatus || "";
+                            if (status.indexOf("失败") >= 0) {
+                                metaTubeUiToast("「" + (item.name || "") + "」" + status);
+                            } else {
+                                metaTubeUiToast("「" + (item.name || "") + "」同步完成（" + Number(item.lastCount || 0) + " 部）");
+                            }
+                            resolve();
+                            return;
+                        }
+                        if (remaining <= 0) {
+                            delete MetaTubeSmartSyncingIds[id];
+                            renderSmartCollections(page);
+                            metaTubeUiToast("同步任务已提交，后台仍在执行。");
+                            resolve();
+                            return;
+                        }
+                        setTimeout(function () { poll(remaining - 1); }, 1500);
+                    }).catch(function () {
+                        if (remaining <= 0) {
+                            delete MetaTubeSmartSyncingIds[id];
+                            renderSmartCollections(page);
+                            resolve();
+                            return;
+                        }
+                        setTimeout(function () { poll(remaining - 1); }, 1500);
+                    });
                 })(left);
             });
         }
@@ -1181,10 +1289,21 @@ define([], function () {
         $(document).on("click", ".metaTubeSmartSync", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
+            if (MetaTubeSmartSyncingIds[id]) { return; }
             var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
             if (!item) { return; }
+            var prevSyncAt = item.lastSyncAt || "";
+            MetaTubeSmartSyncingIds[id] = prevSyncAt || "pending";
             item.syncRequestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-            saveSmartCollections(page);
+            renderSmartCollections(page);
+            metaTubeUiToast("已开始同步「" + (item.name || "智能收藏") + "」…");
+            saveSmartCollections(page).then(function () {
+                return metaTubeSmartWaitItemSync(page, id, prevSyncAt, 60);
+            }).catch(function (err) {
+                delete MetaTubeSmartSyncingIds[id];
+                renderSmartCollections(page);
+                metaTubeUiToast("同步失败：" + (err && err.message ? err.message : String(err)));
+            });
         });
 
         $(document).on("click", ".metaTubeSmartOpen", function () {
@@ -1218,10 +1337,11 @@ define([], function () {
 
         $(document).on("click", "#btnSmartCollectionImport", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            if (!window.confirm('从 Smart Playlist 插件的数据目录导入现有规则（同名规则会跳过），继续？')) { return; }
-            MetaTubeSmartState.importRequestId = String(Date.now());
-            saveSmartCollections(page).then(function () {
-                return metaTubeSmartPollStatus(page, 10);
+            metaTubeConfirm('从 Smart Playlist 插件的数据目录导入现有规则（同名规则会跳过），继续？', function () {
+                MetaTubeSmartState.importRequestId = String(Date.now());
+                saveSmartCollections(page).then(function () {
+                    return metaTubeSmartPollStatus(page, 10);
+                });
             });
         });
 
@@ -1230,12 +1350,13 @@ define([], function () {
             var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
             var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
             if (!item) { return; }
-            if (!window.confirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。')) { return; }
-            MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== id; });
-            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-            if (MetaTubeSmartDraft && MetaTubeSmartDraft.id === id) { MetaTubeSmartDraft = null; metaTubeSmartRenderEditor(page); }
-            renderSmartCollections(page);
-            saveSmartCollections(page);
+            metaTubeConfirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。', function () {
+                MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== id; });
+                MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+                if (MetaTubeSmartDraft && MetaTubeSmartDraft.id === id) { MetaTubeSmartDraft = null; metaTubeSmartRenderEditor(page); }
+                renderSmartCollections(page);
+                saveSmartCollections(page);
+            });
         });
 
         $(document).on("click", ".metaTubeSmartDeleteDraft", function () {
@@ -1253,13 +1374,14 @@ define([], function () {
                 metaTubeSmartRenderEditor(page);
                 return;
             }
-            if (!window.confirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。')) { return; }
-            MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== draft.id; });
-            MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-            MetaTubeSmartDraft = null;
-            metaTubeSmartRenderEditor(page);
-            renderSmartCollections(page);
-            saveSmartCollections(page);
+            metaTubeConfirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。', function () {
+                MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== draft.id; });
+                MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+                MetaTubeSmartDraft = null;
+                metaTubeSmartRenderEditor(page);
+                renderSmartCollections(page);
+                saveSmartCollections(page);
+            });
         });
 
         $(document).on("change", ".metaTubeSmartEnabled", function () {
@@ -2265,7 +2387,9 @@ define([], function () {
             if (!alias) { return; }
             var current = (detail.item && detail.item.Name) || detail.name || "";
             if (alias === current) { return; }
-            metaTubeActorRename(page, detail.id, alias);
+            metaTubeConfirm('将演员「' + current + '」改名为「' + alias + '」？\n改名后会同时写入别名映射，今后刮削或刷新出现旧名也会自动归一。', function () {
+                metaTubeActorRename(page, detail.id, alias);
+            });
         });
 
         function metaTubeParseColor(color) {
@@ -2304,6 +2428,35 @@ define([], function () {
             } catch (e) {
                 return { bg: "#ffffff", fg: "rgba(0, 0, 0, 0.87)", dark: false };
             }
+        }
+
+        function metaTubeConfirm(message, onConfirm) {
+            $(".metaTubeConfirmModalHost").remove();
+            var theme = metaTubeReadThemeColors();
+            var host = $('<div class="MetaTubeConfigurationPage metaTubeAvatarModalHost metaTubeMappingModalHost metaTubeConfirmModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '"></div>');
+            var html = '<div class="metaTubeMappingModalOverlay metaTubeConfirmOverlay">' +
+                '<div class="metaTubeMappingModal metaTubeConfirmModal" style="background:' + theme.bg + ';color:' + theme.fg + ';">' +
+                '<div class="metaTubeMappingModalHeader">' +
+                '<div class="metaTubeMappingModalTitle">确认</div>' +
+                '<button type="button" class="metaTubeAvatarModalClose metaTubeConfirmClose" title="关闭">×</button>' +
+                '</div>' +
+                '<div class="metaTubeMappingModalBody"><div class="metaTubeConfirmMessage"></div>' +
+                '<div class="metaTubeMappingModalActions">' +
+                '<button type="button" class="metaTubeSmartAction metaTubeConfirmCancel">取消</button>' +
+                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeConfirmOk">确定</button>' +
+                '</div></div></div></div>';
+            host.append(html).appendTo('body');
+            host.find('.metaTubeConfirmMessage').text(String(message || ''));
+            var close = function () { host.remove(); };
+            host.find('.metaTubeConfirmClose, .metaTubeConfirmCancel').on('click', close);
+            host.find('.metaTubeConfirmOverlay').on('click', function (event) {
+                if (event.target === this) { close(); }
+            });
+            host.find('.metaTubeConfirmOk').on('click', function () {
+                close();
+                if (typeof onConfirm === 'function') { onConfirm(); }
+            });
+            host.find('.metaTubeConfirmOk').trigger('focus');
         }
 
         function metaTubeApplyThemeAttr(page) {
@@ -2684,16 +2837,17 @@ define([], function () {
                 '<button type="button" class="metaTubeAvatarModalClose metaTubeMappingModalClose" title="关闭">×</button>' +
                 '</div>' +
                 '<div class="metaTubeMappingModalBody">' +
-                '<input type="text" class="metaTubeSmartInput metaTubeMappingUrlInput" value="' + metaTubeSmartEsc(currentUrl) + '" placeholder="' + metaTubeSmartEsc(MetaTubeDefaultActorMappingUrl) + '"/>' +
+                '<input type="text" class="metaTubeSmartInput metaTubeMappingUrlInput" value="' + metaTubeSmartEsc(currentUrl) + '" title="' + metaTubeSmartEsc(currentUrl) + '" placeholder="' + metaTubeSmartEsc(MetaTubeDefaultActorMappingUrl) + '"/>' +
                 '<div class="metaTubeMappingModalStatus fieldDescription"></div>' +
                 '<div class="metaTubeMappingModalActions">' +
+                '<button type="button" class="metaTubeSmartAction metaTubeMappingCancelBtn">取消</button>' +
                 '<button type="button" class="metaTubeSmartAction metaTubeMappingDefaultBtn">默认</button>' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeMappingConfirmBtn">确认</button>' +
                 '</div></div></div></div>';
             $('body').append('<div class="MetaTubeConfigurationPage metaTubeMappingModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '">' + modalHtml + '</div>');
         });
 
-        $(document).on("click", ".metaTubeMappingModalClose", function () {
+        $(document).on("click", ".metaTubeMappingModalClose, .metaTubeMappingCancelBtn", function () {
             metaTubeActorMappingCloseModal();
         });
 
@@ -2733,6 +2887,10 @@ define([], function () {
 
         $(document).on("change", "#chkEnableActorWall", function () {
             metaTubeUpdateActorWallSortState($(this).closest('.MetaTubeConfigurationPage')[0]);
+        });
+
+        $(document).on("change", "#chkEnableHomeBeautify, #chkEnableExternalPlayer", function () {
+            metaTubeUpdateEnhanceConditionalStates($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
         $(document).on("click", ".metaTubeActorFilm", function () {
@@ -2830,13 +2988,14 @@ define([], function () {
                 var keepShell = group.persons[0];
                 var others = group.persons.filter(function (p) { return p.id !== keepShell.id; });
                 var allNames = group.persons.map(function (p) { return p.name; }).join("、");
-                if (!window.confirm('将合并这 ' + group.persons.length + ' 位本地演员：' + allNames + '\n\n统一合并并改名为候选名：「' + candName + '」\n（以「' + keepShell.name + '」(ID ' + keepShell.id + ') 为保留条目并改名为「' + candName + '」，其余演员的作品关联转移后删除多余条目）\n以后新片刮削或旧片刷新出现这些旧名时，也会自动归为「' + candName + '」。\n\n确定执行？')) { return; }
-                group._merging = true;
-                dup.statusMessage = "";
-                resultEl.text("正在合并到「" + candName + "」…");
-                $(groupEl).find('button, input').prop('disabled', true);
-                metaTubeActorRunMergeBatch(page, keepShell, others, candName).then(function (summary) {
-                    metaTubeActorFinishMergeGroup(page, group, others.map(function (p) { return p.id; }), candName, summary);
+                metaTubeConfirm('将合并这 ' + group.persons.length + ' 位本地演员：' + allNames + '\n\n统一合并并改名为候选名：「' + candName + '」\n（以「' + keepShell.name + '」(ID ' + keepShell.id + ') 为保留条目并改名为「' + candName + '」，其余演员的作品关联转移后删除多余条目）\n以后新片刮削或旧片刷新出现这些旧名时，也会自动归为「' + candName + '」。\n\n确定执行？', function () {
+                    group._merging = true;
+                    dup.statusMessage = "";
+                    resultEl.text("正在合并到「" + candName + "」…");
+                    $(groupEl).find('button, input').prop('disabled', true);
+                    metaTubeActorRunMergeBatch(page, keepShell, others, candName).then(function (summary) {
+                        metaTubeActorFinishMergeGroup(page, group, others.map(function (p) { return p.id; }), candName, summary);
+                    });
                 });
                 return;
             }
@@ -2845,13 +3004,14 @@ define([], function () {
             var removePersons = group.persons.filter(function (p) { return String(p.id) !== String(keepId); });
             if (!keepPerson || !removePersons.length) { return; }
             var names = removePersons.map(function (p) { return p.name; }).join("、");
-            if (!window.confirm('将「' + names + '」合并到「' + keepPerson.name + '」（保留 ID ' + keepId + '）？\n会把这些演员的影片关联转移到保留演员，并删除被合并的演员条目。\n同时会把这些旧名字记入别名映射，以后新片刮削或旧片刷新出现它们时也会自动归为「' + keepPerson.name + '」。')) { return; }
-            group._merging = true;
-            dup.statusMessage = "";
-            resultEl.text("合并中…");
-            $(groupEl).find('button, input').prop('disabled', true);
-            metaTubeActorRunMergeBatch(page, keepPerson, removePersons, null).then(function (summary) {
-                metaTubeActorFinishMergeGroup(page, group, removePersons.map(function (p) { return p.id; }), null, summary);
+            metaTubeConfirm('将「' + names + '」合并到「' + keepPerson.name + '」（保留 ID ' + keepId + '）？\n会把这些演员的影片关联转移到保留演员，并删除被合并的演员条目。\n同时会把这些旧名字记入别名映射，以后新片刮削或旧片刷新出现它们时也会自动归为「' + keepPerson.name + '」。', function () {
+                group._merging = true;
+                dup.statusMessage = "";
+                resultEl.text("合并中…");
+                $(groupEl).find('button, input').prop('disabled', true);
+                metaTubeActorRunMergeBatch(page, keepPerson, removePersons, null).then(function (summary) {
+                    metaTubeActorFinishMergeGroup(page, group, removePersons.map(function (p) { return p.id; }), null, summary);
+                });
             });
         });
 
@@ -2962,8 +3122,18 @@ define([], function () {
                 count.textContent = "已选择 " + checked.length + " 个";
             }
             if (allChk) {
-                allChk.checked = all.length > 0 && checked.length === all.length;
-                allChk.indeterminate = checked.length > 0 && checked.length < all.length;
+                var allSelected = all.length > 0 && checked.length === all.length;
+                var partial = checked.length > 0 && checked.length < all.length;
+                allChk.checked = allSelected;
+                allChk.indeterminate = partial;
+                var selectAllLabel = allChk.closest ? allChk.closest("label") : null;
+                if (selectAllLabel) {
+                    selectAllLabel.classList.toggle("metaTubeSelectAllPartial", partial);
+                }
+                var selectAllText = allChk.parentNode ? allChk.parentNode.querySelector(".metaTubeSelectAllText") : null;
+                if (selectAllText) {
+                    selectAllText.textContent = partial ? "全选（部分已选）" : "全选";
+                }
             }
         }
 
@@ -2990,6 +3160,7 @@ define([], function () {
             selectAll.type = "checkbox";
             selectAll.id = "chkAllExternalPlayers";
             var selectAllText = document.createElement("span");
+            selectAllText.className = "metaTubeSelectAllText";
             selectAllText.textContent = "全选";
             selectAllLabel.appendChild(selectAll);
             selectAllLabel.appendChild(selectAllText);
@@ -3052,7 +3223,7 @@ define([], function () {
             host.className = "metaTubeCustomModalHost";
             host.innerHTML =
                 '<div class="metaTubeCustomModal">' +
-                    '<div class="metaTubeCustomModalTitle"></div>' +
+                    '<div class="metaTubeCustomModalHeader"><div class="metaTubeCustomModalTitle"></div><button type="button" class="metaTubeCustomModalClose" title="关闭">×</button></div>' +
                     '<div class="inputContainer"><label class="inputLabel inputLabelUnfocused">项目名称：</label>' +
                         '<input class="emby-input metaTubeCustomNameInput" is="emby-input" type="text"/></div>' +
                     '<div class="inputContainer"><label class="inputLabel inputLabelUnfocused">描述（可选）：</label>' +
@@ -3067,6 +3238,10 @@ define([], function () {
                     "</div>" +
                 "</div>";
             page.appendChild(host);
+            var closeBtn = host.querySelector(".metaTubeCustomModalClose");
+            if (closeBtn) {
+                closeBtn.addEventListener("click", function () { metaTubeCloseCustomModal(page); });
+            }
             return host;
         }
 
@@ -3105,7 +3280,7 @@ define([], function () {
 
         function metaTubeSaveCustomModal(page) {
             var host = page.querySelector(".metaTubeCustomModalHost");
-            if (!host) {
+            if (!host || !host.classList.contains("isOpen")) {
                 return;
             }
             var type = host.getAttribute("data-type") === "css" ? "css" : "js";
@@ -3196,6 +3371,17 @@ define([], function () {
                             } else {
                                 hidden.push(tabKey);
                             }
+                            if (hidden.indexOf(tabKey) !== -1) {
+                                var orderAll = Array.isArray(page.__mtLibraryTabOrder) ? page.__mtLibraryTabOrder : [];
+                                page.__mtLibraryTabOrder = orderAll.filter(function (entry) {
+                                    var raw = String(entry || "").trim();
+                                    var sep = raw.lastIndexOf("|");
+                                    if (sep < 0) { return raw !== tabName; }
+                                    var scope = raw.slice(0, sep).trim().toLowerCase();
+                                    var label = raw.slice(sep + 1).trim();
+                                    return !(label === tabName && (scope === libraryId || scope === String(chip.getAttribute("data-library-internal-id") || "").toLowerCase()));
+                                });
+                            }
                         }
                         page.__mtHiddenLibraryTabs = hidden;
                         var hiddenInput = page.querySelector("#txtHiddenLibraryTabs");
@@ -3234,11 +3420,11 @@ define([], function () {
                         metaTubeOpenCustomModal(page, type, index);
                     } else if (index >= 0) {
                         var item = list[index];
-                        if (window.confirm("删除" + (type === "css" ? "样式" : "脚本") + "「" + ((item && item.name) || "") + "」？")) {
+                        metaTubeConfirm("删除" + (type === "css" ? "样式" : "脚本") + "「" + ((item && item.name) || "") + "」？", function () {
                             list.splice(index, 1);
                             metaTubeSyncCustomInputs(page);
                             metaTubeRenderCustomList(page, type);
-                        }
+                        });
                     }
                 }
             });
@@ -3249,9 +3435,18 @@ define([], function () {
                     return;
                 }
                 if (target.id === "chkAllExternalPlayers") {
-                    Array.prototype.forEach.call(page.querySelectorAll(".chkExternalPlayer"), function (el) {
-                        el.checked = target.checked;
-                    });
+                    var extInputs = Array.prototype.slice.call(page.querySelectorAll(".chkExternalPlayer"));
+                    if (target.checked) {
+                        page.__mtExternalPlayerBeforeAll = extInputs.filter(function (el) { return el.checked; }).map(function (el) { return el.value; });
+                        extInputs.forEach(function (el) { el.checked = true; });
+                    } else {
+                        var prevSelection = page.__mtExternalPlayerBeforeAll;
+                        if (Array.isArray(prevSelection) && prevSelection.length > 0 && prevSelection.length < extInputs.length) {
+                            extInputs.forEach(function (el) { el.checked = prevSelection.indexOf(el.value) !== -1; });
+                        } else {
+                            extInputs.forEach(function (el) { el.checked = false; });
+                        }
+                    }
                     metaTubeUpdateExternalPlayerState(page);
                     return;
                 }
@@ -3277,16 +3472,18 @@ define([], function () {
             });
         }
 
-        function metaTubeApplySavedTabOrder(page, libraryId, tabs) {
+        function metaTubeApplySavedTabOrder(page, libraryId, tabs, internalId) {
             var scope = String(libraryId || "").trim().toLowerCase();
-            if (!scope) { return tabs.slice(); }
+            var internalScope = String(internalId || "").trim().toLowerCase();
+            if (!scope && !internalScope) { return tabs.slice(); }
             var all = Array.isArray(page.__mtLibraryTabOrder) ? page.__mtLibraryTabOrder : [];
             var ordered = [];
             all.forEach(function (raw) {
                 raw = String(raw || "").trim();
                 var sep = raw.lastIndexOf("|");
                 if (sep < 0) { return; }
-                if (raw.slice(0, sep).trim().toLowerCase() !== scope) { return; }
+                var itemScope = raw.slice(0, sep).trim().toLowerCase();
+                if (itemScope !== scope && itemScope !== internalScope) { return; }
                 var name = raw.slice(sep + 1).trim();
                 if (name && ordered.indexOf(name) === -1) { ordered.push(name); }
             });
@@ -3298,18 +3495,36 @@ define([], function () {
         }
 
         function metaTubeCommitLibraryGroupOrder(page, container, names) {
-            if (!container || !container.length && !container.children) { return; }
+            if (!container || (!container.length && !container.children)) { return; }
             var firstChip = (container.querySelectorAll) ? container.querySelector(".metaTubeScannedTab") : container[0];
             var libraryId = firstChip ? String(firstChip.getAttribute("data-library-id") || "").trim().toLowerCase() : "";
-            if (!libraryId || !names || !names.length) { return; }
+            var internalId = firstChip ? String(firstChip.getAttribute("data-library-internal-id") || "").trim().toLowerCase() : "";
+            if (!names || !names.length) { return; }
             var all = Array.isArray(page.__mtLibraryTabOrder) ? page.__mtLibraryTabOrder.slice() : [];
+            if (!internalId) {
+                // “其他”分组（跨库聚合）保存为全局顺序（不带 | 的条目）。
+                all = all.filter(function (entry) { return String(entry || "").indexOf("|") >= 0; });
+                names.forEach(function (name) { all.push(name); });
+                page.__mtLibraryTabOrder = all;
+                return;
+            }
             all = all.filter(function (entry) {
                 var raw = String(entry || "").trim();
                 var sep = raw.lastIndexOf("|");
                 if (sep < 0) { return true; }
-                return raw.slice(0, sep).trim().toLowerCase() !== libraryId;
+                var scope = raw.slice(0, sep).trim().toLowerCase();
+                return scope !== libraryId && scope !== internalId;
             });
-            names.forEach(function (name) { all.push(libraryId + "|" + name); });
+            var hiddenNow = Array.isArray(page.__mtHiddenLibraryTabs) ? page.__mtHiddenLibraryTabs : [];
+            names.forEach(function (name) {
+                var keyInternal = internalId + "|" + name;
+                var keyGuid = libraryId + "|" + name;
+                if (hiddenNow.indexOf(keyInternal) !== -1 || hiddenNow.indexOf(keyGuid) !== -1 ||
+                    hiddenNow.indexOf(name) !== -1) {
+                    return;
+                }
+                all.push(keyInternal);
+            });
             page.__mtLibraryTabOrder = all;
         }
 
@@ -3544,8 +3759,9 @@ define([], function () {
                 }
                 groups.push({
                     id: String(library.id || "").toLowerCase(),
+                    internalId: String(library.internalId || "").trim(),
                     name: String(library.name || "未命名媒体库"),
-                    tabs: metaTubeApplySavedTabOrder(page, String(library.id || "").toLowerCase(), tabs)
+                    tabs: metaTubeApplySavedTabOrder(page, String(library.id || "").toLowerCase(), tabs, String(library.internalId || "").trim())
                 });
                 tabs.forEach(function (name) {
                     seen[name] = true;
@@ -3578,7 +3794,7 @@ define([], function () {
                     return '<span class="metaTubeScannedTab' + (isHidden ? " isHidden" : "") +
                         '" data-tab-name="' + metaTubeCustomEsc(name) +
                         '" data-tab-key="' + metaTubeCustomEsc(tabKey) +
-                        '" data-library-id="' + metaTubeCustomEsc(group.id) + '">' +
+                        '" data-library-id="' + metaTubeCustomEsc(group.id) + '" data-library-internal-id="' + metaTubeCustomEsc(group.internalId || "") + '">' +
                         metaTubeCustomEsc(name) +
                         '<button type="button" class="metaTubeScannedTabBtn" title="' +
                         (isHidden ? "恢复显示" : "隐藏该标签页") + '">' +
@@ -3651,7 +3867,36 @@ define([], function () {
             metaTubeRenderExternalPlayers(page, metaTubeUserRaw(userEnhance, config, "ExternalPlayerButtons", "") || "");
         }
 
+        function metaTubeEnhanceSecretInputs(page) {
+            if (!page) {
+                return;
+            }
+            Array.prototype.forEach.call(page.querySelectorAll('input[type="password"]'), function (input) {
+                if (input.closest && input.closest(".metaTubeSecretInputWrap")) {
+                    return;
+                }
+                var wrap = document.createElement("div");
+                wrap.className = "metaTubeSecretInputWrap";
+                if (input.parentNode) {
+                    input.parentNode.insertBefore(wrap, input);
+                }
+                wrap.appendChild(input);
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "metaTubeSecretToggle";
+                btn.textContent = "显示";
+                btn.setAttribute("aria-label", "显示或隐藏密钥");
+                btn.addEventListener("click", function () {
+                    var show = input.type === "password";
+                    input.type = show ? "text" : "password";
+                    btn.textContent = show ? "隐藏" : "显示";
+                });
+                wrap.appendChild(btn);
+            });
+        }
+
         window.metaTubeInitPage = function (page) {
+            metaTubeEnhanceSecretInputs(page);
             Dashboard.showLoadingMsg();
             var savedTab = "service";
             try {
@@ -3685,9 +3930,6 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableDanmaku', metaTubeUserBool(userEnhance, config, 'EnableDanmaku', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
-                var genreModeVal = (userEnhance && (userEnhance.GenreTaxonomyMode === "r18" || userEnhance.GenreTaxonomyMode === "native"))
-                    ? userEnhance.GenreTaxonomyMode : "auto";
-                $('#selectGenreTaxonomyMode', page).val(genreModeVal);
                 metaTubeLoadCustomManager(page, config, userEnhance);
                 page.__mtLibraryTabOrder = (userEnhance && Array.isArray(userEnhance.LibraryTabOrder))
                     ? userEnhance.LibraryTabOrder.slice()
@@ -3708,6 +3950,7 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableActorWall', metaTubeUserBool(userEnhance, config, 'EnableActorWall', false));
                 metaTubeSetChecked(page, '#chkEnableActorStills', metaTubeUserBool(userEnhance, config, 'EnableActorStills', false));
                 metaTubeUpdateActorWallSortState(page);
+                metaTubeUpdateEnhanceConditionalStates(page);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
                 metaTubeSetChecked(page, '#chkEnableBasicMetadataOnly', config.EnableBasicMetadataOnly);
                 renderGenreMergeProviders(config.GenreMergeProviders || '');
@@ -3725,7 +3968,33 @@ define([], function () {
                 $('#txtJavDbMetadataLastMode', page).text(config.JavDbMetadataLastMode);
                 page.querySelector('#chkEnableBadges').checked = config.EnableBadges;
                 $('#txtBadgeUrl', page).val(config.BadgeUrl).change();
-                $('#txtPrimaryImageRatio', page).val(config.PrimaryImageRatio).change();
+                (function () {
+                    var ratioSelect = document.getElementById('txtPrimaryImageRatio');
+                    if (!ratioSelect) { return; }
+                    var raw = config.PrimaryImageRatio;
+                    var val = String(raw == null ? '-1' : raw);
+                    var num = parseFloat(val);
+                    var options = Array.prototype.slice.call(ratioSelect.options);
+                    var match = options.filter(function (opt) { return opt.value === val; })[0];
+                    if (!match && !isNaN(num)) {
+                        if (Math.abs(num - (2 / 3)) < 0.0005) {
+                            match = options.filter(function (opt) { return opt.value === '-1'; })[0];
+                        } else {
+                            match = options.filter(function (opt) {
+                                var n = parseFloat(opt.value);
+                                return !isNaN(n) && Math.abs(n - num) < 0.0005;
+                            })[0];
+                        }
+                    }
+                    if (!match) {
+                        match = document.createElement('option');
+                        match.value = val;
+                        match.textContent = '自定义（' + val + '）';
+                        ratioSelect.appendChild(match);
+                    }
+                    ratioSelect.value = match.value;
+                    ratioSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                })();
                 $('#txtDefaultImageQuality', page).val(config.DefaultImageQuality).change();
                 config.EnableMovieProviderFilter = true;
                 renderMovieProviderFilter(config.RawMovieProviderFilter);
@@ -3800,6 +4069,20 @@ define([], function () {
             Array.prototype.forEach.call(page.querySelectorAll(".metaTubeTabPanel"), function (panel) {
                 panel.classList.toggle("isActive", panel.getAttribute("data-tab") === tab);
             });
+            var saveBar = page.querySelector(".metaTubeSaveBar");
+            if (saveBar) {
+                saveBar.style.display = tab === "about" ? "none" : "";
+            }
+            if (tab !== "favorite") {
+                try {
+                    MetaTubeSmartDraft = null;
+                } catch (e) {
+                }
+                var editorWrap = page.querySelector("#smartCollectionEditorWrap");
+                if (editorWrap) {
+                    editorWrap.innerHTML = "";
+                }
+            }
             try {
                 localStorage.setItem("metatube.tab", tab);
             } catch (e) {
@@ -3834,13 +4117,19 @@ define([], function () {
         var MetaTubeGenreMergeSearch = "";
         var MetaTubeGenreDiscardSearch = "";
 
+        function metaTubeGenreDecodeEntities(value) {
+            var textarea = document.createElement("textarea");
+            textarea.innerHTML = String(value == null ? "" : value);
+            return textarea.value;
+        }
+
         function applyGenreDecisionSearch(groupEl) {
             var input = $(groupEl).find(".metaTubeGenreDecisionSearch")[0];
             if (!input) { return; }
             var kw = String(input.value || "").trim().toLowerCase();
             var visibleCount = 0;
             $(groupEl).find(".metaTubeGenreDecisionRow").each(function () {
-                var hay = String($(this).attr("data-search") || "");
+                var hay = metaTubeGenreDecodeEntities($(this).attr("data-search") || "").toLowerCase();
                 var match = !kw || hay.indexOf(kw) !== -1;
                 $(this).toggle(match);
                 if (match) { visibleCount++; }
@@ -4105,7 +4394,7 @@ define([], function () {
 
             var unmappedHtml = [];
             (MetaTubeGenreState.unmapped || []).forEach(function (item) {
-                var options = ['<option value=""></option>',
+                var options = ['<option value="">选择目标流派…</option>',
                     '<option value="__custom__">自定义</option>'];
                 MetaTubeGenreState.tags.forEach(function (tag) {
                     options.push('<option value="' + metaTubeGenreEscape(tag.name) + '">' +
@@ -4310,6 +4599,76 @@ define([], function () {
                 .then(function () { return loadGenreSection(page); });
         });
 
+        var MetaTubeToastModulePromise = null;
+
+        function metaTubeShowToastNow(message) {
+            var text = String(message == null ? "" : message);
+            if (!text) { return; }
+            try {
+                if (window.Dashboard && typeof Dashboard.showToast === "function") {
+                    Dashboard.showToast(text);
+                    return;
+                }
+            } catch (e) { }
+            try {
+                if (window.Emby && typeof Emby.toast === "function") {
+                    Emby.toast(text);
+                    return;
+                }
+            } catch (e) { }
+            try {
+                if (window.Emby && typeof Emby.importModule === "function") {
+                    if (!MetaTubeToastModulePromise) {
+                        MetaTubeToastModulePromise = Emby.importModule("./modules/toast/toast.js").then(function (mod) {
+                            var fn = mod && (mod.default || mod);
+                            if (typeof fn !== "function") { throw new Error("toast module unavailable"); }
+                            return fn;
+                        }).catch(function () {
+                            MetaTubeToastModulePromise = null;
+                            return null;
+                        });
+                    }
+                    MetaTubeToastModulePromise.then(function (fn) {
+                        if (typeof fn === "function") {
+                            try { fn(text); } catch (e) { }
+                        }
+                    });
+                }
+            } catch (e) { }
+        }
+
+        function metaTubeUiToast(message) {
+            metaTubeShowToastNow(message);
+        }
+
+        var MetaTubeGenreAutoSyncChain = null;
+
+        function metaTubeQueueGenreAutoSync(page) {
+            // 连续快速保存时复用同一条串行链，避免重复触发多次同步。
+            if (MetaTubeGenreAutoSyncChain) { return MetaTubeGenreAutoSyncChain; }
+            MetaTubeGenreAutoSyncChain = metaTubeActorApi("library/genres/sync", { method: "POST", body: {} })
+                .then(function (res) {
+                    if (res && res.error) {
+                        metaTubeUiToast("设置已保存，但流派自动同步失败：" + res.error);
+                        return;
+                    }
+                    metaTubeUiToast("流派已自动同步到媒体库（更新 " + Number(res && res.updated || 0) + " 部）");
+                    try {
+                        if (page && $.contains(document.documentElement, page)) {
+                            loadGenreSection(page);
+                        }
+                    } catch (e) { }
+                })
+                .catch(function (err) {
+                    metaTubeUiToast("设置已保存，但流派自动同步失败：" + (err && err.message ? err.message : String(err)));
+                })
+                .then(function () {
+                    MetaTubeGenreAutoSyncChain = null;
+                });
+            metaTubeUiToast("已保存设置，正在自动同步流派到媒体库…");
+            return MetaTubeGenreAutoSyncChain;
+        }
+
         $(document).on("click", ".metaTubeGenreExclude", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
             var row = $(this).closest('.metaTubeGenreUnmappedRow');
@@ -4368,12 +4727,37 @@ define([], function () {
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
-                    userSettings.GenreTaxonomyMode = $('#selectGenreTaxonomyMode', form).val() || "auto";
+                    userSettings.GenreTaxonomyMode = "auto";
                     userSettings.EnableExternalPlayer = $('#chkEnableExternalPlayer', form).prop('checked');
                     userSettings.ExternalPlayerIconOnly = $('#chkExternalPlayerIconOnly', form).prop('checked');
                     userSettings.EnableDanmaku = $('#chkEnableDanmaku', form).prop('checked');
                     userSettings.HiddenLibraryTabs = Array.isArray(pageEl.__mtHiddenLibraryTabs) ? pageEl.__mtHiddenLibraryTabs : [];
-                    userSettings.LibraryTabOrder = Array.isArray(pageEl.__mtLibraryTabOrder) ? pageEl.__mtLibraryTabOrder : [];
+                    var rawOrder = Array.isArray(pageEl.__mtLibraryTabOrder) ? pageEl.__mtLibraryTabOrder : [];
+                    var hiddenNow = userSettings.HiddenLibraryTabs;
+                    var libs = Array.isArray(pageEl.__mtLibraryTabLibraries) ? pageEl.__mtLibraryTabLibraries : [];
+                    userSettings.LibraryTabOrder = rawOrder.filter(function (entry) {
+                        var raw = String(entry || "").trim();
+                        var sep = raw.lastIndexOf("|");
+                        if (sep < 0) {
+                            return hiddenNow.indexOf(raw) === -1;
+                        }
+                        var scope = raw.slice(0, sep).trim().toLowerCase();
+                        var label = raw.slice(sep + 1).trim();
+                        for (var i = 0; i < libs.length; i++) {
+                            var lib = libs[i];
+                            if (!lib) { continue; }
+                            var gid = String(lib.id || "").toLowerCase();
+                            var iid = String(lib.internalId || "").trim().toLowerCase();
+                            if (scope === gid || (iid && scope === iid)) {
+                                if (hiddenNow.indexOf(gid + "|" + label) !== -1 ||
+                                    (iid && hiddenNow.indexOf(iid + "|" + label) !== -1) ||
+                                    hiddenNow.indexOf(label) !== -1) {
+                                    return false;
+                                }
+                            }
+                        }
+                        return true;
+                    });
                     if (form.querySelector('#externalPlayerList')) {
                         var allExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer')).map(function (el) { return el.value; });
                         var checkedExt = Array.prototype.slice.call(form.querySelectorAll('.chkExternalPlayer:checked')).map(function (el) { return el.value; });
@@ -4457,6 +4841,8 @@ define([], function () {
                     } catch (e) {
                     }
                     Dashboard.processPluginConfigurationUpdateResult(result);
+                    var pageForSync = form.closest ? form.closest('.MetaTubeConfigurationPage')[0] : null;
+                    metaTubeQueueGenreAutoSync(pageForSync);
                 });
             });
             // Disable default form submission

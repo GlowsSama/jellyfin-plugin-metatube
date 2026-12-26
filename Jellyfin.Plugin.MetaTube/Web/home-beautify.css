@@ -1,4 +1,5 @@
-::-webkit-scrollbar {
+.view[data-type=home] ::-webkit-scrollbar,
+.misty-banner ::-webkit-scrollbar {
 	width: .3em !important;
 }
 
@@ -14,8 +15,13 @@
 
 .view:not(.hide) .skinHeader, .skinHeader-withBackground.headroom-scrolling {
 	width: auto;
-	background-image: linear-gradient(black, transparent) !important;
+	background-image: linear-gradient(rgba(0, 0, 0, .55), transparent) !important;
 	background-color: unset !important;
+}
+
+html.theme-light .view:not(.hide) .skinHeader,
+html.theme-light .skinHeader-withBackground.headroom-scrolling {
+	background-image: linear-gradient(rgba(255, 255, 255, .78), transparent) !important;
 }
 
 .view[data-type=home]:not(.hide) > div:nth-child(1) .scrollSlider.padded-top-page {
@@ -99,6 +105,7 @@
 }
 
 .misty-banner-cover {
+	display: block;
 	width: 100%;
 	max-height: 100vh;
 	user-select: none;
@@ -190,6 +197,8 @@
 	width: 100%;
 	margin: min(.72em, max(.48em, 1.78vw));
 	margin-top: 0;
+	margin-left: 0;
+	margin-right: 0;
 	position: absolute;
 	top: 0;
 	z-index: 1;
@@ -221,15 +230,21 @@
 
 .misty-banner-info h1 {
 	color: #fff !important;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 	font-size: clamp(2rem, -.362rem + 6.75vw, 4.7rem);
 	font-weight: bolder;
+	line-height: 1.12;
 	margin: 0;
 	text-shadow: 0 4px 10px rgb(0 0 0 / 20%);
 	/* margin-bottom: clamp(0rem, -.545rem + 2.73vw, 1.5rem); */
 	max-width: 80%;
-	white-space: nowrap;
+	max-height: 2.24em;
 	overflow: hidden;
+	overflow-wrap: anywhere;
 	text-overflow: ellipsis;
+	white-space: normal;
 }
 
 .misty-banner-info p {
@@ -245,6 +260,9 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	overflow: hidden;
+	overflow-wrap: anywhere;
+	text-overflow: ellipsis;
+	word-break: break-word;
 }
 
 .misty-banner-info button {
@@ -276,19 +294,19 @@
 }
 
 @media screen and (max-width: 35em) {
-	.misty-banner-info{
+	.misty-banner-info {
 		height: auto;
 		bottom: 0;
 		top: unset;
+	}
 
-		> div > p {
-			font-size: 1rem;
-		}
+	.misty-banner-info > div > p {
+		font-size: 1rem;
+	}
 
-		button{
-			transition-duration: 0s;
-			transition-delay: 0s;
-		}
+	.misty-banner-info button {
+		transition-duration: 0s;
+		transition-delay: 0s;
 	}
 	.misty-banner-logo 	{
 		display: none !important;
@@ -313,4 +331,9 @@
 
 .misty-banner-library-overflow {
 	overflow: visible !important;
+}
+
+/* M057 UI 设计修复：首页分区标题与卡片左缘对齐 */
+.view[data-type=home] .sectionTitle {
+	margin-left: 0 !important;
 }

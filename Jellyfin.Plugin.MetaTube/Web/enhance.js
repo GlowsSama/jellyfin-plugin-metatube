@@ -254,9 +254,10 @@
     }
 
     function whenApiReady(callback) {
+        var started = Date.now();
         (function check() {
             var token = getToken();
-            if (token) {
+            if (token || Date.now() - started > 20000) {
                 callback(token);
                 return;
             }
@@ -281,6 +282,14 @@
             .then(applyConfig)
             .catch(function (error) {
                 console.error("[MetaTube 增强] 读取插件配置失败", error);
+                try {
+                    var cachedLink = document.getElementById("mt-detail-beautify");
+                    if (cachedLink && cachedLink.parentNode) {
+                        cachedLink.parentNode.removeChild(cachedLink);
+                    }
+                    localStorage.removeItem("metatube.enhance.detailBeautify");
+                } catch (e) {
+                }
             });
     });
 })();

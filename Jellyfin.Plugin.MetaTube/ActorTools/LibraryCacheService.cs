@@ -11,6 +11,7 @@ internal sealed class LibraryCacheSnapshot
 {
     public DateTime UpdatedAtUtc { get; set; }
     public Dictionary<string, List<ActorEntry>> Actors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<ActorEntry>> RoleActors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, List<GenreEntry>> Genres { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, List<GenreEntry>> Tags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -22,6 +23,7 @@ internal sealed class LibraryCacheSnapshot
 internal static class LibraryCacheService
 {
     private const string CacheFileName = "metatube-library-cache.json";
+    public static readonly TimeSpan MaxSnapshotAge = TimeSpan.FromHours(6);
     private static readonly object Gate = new();
     private static readonly object DebounceGate = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -48,6 +50,31 @@ internal static class LibraryCacheService
             new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, int> GenreCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, int> TagCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> RoleFlags { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> RoleActorCount { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> RoleDirectorCount { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> RoleStaffCount { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> RoleAllCount { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, long> RoleUpdated { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Dictionary<string, int>> RolePlaysByUser { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        public void AddRolePlays(string userId, string name, int plays)
+        {
+            if (plays <= 0 || string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(name))
+            {
+                return;
+            }
+
+            if (!RolePlaysByUser.TryGetValue(userId, out var map))
+            {
+                map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                RolePlaysByUser[userId] = map;
+            }
+
+            map.TryGetValue(name, out var current);
+            map[name] = current + plays;
+        }
 
         public void AddPlays(string userId, string actorName, int plays)
         {
@@ -274,6 +301,13 @@ internal static class LibraryCacheService
         return uid + "|" + (parentId ?? string.Empty).Trim();
     }
 
+    private static bool IsSnapshotFreshLocked()
+    {
+        return _snapshot != null &&
+               _snapshot.UpdatedAtUtc != default &&
+               DateTime.UtcNow - _snapshot.UpdatedAtUtc <= MaxSnapshotAge;
+    }
+
     public static bool TryGetActors(string key, out List<ActorEntry> actors)
     {
         actors = null;
@@ -285,7 +319,30 @@ internal static class LibraryCacheService
         EnsureLoaded();
         lock (Gate)
         {
-            if (_snapshot?.Actors != null && _snapshot.Actors.TryGetValue(key, out var found) && found != null)
+            if (IsSnapshotFreshLocked() && _snapshot.Actors != null &&
+                _snapshot.Actors.TryGetValue(key, out var found) && found != null)
+            {
+                actors = found;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool TryGetRoleActors(string key, out List<ActorEntry> actors)
+    {
+        actors = null;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        EnsureLoaded();
+        lock (Gate)
+        {
+            if (IsSnapshotFreshLocked() && _snapshot.RoleActors != null &&
+                _snapshot.RoleActors.TryGetValue(key, out var found) && found != null)
             {
                 actors = found;
                 return true;
@@ -306,7 +363,8 @@ internal static class LibraryCacheService
         EnsureLoaded();
         lock (Gate)
         {
-            if (_snapshot?.Genres != null && _snapshot.Genres.TryGetValue(key, out var found) && found != null)
+            if (IsSnapshotFreshLocked() && _snapshot.Genres != null &&
+                _snapshot.Genres.TryGetValue(key, out var found) && found != null)
             {
                 genres = found;
                 return true;
@@ -327,7 +385,8 @@ internal static class LibraryCacheService
         EnsureLoaded();
         lock (Gate)
         {
-            if (_snapshot?.Tags != null && _snapshot.Tags.TryGetValue(key, out var found) && found != null)
+            if (IsSnapshotFreshLocked() && _snapshot.Tags != null &&
+                _snapshot.Tags.TryGetValue(key, out var found) && found != null)
             {
                 tags = found;
                 return true;
@@ -365,6 +424,68 @@ internal static class LibraryCacheService
         }
 
         UpdateAndSave(snapshot => snapshot.Tags[key] = tags);
+    }
+
+    public static void InvalidateGenresAndTags()
+    {
+        lock (Gate)
+        {
+            if (_snapshot == null)
+            {
+                return;
+            }
+            _snapshot.Genres = new Dictionary<string, List<GenreEntry>>(StringComparer.OrdinalIgnoreCase);
+            _snapshot.Tags = new Dictionary<string, List<GenreEntry>>(StringComparer.OrdinalIgnoreCase);
+            _snapshot.UpdatedAtUtc = DateTime.UtcNow;
+            _loaded = true;
+            SaveLocked();
+        }
+    }
+
+    public static bool RefreshSync()
+    {
+        if (!IsEnabled)
+        {
+            return false;
+        }
+
+        if (Interlocked.Exchange(ref _refreshing, 1) == 1)
+        {
+            // 已有刷新在跑：等它结束即可，不再排队第二轮，保证 Sync=true 返回时状态为 running=false。
+            for (var i = 0; i < 480; i++)
+            {
+                Thread.Sleep(250);
+                if (Volatile.Read(ref _refreshing) == 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        try
+        {
+            RefreshAll();
+            // 刷新期间若有新的刷新请求（例如媒体库事件），同步再跑一轮直到干净。
+            while (Interlocked.Exchange(ref _refreshAgain, 0) == 1)
+            {
+                RefreshAll();
+            }
+            return true;
+        }
+        catch (Exception exception)
+        {
+            WriteLog("同步刷新媒体库缓存失败: " + exception);
+            return false;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _refreshing, 0);
+            if (Interlocked.Exchange(ref _refreshAgain, 0) == 1 && IsEnabled)
+            {
+                RequestRefresh();
+            }
+        }
     }
 
     private static void EnsureLoaded()
@@ -460,12 +581,19 @@ internal static class LibraryCacheService
             users = Array.Empty<User>();
         }
 
-        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
+        var videoItems = (libraryManager.GetItemList(new InternalItemsQuery
         {
             MediaTypes = new[] { MediaType.Video },
             Recursive = true,
             IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
         }) ?? Array.Empty<BaseItem>()).ToList();
+        var seriesItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { "Series" },
+            Recursive = true
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var allItems = videoItems.Concat(seriesItems).Where(item => item != null)
+            .GroupBy(item => item.InternalId).Select(g => g.First()).ToList();
 
         var personByName = new Dictionary<string, BaseItem>(StringComparer.OrdinalIgnoreCase);
         try
@@ -530,6 +658,8 @@ internal static class LibraryCacheService
 
                 var itemUpdated = GetItemUpdatedUnix(item);
                 var actorNames = new List<string>();
+                var roleFlagsByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                if (!string.Equals(item.GetType().Name, "Series", StringComparison.Ordinal))
                 try
                 {
                     var people = libraryManager.GetItemPeople(item);
@@ -543,16 +673,39 @@ internal static class LibraryCacheService
                                 continue;
                             }
 
-                            if (person.Type != PersonType.Actor && person.Type != PersonType.GuestStar)
+                            var name = (person.Name ?? string.Empty).Trim();
+                            if (name.Length == 0)
                             {
                                 continue;
                             }
 
-                            var name = (person.Name ?? string.Empty).Trim();
-                            if (name.Length > 0 && seen.Add(name))
+                            var isActor = person.Type == PersonType.Actor || person.Type == PersonType.GuestStar;
+                            if (isActor && seen.Add(name))
                             {
                                 actorNames.Add(name);
                             }
+
+                            var typeName = person.Type.ToString();
+                            int flag;
+                            if (isActor || typeName == "SupportingActor")
+                            {
+                                flag = 2;
+                            }
+                            else if (typeName == "Director")
+                            {
+                                flag = 4;
+                            }
+                            else if (typeName == "None" || typeName.Length == 0)
+                            {
+                                continue;
+                            }
+                            else
+                            {
+                                flag = 8;
+                            }
+
+                            roleFlagsByName.TryGetValue(name, out var prevFlags);
+                            roleFlagsByName[name] = prevFlags | flag;
                         }
                     }
                 }
@@ -618,7 +771,7 @@ internal static class LibraryCacheService
                         folderAccs[folderId] = acc;
                     }
 
-                    AddItem(acc, actorNames, genreNames, tagNames, playsByUser, null, itemUpdated);
+                    AddItem(acc, actorNames, genreNames, tagNames, playsByUser, null, itemUpdated, roleFlagsByName);
                 }
 
                 foreach (var user in users)
@@ -640,7 +793,7 @@ internal static class LibraryCacheService
                         continue;
                     }
 
-                    AddItem(allAcc, actorNames, genreNames, tagNames, playsByUser, uid, itemUpdated);
+                    AddItem(allAcc, actorNames, genreNames, tagNames, playsByUser, uid, itemUpdated, roleFlagsByName);
                 }
             }
             catch
@@ -668,6 +821,7 @@ internal static class LibraryCacheService
 
                 var key = CacheKey(uid, folderId.ToString(CultureInfo.InvariantCulture));
                 snapshot.Actors[key] = BuildActors(acc, uid, personByName);
+                snapshot.RoleActors[key] = BuildRoleActors(acc, uid, personByName);
                 snapshot.Genres[key] = BuildGenres(acc.GenreCounts, genreIds);
                 snapshot.Tags[key] = BuildGenres(acc.TagCounts, tagIds);
             }
@@ -676,6 +830,7 @@ internal static class LibraryCacheService
             {
                 var allKey = CacheKey(uid, string.Empty);
                 snapshot.Actors[allKey] = BuildActors(allAcc, uid, personByName);
+                snapshot.RoleActors[allKey] = BuildRoleActors(allAcc, uid, personByName);
                 snapshot.Genres[allKey] = BuildGenres(allAcc.GenreCounts, genreIds);
                 snapshot.Tags[allKey] = BuildGenres(allAcc.TagCounts, tagIds);
             }
@@ -691,6 +846,70 @@ internal static class LibraryCacheService
         WriteLog("媒体库缓存已更新 | users=" + users.Length + " items=" + allItems.Count +
                  " actorKeys=" + snapshot.Actors.Count + " ms=" +
                  (int)(DateTime.UtcNow - started).TotalMilliseconds);
+    }
+
+    private static List<ActorEntry> BuildRoleActors(KeyAccumulator acc, string userId,
+        Dictionary<string, BaseItem> personByName)
+    {
+        var list = new List<ActorEntry>();
+        acc.RolePlaysByUser.TryGetValue(userId, out var playsMap);
+        foreach (var pair in acc.RoleFlags)
+        {
+            if (!personByName.TryGetValue(pair.Key, out var personItem))
+            {
+                continue;
+            }
+
+            var id = personItem.InternalId;
+            if (id <= 0)
+            {
+                continue;
+            }
+
+            var hasImage = false;
+            var imageTag = string.Empty;
+            try
+            {
+                hasImage = personItem.HasImage(ImageType.Primary, 0);
+                var imageInfo = personItem.GetImageInfo(ImageType.Primary, 0);
+                if (imageInfo != null)
+                {
+                    imageTag = imageInfo.DateModified.ToUnixTimeSeconds()
+                        .ToString(CultureInfo.InvariantCulture);
+                }
+            }
+            catch
+            {
+            }
+
+            var plays = 0;
+            if (playsMap != null)
+            {
+                playsMap.TryGetValue(pair.Key, out plays);
+            }
+
+            acc.RoleActorCount.TryGetValue(pair.Key, out var actorCount);
+            acc.RoleDirectorCount.TryGetValue(pair.Key, out var directorCount);
+            acc.RoleStaffCount.TryGetValue(pair.Key, out var staffCount);
+            acc.RoleAllCount.TryGetValue(pair.Key, out var allCount);
+            acc.RoleUpdated.TryGetValue(pair.Key, out var updated);
+            list.Add(new ActorEntry
+            {
+                Id = id,
+                Name = pair.Key,
+                Count = actorCount,
+                Plays = plays,
+                HasImage = hasImage,
+                ImageTag = imageTag,
+                Updated = updated,
+                RoleFlags = pair.Value,
+                DirectorCount = directorCount,
+                StaffCount = staffCount,
+                AllCount = allCount
+            });
+        }
+
+        return list;
     }
 
     private static Dictionary<string, long> BuildIdMap(ILibraryManager libraryManager, string itemType)
@@ -721,7 +940,8 @@ internal static class LibraryCacheService
     }
 
     private static void AddItem(KeyAccumulator acc, List<string> actorNames, List<string> genreNames,
-        List<string> tagNames, Dictionary<string, int> playsByUser, string playsOnlyUser, long itemUpdated)
+        List<string> tagNames, Dictionary<string, int> playsByUser, string playsOnlyUser, long itemUpdated,
+        Dictionary<string, int> roleFlagsByName = null)
     {
         foreach (var name in actorNames)
         {
@@ -744,6 +964,53 @@ internal static class LibraryCacheService
                 foreach (var pair in playsByUser)
                 {
                     acc.AddPlays(pair.Key, name, pair.Value);
+                }
+            }
+        }
+
+        if (roleFlagsByName != null)
+        {
+            foreach (var pair in roleFlagsByName)
+            {
+                var name = pair.Key;
+                var flags = pair.Value;
+                acc.RoleFlags.TryGetValue(name, out var prevFlags);
+                acc.RoleFlags[name] = prevFlags | flags;
+                if ((flags & 2) != 0)
+                {
+                    acc.RoleActorCount.TryGetValue(name, out var ac);
+                    acc.RoleActorCount[name] = ac + 1;
+                }
+                if ((flags & 4) != 0)
+                {
+                    acc.RoleDirectorCount.TryGetValue(name, out var dc);
+                    acc.RoleDirectorCount[name] = dc + 1;
+                }
+                if ((flags & 8) != 0)
+                {
+                    acc.RoleStaffCount.TryGetValue(name, out var sc);
+                    acc.RoleStaffCount[name] = sc + 1;
+                }
+                acc.RoleAllCount.TryGetValue(name, out var allc);
+                acc.RoleAllCount[name] = allc + 1;
+                acc.RoleUpdated.TryGetValue(name, out var updated);
+                if (itemUpdated > updated)
+                {
+                    acc.RoleUpdated[name] = itemUpdated;
+                }
+                if (!string.IsNullOrEmpty(playsOnlyUser))
+                {
+                    if (playsByUser.TryGetValue(playsOnlyUser, out var plays))
+                    {
+                        acc.AddRolePlays(playsOnlyUser, name, plays);
+                    }
+                }
+                else
+                {
+                    foreach (var playPair in playsByUser)
+                    {
+                        acc.AddRolePlays(playPair.Key, name, playPair.Value);
+                    }
                 }
             }
         }

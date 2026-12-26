@@ -143,10 +143,11 @@
         if (!mainDetailButtons) {
             return;
         }
-        let playBtnsWrapper = document.getElementById(playBtnsWrapperId);
-        if (playBtnsWrapper) {
-            playBtnsWrapper.remove();
-        }
+        document.querySelectorAll("#" + playBtnsWrapperId).forEach(function (node) {
+            if (node && node.parentNode) {
+                node.parentNode.removeChild(node);
+            }
+        });
         function generateButtonHTML({ id, title, desc, iconId, iconName }) {
             // jellyfin icon class: material-icons
             return `
@@ -291,6 +292,15 @@
     }
 
     function showFlag() {
+        if (isEmby) {
+            const hash = window.location.hash || "";
+            if (!/[?&]id=/.test(hash)) {
+                return false;
+            }
+            if (findVisibleMainButtons()) {
+                return true;
+            }
+        }
         let mediaInfoDiv = document.querySelector(selectors.embyMediaInfoDiv);
         let btnManualRecording = document.querySelector(selectors.embyBtnManualRecording);
         if (!isEmby) {
@@ -300,14 +310,39 @@
         return !!mediaInfoDiv || !!btnManualRecording;
     }
 
+    function currentItemIdFromLocation() {
+        const hash = window.location.hash || "";
+        const m = /[?&]id=([^&]+)/.exec(hash);
+        if (m && m[1]) {
+            try {
+                return decodeURIComponent(m[1]);
+            } catch (e) {
+                return m[1];
+            }
+        }
+        const search = window.location.search || "";
+        const sm = /[?&]id=([^&]+)/.exec(search);
+        if (sm && sm[1]) {
+            try {
+                return decodeURIComponent(sm[1]);
+            } catch (e) {
+                return sm[1];
+            }
+        }
+        return "";
+    }
+
     async function getItemInfo() {
         let userId = ApiClient._serverInfo.UserId;
-        let itemId = /\?id=([A-Za-z0-9]+)/.exec(window.location.hash)[1];
+        let itemId = currentItemIdFromLocation();
+        if (!itemId) {
+            throw new Error("missing item id");
+        }
         let response = await ApiClient.getItem(userId, itemId);
         // Continue playing next episode of current series
         if (response.Type == "Series") {
             let seriesNextUpItems = await ApiClient.getNextUpEpisodes({ SeriesId: itemId, UserId: userId });
-            if (seriesNextUpItems.Items.length > 0) {
+            if (seriesNextUpItems && seriesNextUpItems.Items && seriesNextUpItems.Items.length > 0) {
                 console.log("nextUpItemId: " + seriesNextUpItems.Items[0].Id);
                 return await ApiClient.getItem(userId, seriesNextUpItems.Items[0].Id);
             }
@@ -315,8 +350,10 @@
         // Play first episode of current season
         if (response.Type == "Season") {
             let seasonItems = await ApiClient.getItems(userId, { parentId: itemId });
-            console.log("seasonItemId: " + seasonItems.Items[0].Id);
-            return await ApiClient.getItem(userId, seasonItems.Items[0].Id);
+            if (seasonItems && seasonItems.Items && seasonItems.Items.length > 0) {
+                console.log("seasonItemId: " + seasonItems.Items[0].Id);
+                return await ApiClient.getItem(userId, seasonItems.Items[0].Id);
+            }
         }
         // Play current episode or movie
         if (response.MediaSources?.length > 0) {
@@ -325,8 +362,11 @@
         }
         // Default play first, episode/playlist first media
         let firstItems = await ApiClient.getItems(userId, { parentId: itemId, Recursive: true, IsFolder: false, Limit: 1 });
-        console.log("firstItemId: " + firstItems.Items[0].Id);
-        return await ApiClient.getItem(userId, firstItems.Items[0].Id);
+        if (firstItems && firstItems.Items && firstItems.Items.length > 0) {
+            console.log("firstItemId: " + firstItems.Items[0].Id);
+            return await ApiClient.getItem(userId, firstItems.Items[0].Id);
+        }
+        throw new Error("no playable media source");
     }
 
     function getSeek(position) {
@@ -680,6 +720,9 @@
         const buttonEleArr = playBtnsWrapper.querySelectorAll("button");
         buttonEleArr.forEach(btnEle => {
             const btn = playBtns.find(btn => btn.id === btnEle.id);
+            if (!btn) {
+                return;
+            }
             const shouldHide = flag && btn.osCheck && !btn.osCheck.some(check => check());
             console.log(`${btn.id} Should Hide: ${shouldHide}`);
             btnEle.style.display = shouldHide ? 'none' : 'block';
@@ -728,7 +771,14 @@
         const streamUrl = encodeURI(mediaInfo.streamUrl);
         if (await writeClipboard(streamUrl)) {
             console.log(`copyUrl = ${streamUrl}`);
-            this.innerText = 'Copy Success';
+            const btn = this;
+            const original = btn.innerText;
+            btn.innerText = 'Copy Success';
+            setTimeout(function () {
+                if (btn) {
+                    btn.innerText = original;
+                }
+            }, 1500);
         }
     }
 
@@ -766,11 +816,20 @@
     // emby/jellyfin CustomEvent
     // see: https://github.com/MediaBrowser/emby-web-defaultskin/blob/822273018b82a4c63c2df7618020fb837656868d/nowplaying/videoosd.js#L691
     // monitor dom changements
+    function removeAllExternalWrappers() {
+        document.querySelectorAll("#" + playBtnsWrapperId).forEach(function (node) {
+            if (node && node.parentNode) {
+                node.parentNode.removeChild(node);
+            }
+        });
+    }
+
     function ensureExternalPlayer() {
         try {
             if (isEmby) {
                 const hash = window.location.hash || "";
                 if (!/[?&]id=/.test(hash)) {
+                    removeAllExternalWrappers();
                     return;
                 }
             }
@@ -781,9 +840,15 @@
             if (!mainBtns) {
                 return;
             }
-            const existing = document.getElementById(playBtnsWrapperId);
-            if (existing && mainBtns.nextElementSibling === existing &&
-                existing.childElementCount === playBtns.length) {
+            const existing = mainBtns.nextElementSibling && mainBtns.nextElementSibling.id === playBtnsWrapperId
+                ? mainBtns.nextElementSibling
+                : null;
+            if (existing && existing.childElementCount === playBtns.length) {
+                document.querySelectorAll("#" + playBtnsWrapperId).forEach(function (node) {
+                    if (node !== existing && node.parentNode) {
+                        node.parentNode.removeChild(node);
+                    }
+                });
                 return;
             }
             init();
