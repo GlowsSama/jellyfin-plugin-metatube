@@ -1,0 +1,989 @@
+[
+  {
+    "guid": "01cc53ec-c415-4108-bbd4-a684a9801a32",
+    "name": "MetaTube",
+    "description": "MetaTube Plugin for Jellyfin/Emby.",
+    "overview": "MetaTube Plugin for Jellyfin/Emby.",
+    "owner": "MetaTube",
+    "category": "Metadata",
+    "imageUrl": "https://raw.githubusercontent.com/metatube-community/jellyfin-plugin-metatube/main/Jellyfin.Plugin.MetaTube/thumb.png",
+    "versions": [
+      {
+        "checksum": "419d87f36c836f0db093572e4a4de986",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1226.2015.0/Jellyfin.MetaTube@v2026.1226.2015.0.zip",
+        "timestamp": "2026-12-26T12:15:54Z",
+        "version": "2026.1226.2015.0"
+      },
+      {
+        "checksum": "eeaa826a110d89c4f2d5326a7c6f7673",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1225.1732.0/Jellyfin.MetaTube@v2026.1225.1732.0.zip",
+        "timestamp": "2026-12-25T09:32:41Z",
+        "version": "2026.1225.1732.0"
+      },
+      {
+        "checksum": "ae6478e7dd4452908dcb7f8aa1ee60cc",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1225.043.0/Jellyfin.MetaTube@v2026.1225.043.0.zip",
+        "timestamp": "2026-12-24T16:43:45Z",
+        "version": "2026.1225.043.0"
+      },
+      {
+        "checksum": "3590088f26e8d7d330a826ea87d0b3e5",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.1601.0/Jellyfin.MetaTube@v2026.1224.1601.0.zip",
+        "timestamp": "2026-12-24T08:02:01Z",
+        "version": "2026.1224.1601.0"
+      },
+      {
+        "checksum": "35c6cc8b00f1cedb7b8601142df2d1d2",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.1410.0/Jellyfin.MetaTube@v2026.1224.1410.0.zip",
+        "timestamp": "2026-12-24T06:11:05Z",
+        "version": "2026.1224.1410.0"
+      },
+      {
+        "checksum": "b83c54a92e165dd36be233f17e239aea",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.1339.0/Jellyfin.MetaTube@v2026.1224.1339.0.zip",
+        "timestamp": "2026-12-24T05:40:17Z",
+        "version": "2026.1224.1339.0"
+      },
+      {
+        "checksum": "29c976767d57784f4c6e0f562207ddca",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.1259.0/Jellyfin.MetaTube@v2026.1224.1259.0.zip",
+        "timestamp": "2026-12-24T04:59:52Z",
+        "version": "2026.1224.1259.0"
+      },
+      {
+        "checksum": "7e1254166fbfb622bb824b5e3dc7e7d9",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.228.0/Jellyfin.MetaTube@v2026.1224.228.0.zip",
+        "timestamp": "2026-12-23T18:28:52Z",
+        "version": "2026.1224.228.0"
+      },
+      {
+        "checksum": "69293968c4cb718d929518acacccf4cc",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.212.0/Jellyfin.MetaTube@v2026.1224.212.0.zip",
+        "timestamp": "2026-12-23T18:12:24Z",
+        "version": "2026.1224.212.0"
+      },
+      {
+        "checksum": "be5277edc573f76a6ee2757806c57568",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.153.0/Jellyfin.MetaTube@v2026.1224.153.0.zip",
+        "timestamp": "2026-12-23T17:53:23Z",
+        "version": "2026.1224.153.0"
+      },
+      {
+        "checksum": "fcad4b6dc2f011ac6465a291fe0c1504",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1224.111.0/Jellyfin.MetaTube@v2026.1224.111.0.zip",
+        "timestamp": "2026-12-23T17:12:14Z",
+        "version": "2026.1224.111.0"
+      },
+      {
+        "checksum": "318f199fc1b1ca0c51ea5250e418264b",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.2054.0/Jellyfin.MetaTube@v2026.1223.2054.0.zip",
+        "timestamp": "2026-12-23T12:55:20Z",
+        "version": "2026.1223.2054.0"
+      },
+      {
+        "checksum": "69a34431302300575bc3a3053df6faa1",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.2009.0/Jellyfin.MetaTube@v2026.1223.2009.0.zip",
+        "timestamp": "2026-12-23T12:10:22Z",
+        "version": "2026.1223.2009.0"
+      },
+      {
+        "checksum": "d0e0be29c29a765aba603b443a21e4db",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.2001.0/Jellyfin.MetaTube@v2026.1223.2001.0.zip",
+        "timestamp": "2026-12-23T12:02:02Z",
+        "version": "2026.1223.2001.0"
+      },
+      {
+        "checksum": "8f628b2b49cd81c57dd7f693ce8970f3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1952.0/Jellyfin.MetaTube@v2026.1223.1952.0.zip",
+        "timestamp": "2026-12-23T11:52:30Z",
+        "version": "2026.1223.1952.0"
+      },
+      {
+        "checksum": "53b7f099ba92d5bb9cbfe770ddcc8f19",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1941.0/Jellyfin.MetaTube@v2026.1223.1941.0.zip",
+        "timestamp": "2026-12-23T11:41:21Z",
+        "version": "2026.1223.1941.0"
+      },
+      {
+        "checksum": "63555c1cfd5a30fc8e1b3b53bfd8b2b4",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1922.0/Jellyfin.MetaTube@v2026.1223.1922.0.zip",
+        "timestamp": "2026-12-23T11:23:13Z",
+        "version": "2026.1223.1922.0"
+      },
+      {
+        "checksum": "a61086da484f8677e267b1f6c125b43a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1919.0/Jellyfin.MetaTube@v2026.1223.1919.0.zip",
+        "timestamp": "2026-12-23T11:20:26Z",
+        "version": "2026.1223.1919.0"
+      },
+      {
+        "checksum": "08ec9f031af2fe3ebfc1da3b47b42a28",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1912.0/Jellyfin.MetaTube@v2026.1223.1912.0.zip",
+        "timestamp": "2026-12-23T11:13:10Z",
+        "version": "2026.1223.1912.0"
+      },
+      {
+        "checksum": "6b1924f14d05ca49cb0e65d0f159df78",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1905.0/Jellyfin.MetaTube@v2026.1223.1905.0.zip",
+        "timestamp": "2026-12-23T11:05:44Z",
+        "version": "2026.1223.1905.0"
+      },
+      {
+        "checksum": "b490e14f740ad481df4f6763fb69e798",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1859.0/Jellyfin.MetaTube@v2026.1223.1859.0.zip",
+        "timestamp": "2026-12-23T10:59:46Z",
+        "version": "2026.1223.1859.0"
+      },
+      {
+        "checksum": "943dd920f25c9439a0fac20d4da22aa1",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1852.0/Jellyfin.MetaTube@v2026.1223.1852.0.zip",
+        "timestamp": "2026-12-23T10:52:36Z",
+        "version": "2026.1223.1852.0"
+      },
+      {
+        "checksum": "e76b21a564e4c28dbd6cc3b7bb547b77",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1847.0/Jellyfin.MetaTube@v2026.1223.1847.0.zip",
+        "timestamp": "2026-12-23T10:48:19Z",
+        "version": "2026.1223.1847.0"
+      },
+      {
+        "checksum": "616643d1e05c05a8482f2dba992e8488",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1747.0/Jellyfin.MetaTube@v2026.1223.1747.0.zip",
+        "timestamp": "2026-12-23T09:47:22Z",
+        "version": "2026.1223.1747.0"
+      },
+      {
+        "checksum": "2b4cbbe9a7c8071eb6a02ab2f404e846",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1720.0/Jellyfin.MetaTube@v2026.1223.1720.0.zip",
+        "timestamp": "2026-12-23T09:21:12Z",
+        "version": "2026.1223.1720.0"
+      },
+      {
+        "checksum": "2cb321e20fb5f1d12d28d603cd7b1bca",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1509.0/Jellyfin.MetaTube@v2026.1223.1509.0.zip",
+        "timestamp": "2026-12-23T07:09:51Z",
+        "version": "2026.1223.1509.0"
+      },
+      {
+        "checksum": "60e44fab9a873fa1957c47a484fdb99c",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1453.0/Jellyfin.MetaTube@v2026.1223.1453.0.zip",
+        "timestamp": "2026-12-23T06:54:13Z",
+        "version": "2026.1223.1453.0"
+      },
+      {
+        "checksum": "c14a6a93bf1d0cfe4c89266c81adb4ab",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1403.0/Jellyfin.MetaTube@v2026.1223.1403.0.zip",
+        "timestamp": "2026-12-23T06:04:39Z",
+        "version": "2026.1223.1403.0"
+      },
+      {
+        "checksum": "ec9e98893cf6fcb99e0d601aa561c706",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1356.0/Jellyfin.MetaTube@v2026.1223.1356.0.zip",
+        "timestamp": "2026-12-23T05:56:27Z",
+        "version": "2026.1223.1356.0"
+      },
+      {
+        "checksum": "18b40571a0eb9758a81bccdd967cd09d",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1346.0/Jellyfin.MetaTube@v2026.1223.1346.0.zip",
+        "timestamp": "2026-12-23T05:46:27Z",
+        "version": "2026.1223.1346.0"
+      },
+      {
+        "checksum": "944ddab749346f7f3d026c2d174ca3ca",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1316.0/Jellyfin.MetaTube@v2026.1223.1316.0.zip",
+        "timestamp": "2026-12-23T05:17:04Z",
+        "version": "2026.1223.1316.0"
+      },
+      {
+        "checksum": "0edf19bcc45871fd8097c8d2297afdf4",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1257.0/Jellyfin.MetaTube@v2026.1223.1257.0.zip",
+        "timestamp": "2026-12-23T04:58:14Z",
+        "version": "2026.1223.1257.0"
+      },
+      {
+        "checksum": "b5429e029f0fcc9ac364a2fac8b6401e",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1247.0/Jellyfin.MetaTube@v2026.1223.1247.0.zip",
+        "timestamp": "2026-12-23T04:47:34Z",
+        "version": "2026.1223.1247.0"
+      },
+      {
+        "checksum": "f0f3e2f621cd418bb03907626e5808ad",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1218.0/Jellyfin.MetaTube@v2026.1223.1218.0.zip",
+        "timestamp": "2026-12-23T04:19:10Z",
+        "version": "2026.1223.1218.0"
+      },
+      {
+        "checksum": "89e80b9b92d6f555d95071417caeb7e3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1145.0/Jellyfin.MetaTube@v2026.1223.1145.0.zip",
+        "timestamp": "2026-12-23T03:45:56Z",
+        "version": "2026.1223.1145.0"
+      },
+      {
+        "checksum": "46d700d0516091b9341093712e3aa06c",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1056.0/Jellyfin.MetaTube@v2026.1223.1056.0.zip",
+        "timestamp": "2026-12-23T02:56:24Z",
+        "version": "2026.1223.1056.0"
+      },
+      {
+        "checksum": "1aad4d8bcab7f4a07443543a2e0ea531",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1053.0/Jellyfin.MetaTube@v2026.1223.1053.0.zip",
+        "timestamp": "2026-12-23T02:54:03Z",
+        "version": "2026.1223.1053.0"
+      },
+      {
+        "checksum": "fe9ca67649ec2d4b2ed5c79a6746fbb3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1051.0/Jellyfin.MetaTube@v2026.1223.1051.0.zip",
+        "timestamp": "2026-12-23T02:51:44Z",
+        "version": "2026.1223.1051.0"
+      },
+      {
+        "checksum": "a1625c62fc419a03d9a27d2a1680e653",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.1024.0/Jellyfin.MetaTube@v2026.1223.1024.0.zip",
+        "timestamp": "2026-12-23T02:26:49Z",
+        "version": "2026.1223.1024.0"
+      },
+      {
+        "checksum": "1ebde335e465848e013a4352e126e1dd",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.320.0/Jellyfin.MetaTube@v2026.1223.320.0.zip",
+        "timestamp": "2026-12-22T19:20:52Z",
+        "version": "2026.1223.320.0"
+      },
+      {
+        "checksum": "228fe5dd7ea9495af3a723e20633c5a2",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.248.0/Jellyfin.MetaTube@v2026.1223.248.0.zip",
+        "timestamp": "2026-12-22T18:49:22Z",
+        "version": "2026.1223.248.0"
+      },
+      {
+        "checksum": "1e8878419a8770136f73d1332bbce52f",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.136.0/Jellyfin.MetaTube@v2026.1223.136.0.zip",
+        "timestamp": "2026-12-22T17:36:23Z",
+        "version": "2026.1223.136.0"
+      },
+      {
+        "checksum": "67ec02b681202b125dcd9490d3ecc19a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.127.0/Jellyfin.MetaTube@v2026.1223.127.0.zip",
+        "timestamp": "2026-12-22T17:27:57Z",
+        "version": "2026.1223.127.0"
+      },
+      {
+        "checksum": "f2dbb67696377caa0511510ca2e92cd8",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.122.0/Jellyfin.MetaTube@v2026.1223.122.0.zip",
+        "timestamp": "2026-12-22T17:22:27Z",
+        "version": "2026.1223.122.0"
+      },
+      {
+        "checksum": "a52805a7d8f321db99c80b2358a8cd0c",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.114.0/Jellyfin.MetaTube@v2026.1223.114.0.zip",
+        "timestamp": "2026-12-22T17:14:22Z",
+        "version": "2026.1223.114.0"
+      },
+      {
+        "checksum": "7984d2e5183ba28126ba90cb3886a369",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.109.0/Jellyfin.MetaTube@v2026.1223.109.0.zip",
+        "timestamp": "2026-12-22T17:09:37Z",
+        "version": "2026.1223.109.0"
+      },
+      {
+        "checksum": "750575e2243a0a01d37d24278e128891",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.107.0/Jellyfin.MetaTube@v2026.1223.107.0.zip",
+        "timestamp": "2026-12-22T17:07:30Z",
+        "version": "2026.1223.107.0"
+      },
+      {
+        "checksum": "b10c904ace9e15ffd8d9af490c55cc80",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.032.0/Jellyfin.MetaTube@v2026.1223.032.0.zip",
+        "timestamp": "2026-12-22T16:32:46Z",
+        "version": "2026.1223.032.0"
+      },
+      {
+        "checksum": "a18dd365143f5d45d8756f6b293a46d2",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1223.026.0/Jellyfin.MetaTube@v2026.1223.026.0.zip",
+        "timestamp": "2026-12-22T16:26:44Z",
+        "version": "2026.1223.026.0"
+      },
+      {
+        "checksum": "eb269aa8546afea804918c1f631ceadb",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2353.0/Jellyfin.MetaTube@v2026.1222.2353.0.zip",
+        "timestamp": "2026-12-22T15:53:39Z",
+        "version": "2026.1222.2353.0"
+      },
+      {
+        "checksum": "c98935790302e3338ffd33395b2bfa78",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2337.0/Jellyfin.MetaTube@v2026.1222.2337.0.zip",
+        "timestamp": "2026-12-22T15:37:27Z",
+        "version": "2026.1222.2337.0"
+      },
+      {
+        "checksum": "bd25316f273d5617970638bccbf9574a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2328.0/Jellyfin.MetaTube@v2026.1222.2328.0.zip",
+        "timestamp": "2026-12-22T15:28:32Z",
+        "version": "2026.1222.2328.0"
+      },
+      {
+        "checksum": "4290ded965e2a031eeb35395d0a99cbc",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2322.0/Jellyfin.MetaTube@v2026.1222.2322.0.zip",
+        "timestamp": "2026-12-22T15:23:13Z",
+        "version": "2026.1222.2322.0"
+      },
+      {
+        "checksum": "292b7de938b0f820be04873452333434",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2310.0/Jellyfin.MetaTube@v2026.1222.2310.0.zip",
+        "timestamp": "2026-12-22T15:10:44Z",
+        "version": "2026.1222.2310.0"
+      },
+      {
+        "checksum": "4751099e1d51c7cdb6bb64bb32ee115d",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2302.0/Jellyfin.MetaTube@v2026.1222.2302.0.zip",
+        "timestamp": "2026-12-22T15:02:55Z",
+        "version": "2026.1222.2302.0"
+      },
+      {
+        "checksum": "b9a866477c26981b281348a8682e2ec7",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2251.0/Jellyfin.MetaTube@v2026.1222.2251.0.zip",
+        "timestamp": "2026-12-22T14:52:04Z",
+        "version": "2026.1222.2251.0"
+      },
+      {
+        "checksum": "2490dcfd1620559147234bbaaf3f1a6b",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2233.0/Jellyfin.MetaTube@v2026.1222.2233.0.zip",
+        "timestamp": "2026-12-22T14:33:40Z",
+        "version": "2026.1222.2233.0"
+      },
+      {
+        "checksum": "34c47b6b154fd7d83da441e045100857",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2142.0/Jellyfin.MetaTube@v2026.1222.2142.0.zip",
+        "timestamp": "2026-12-22T13:42:35Z",
+        "version": "2026.1222.2142.0"
+      },
+      {
+        "checksum": "5872de5144972466105d7aa8a6297464",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2133.0/Jellyfin.MetaTube@v2026.1222.2133.0.zip",
+        "timestamp": "2026-12-22T13:34:10Z",
+        "version": "2026.1222.2133.0"
+      },
+      {
+        "checksum": "734c9d625f1bf39a5608326d7d44eb39",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2130.0/Jellyfin.MetaTube@v2026.1222.2130.0.zip",
+        "timestamp": "2026-12-22T13:30:30Z",
+        "version": "2026.1222.2130.0"
+      },
+      {
+        "checksum": "0de90270be2cfdfb4693dc630e7cafc9",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2114.0/Jellyfin.MetaTube@v2026.1222.2114.0.zip",
+        "timestamp": "2026-12-22T13:14:51Z",
+        "version": "2026.1222.2114.0"
+      },
+      {
+        "checksum": "7521d3f51c13451b7f81fe0824744bc0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2105.0/Jellyfin.MetaTube@v2026.1222.2105.0.zip",
+        "timestamp": "2026-12-22T13:05:27Z",
+        "version": "2026.1222.2105.0"
+      },
+      {
+        "checksum": "2ee71703cf8ab714fc061172593ec1f3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.2043.0/Jellyfin.MetaTube@v2026.1222.2043.0.zip",
+        "timestamp": "2026-12-22T12:44:20Z",
+        "version": "2026.1222.2043.0"
+      },
+      {
+        "checksum": "501ed05dfb1ac397beff928547c03db2",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1956.0/Jellyfin.MetaTube@v2026.1222.1956.0.zip",
+        "timestamp": "2026-12-22T11:56:42Z",
+        "version": "2026.1222.1956.0"
+      },
+      {
+        "checksum": "25320ba08256999b27bec72053162799",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1918.0/Jellyfin.MetaTube@v2026.1222.1918.0.zip",
+        "timestamp": "2026-12-22T11:18:47Z",
+        "version": "2026.1222.1918.0"
+      },
+      {
+        "checksum": "a6fc97b7266a3bb02c6f957739545d76",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1849.0/Jellyfin.MetaTube@v2026.1222.1849.0.zip",
+        "timestamp": "2026-12-22T10:49:44Z",
+        "version": "2026.1222.1849.0"
+      },
+      {
+        "checksum": "9775cba96eaf2a68d90118609b3e0f5b",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1800.0/Jellyfin.MetaTube@v2026.1222.1800.0.zip",
+        "timestamp": "2026-12-22T10:00:28Z",
+        "version": "2026.1222.1800.0"
+      },
+      {
+        "checksum": "256d57e7e93c5c8cd1d68c7b4726e22b",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1749.0/Jellyfin.MetaTube@v2026.1222.1749.0.zip",
+        "timestamp": "2026-12-22T09:49:34Z",
+        "version": "2026.1222.1749.0"
+      },
+      {
+        "checksum": "6627cecffe02ec5c27013f86c69644ec",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1738.0/Jellyfin.MetaTube@v2026.1222.1738.0.zip",
+        "timestamp": "2026-12-22T09:39:19Z",
+        "version": "2026.1222.1738.0"
+      },
+      {
+        "checksum": "b96c6c447ea8707ccfd7ad7ad1753c4e",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1735.0/Jellyfin.MetaTube@v2026.1222.1735.0.zip",
+        "timestamp": "2026-12-22T09:36:11Z",
+        "version": "2026.1222.1735.0"
+      },
+      {
+        "checksum": "3aea6da64a873784e6348766295e2892",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1732.0/Jellyfin.MetaTube@v2026.1222.1732.0.zip",
+        "timestamp": "2026-12-22T09:32:29Z",
+        "version": "2026.1222.1732.0"
+      },
+      {
+        "checksum": "e3ede3d1adb3ec6406ada8173ce431f3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1726.0/Jellyfin.MetaTube@v2026.1222.1726.0.zip",
+        "timestamp": "2026-12-22T09:26:33Z",
+        "version": "2026.1222.1726.0"
+      },
+      {
+        "checksum": "3988e4d6f20172e0ac53047d75c27d52",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1714.0/Jellyfin.MetaTube@v2026.1222.1714.0.zip",
+        "timestamp": "2026-12-22T09:14:24Z",
+        "version": "2026.1222.1714.0"
+      },
+      {
+        "checksum": "f6476132e2ad1b7fbe4dc01a6945c99d",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1653.0/Jellyfin.MetaTube@v2026.1222.1653.0.zip",
+        "timestamp": "2026-12-22T08:54:20Z",
+        "version": "2026.1222.1653.0"
+      },
+      {
+        "checksum": "0b56bfc9c2c32d59d5858c1be3a45c67",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1609.0/Jellyfin.MetaTube@v2026.1222.1609.0.zip",
+        "timestamp": "2026-12-22T08:09:42Z",
+        "version": "2026.1222.1609.0"
+      },
+      {
+        "checksum": "da91b6066243781e0eeea2851746a9b0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1549.0/Jellyfin.MetaTube@v2026.1222.1549.0.zip",
+        "timestamp": "2026-12-22T07:49:53Z",
+        "version": "2026.1222.1549.0"
+      },
+      {
+        "checksum": "798f49b49b112319cdb0c338feb6047a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1532.0/Jellyfin.MetaTube@v2026.1222.1532.0.zip",
+        "timestamp": "2026-12-22T07:32:19Z",
+        "version": "2026.1222.1532.0"
+      },
+      {
+        "checksum": "5a432c476eead12351563cdd47548a7b",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1458.0/Jellyfin.MetaTube@v2026.1222.1458.0.zip",
+        "timestamp": "2026-12-22T06:59:10Z",
+        "version": "2026.1222.1458.0"
+      },
+      {
+        "checksum": "116144194b0e34653007360f31a7e51d",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1420.0/Jellyfin.MetaTube@v2026.1222.1420.0.zip",
+        "timestamp": "2026-12-22T06:21:14Z",
+        "version": "2026.1222.1420.0"
+      },
+      {
+        "checksum": "5b07dd951737cc6c2642c52d30f84ac0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.1355.0/Jellyfin.MetaTube@v2026.1222.1355.0.zip",
+        "timestamp": "2026-12-22T05:55:32Z",
+        "version": "2026.1222.1355.0"
+      },
+      {
+        "checksum": "2c2925e9d86b9c79231e060fddd517a8",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.358.0/Jellyfin.MetaTube@v2026.1222.358.0.zip",
+        "timestamp": "2026-12-21T19:58:48Z",
+        "version": "2026.1222.358.0"
+      },
+      {
+        "checksum": "02043ad0a1a448a18d8f9ec7c0dfab27",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.335.0/Jellyfin.MetaTube@v2026.1222.335.0.zip",
+        "timestamp": "2026-12-21T19:36:24Z",
+        "version": "2026.1222.335.0"
+      },
+      {
+        "checksum": "ef584aab73f75cfbaa3fecdb06d76b7a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.310.0/Jellyfin.MetaTube@v2026.1222.310.0.zip",
+        "timestamp": "2026-12-21T19:10:29Z",
+        "version": "2026.1222.310.0"
+      },
+      {
+        "checksum": "304d1f34940adb5a37405984a53dd0c0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.245.0/Jellyfin.MetaTube@v2026.1222.245.0.zip",
+        "timestamp": "2026-12-21T18:46:11Z",
+        "version": "2026.1222.245.0"
+      },
+      {
+        "checksum": "5d2ebc748b5c82fb12bbdd7622f4fb58",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.205.0/Jellyfin.MetaTube@v2026.1222.205.0.zip",
+        "timestamp": "2026-12-21T18:05:58Z",
+        "version": "2026.1222.205.0"
+      },
+      {
+        "checksum": "d259f3a2c64a8789572e70edba5d9bfb",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.146.0/Jellyfin.MetaTube@v2026.1222.146.0.zip",
+        "timestamp": "2026-12-21T17:46:29Z",
+        "version": "2026.1222.146.0"
+      },
+      {
+        "checksum": "810d3cd0368b95068d74203bdaf71fad",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.130.0/Jellyfin.MetaTube@v2026.1222.130.0.zip",
+        "timestamp": "2026-12-21T17:30:55Z",
+        "version": "2026.1222.130.0"
+      },
+      {
+        "checksum": "b68823d6b4d6e71076aca315ddf10c42",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1222.110.0/Jellyfin.MetaTube@v2026.1222.110.0.zip",
+        "timestamp": "2026-12-21T17:11:13Z",
+        "version": "2026.1222.110.0"
+      },
+      {
+        "checksum": "a82b9cae44d1ad49fa217dfe4b911ccf",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1221.2312.0/Jellyfin.MetaTube@v2026.1221.2312.0.zip",
+        "timestamp": "2026-12-21T15:12:39Z",
+        "version": "2026.1221.2312.0"
+      },
+      {
+        "checksum": "f939070396ba7e8c63869a5e202c2717",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1215.210.0/Jellyfin.MetaTube@v2026.1215.210.0.zip",
+        "timestamp": "2026-12-14T18:10:43Z",
+        "version": "2026.1215.210.0"
+      },
+      {
+        "checksum": "95345f55f4e01327e520a1ae8d248c05",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1130.709.0/Jellyfin.MetaTube@v2026.1130.709.0.zip",
+        "timestamp": "2026-11-29T23:09:22Z",
+        "version": "2026.1130.709.0"
+      },
+      {
+        "checksum": "fae2eb67903912e7755b3966e0bf0677",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.2150.0/Jellyfin.MetaTube@v2026.1123.2150.0.zip",
+        "timestamp": "2026-11-23T13:50:41Z",
+        "version": "2026.1123.2150.0"
+      },
+      {
+        "checksum": "f6df1b11e4f1aafef1aa3e740cc498b7",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.2134.0/Jellyfin.MetaTube@v2026.1123.2134.0.zip",
+        "timestamp": "2026-11-23T13:34:34Z",
+        "version": "2026.1123.2134.0"
+      },
+      {
+        "checksum": "e688f5c331c4a9061ce920f1f5c0c3c3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.2107.0/Jellyfin.MetaTube@v2026.1123.2107.0.zip",
+        "timestamp": "2026-11-23T13:07:27Z",
+        "version": "2026.1123.2107.0"
+      },
+      {
+        "checksum": "69c27298441089b8851f03cbcdd1e08a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.1259.0/Jellyfin.MetaTube@v2026.1123.1259.0.zip",
+        "timestamp": "2026-11-23T12:59:26Z",
+        "version": "2026.1123.1259.0"
+      },
+      {
+        "checksum": "2581110436ec55bb03e818a12a66d319",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.1201.0/Jellyfin.MetaTube@v2026.1123.1201.0.zip",
+        "timestamp": "2026-11-23T12:02:10Z",
+        "version": "2026.1123.1201.0"
+      },
+      {
+        "checksum": "1878a7b135ca6db18a3b6de32a969e9f",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.1158.0/Jellyfin.MetaTube@v2026.1123.1158.0.zip",
+        "timestamp": "2026-11-23T11:58:34Z",
+        "version": "2026.1123.1158.0"
+      },
+      {
+        "checksum": "0a454f95c3e1a6def76709a30ada0990",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.1043.0/Jellyfin.MetaTube@v2026.1123.1043.0.zip",
+        "timestamp": "2026-11-23T10:44:02Z",
+        "version": "2026.1123.1043.0"
+      },
+      {
+        "checksum": "5d07583b45aa9273b552a9a4c047acf3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.1025.0/Jellyfin.MetaTube@v2026.1123.1025.0.zip",
+        "timestamp": "2026-11-23T10:26:02Z",
+        "version": "2026.1123.1025.0"
+      },
+      {
+        "checksum": "1522babc1f83887b650620837b380729",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.301.0/Jellyfin.MetaTube@v2026.1123.301.0.zip",
+        "timestamp": "2026-11-23T03:02:10Z",
+        "version": "2026.1123.301.0"
+      },
+      {
+        "checksum": "cd7f6e04f8a87d1aa7d7a8cae6409636",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.215.0/Jellyfin.MetaTube@v2026.1123.215.0.zip",
+        "timestamp": "2026-11-23T02:16:07Z",
+        "version": "2026.1123.215.0"
+      },
+      {
+        "checksum": "0546698f4ff8ff29a1046d0667d76ffd",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1123.142.0/Jellyfin.MetaTube@v2026.1123.142.0.zip",
+        "timestamp": "2026-11-23T01:43:05Z",
+        "version": "2026.1123.142.0"
+      },
+      {
+        "checksum": "87524d0eace4e3ea8947dbb5d0a0f171",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1122.1320.0/Jellyfin.MetaTube@v2026.1122.1320.0.zip",
+        "timestamp": "2026-11-22T13:21:03Z",
+        "version": "2026.1122.1320.0"
+      },
+      {
+        "checksum": "8c7a09bd99c1f02c666cb0a71fe632b5",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1120.1619.0/Jellyfin.MetaTube@v2026.1120.1619.0.zip",
+        "timestamp": "2026-11-20T16:19:21Z",
+        "version": "2026.1120.1619.0"
+      },
+      {
+        "checksum": "66a833cf049a85d57acb1aafffdd913b",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1116.932.0/Jellyfin.MetaTube@v2026.1116.932.0.zip",
+        "timestamp": "2026-11-16T09:33:12Z",
+        "version": "2026.1116.932.0"
+      },
+      {
+        "checksum": "e7308ffcd198e5dd35cc76962d625d2e",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1116.903.0/Jellyfin.MetaTube@v2026.1116.903.0.zip",
+        "timestamp": "2026-11-16T09:03:26Z",
+        "version": "2026.1116.903.0"
+      },
+      {
+        "checksum": "b9356eb4e0f29345fd2049ba197512c9",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1116.847.0/Jellyfin.MetaTube@v2026.1116.847.0.zip",
+        "timestamp": "2026-11-16T08:48:37Z",
+        "version": "2026.1116.847.0"
+      },
+      {
+        "checksum": "4260c6d60fa56fae08bfab4138251074",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1116.835.0/Jellyfin.MetaTube@v2026.1116.835.0.zip",
+        "timestamp": "2026-11-16T08:35:28Z",
+        "version": "2026.1116.835.0"
+      },
+      {
+        "checksum": "dff7fc475181dc80b89cfc76c1f815e9",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1116.718.0/Jellyfin.MetaTube@v2026.1116.718.0.zip",
+        "timestamp": "2026-11-16T07:19:10Z",
+        "version": "2026.1116.718.0"
+      },
+      {
+        "checksum": "520bfa851e92f069b1aa70cd15e42e5a",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1115.1431.0/Jellyfin.MetaTube@v2026.1115.1431.0.zip",
+        "timestamp": "2026-11-15T14:31:40Z",
+        "version": "2026.1115.1431.0"
+      },
+      {
+        "checksum": "c574d309ea1efeb9ad1baff9c0b91cb6",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1113.1114.0/Jellyfin.MetaTube@v2026.1113.1114.0.zip",
+        "timestamp": "2026-11-13T11:15:16Z",
+        "version": "2026.1113.1114.0"
+      },
+      {
+        "checksum": "fe6d9de8201f84f2c57cbb9d8505a3b0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/GlowsSama/jellyfin-plugin-metatube/releases/download/v2026.1113.724.0/Jellyfin.MetaTube@v2026.1113.724.0.zip",
+        "timestamp": "2026-11-13T07:24:29Z",
+        "version": "2026.1113.724.0"
+      },
+      {
+        "checksum": "83a19c0236b786ee2b4b2b6a58fd2ac0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2026.1113.710.0/Jellyfin.MetaTube@v2026.1113.710.0.zip",
+        "timestamp": "2026-11-13T07:10:47Z",
+        "version": "2026.1113.710.0"
+      },
+      {
+        "checksum": "3ca56b00fa6e52106a0db7848ec0f20c",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.1102.2200.0/Jellyfin.MetaTube@v2025.1102.2200.0.zip",
+        "timestamp": "2025-11-02T22:00:34Z",
+        "version": "2025.1102.2200.0"
+      },
+      {
+        "checksum": "e73b0c9a2a1f9703370488b99db2f2f0",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.1025.2000.0/Jellyfin.MetaTube@v2025.1025.2000.0.zip",
+        "timestamp": "2025-10-25T20:01:12Z",
+        "version": "2025.1025.2000.0"
+      },
+      {
+        "checksum": "34160774efe937116a5eba92132875c3",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.1025.400.0/Jellyfin.MetaTube@v2025.1025.400.0.zip",
+        "timestamp": "2025-10-25T04:01:07Z",
+        "version": "2025.1025.400.0"
+      },
+      {
+        "checksum": "926fdc5ccd18c8c5a19b66381abf5c71",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.1022.2118.0/Jellyfin.MetaTube@v2025.1022.2118.0.zip",
+        "timestamp": "2025-10-22T21:19:17Z",
+        "version": "2025.1022.2118.0"
+      },
+      {
+        "checksum": "c158e46ad3360519feec4fe0a978ad57",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.9.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.410.110.0/Jellyfin.MetaTube@v2025.410.110.0.zip",
+        "timestamp": "2025-04-10T01:10:32Z",
+        "version": "2025.410.110.0"
+      },
+      {
+        "checksum": "0ed70d96744948a8531bd0cd15b2fde5",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.9.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.407.2120.0/Jellyfin.MetaTube@v2025.407.2120.0.zip",
+        "timestamp": "2025-04-07T21:20:29Z",
+        "version": "2025.407.2120.0"
+      },
+      {
+        "checksum": "06dcb258aacdd0aac4215ea228929cf7",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.9.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2025.222.2100.0/Jellyfin.MetaTube@v2025.222.2100.0.zip",
+        "timestamp": "2025-02-22T21:00:28Z",
+        "version": "2025.222.2100.0"
+      },
+      {
+        "checksum": "19ac5febbe22b21eacdb3dde3a588c89",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.9.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2024.1031.200.0/Jellyfin.MetaTube@v2024.1031.200.0.zip",
+        "timestamp": "2024-10-31T02:00:35Z",
+        "version": "2024.1031.200.0"
+      },
+      {
+        "checksum": "d815c45c124641a225e113ba6612250e",
+        "changelog": "Auto Released by Actions",
+        "targetAbi": "10.8.0.0",
+        "sourceUrl": "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/v2024.205.435.0/Jellyfin.MetaTube@v2024.205.435.0.zip",
+        "timestamp": "2024-02-05T04:35:33Z",
+        "version": "2024.205.435.0"
+      }
+    ]
+  }
+]
