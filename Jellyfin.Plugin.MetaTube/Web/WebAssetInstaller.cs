@@ -85,7 +85,7 @@ public static class WebAssetInstaller
             using (var sha = SHA256.Create())
             {
                 var combined = new List<byte>();
-                foreach (var name in bootstrapFiles)
+                foreach (var name in assets.Values.Distinct().OrderBy(n => n, StringComparer.Ordinal))
                 {
                     var filePath = Path.Combine(webDir, name);
                     if (File.Exists(filePath))

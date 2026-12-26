@@ -414,15 +414,19 @@ input.searchfields-txtSearch {
 }
 
 .view-item-item .detailNameContainer .itemPrimaryNameContainer {
-  flex-wrap: nowrap !important;
-  align-items: flex-start;
+  display: block !important;
+  align-items: normal !important;
 }
 .view-item-item .detailNameContainer .itemPrimaryNameContainer h1.itemName-primary {
-  flex: 0 1 auto;
+  display: inline;
   min-width: 0;
 }
 .view-item-item .detailNameContainer .itemPrimaryNameContainer .btnDetailEdit {
-  margin-top: 0.3em;
+  display: inline-flex !important;
+  vertical-align: middle;
+  position: relative;
+  top: -5px;
+  margin-top: 0;
   margin-left: 0.25em;
   flex-shrink: 0;
 }
@@ -639,4 +643,9 @@ input.searchfields-txtSearch {
 }
 .mtMetaModal .mtMetaModalMore:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+/* M057 UI 设计修复：详情页演职人员标题与海报左缘对齐 */
+.view-item-item .sectionTitle {
+  margin-left: 0 !important;
 }

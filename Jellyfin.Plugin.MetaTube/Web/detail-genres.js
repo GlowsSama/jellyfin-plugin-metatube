@@ -166,6 +166,9 @@
                     explicitSkip = true;
                 }
             } else {
+                if (metaTax.ignored && metaTax.ignored[key]) {
+                    return;
+                }
                 canonical = aliases[key] || normalized[key] || "";
             }
             if (explicitSkip) {
@@ -295,6 +298,8 @@
         var canonical;
         if (Object.prototype.hasOwnProperty.call(decisions, key)) {
             canonical = decisions[key];
+        } else if (metaTax.ignored && metaTax.ignored[key]) {
+            canonical = "";
         } else {
             canonical = aliases[key] || normalized[key] || name;
         }
@@ -420,7 +425,7 @@
         var rowHeight = chips[0].offsetHeight || 28;
         var visible = chips.length;
         for (var i = 0; i < chips.length; i++) {
-            if (chips[i].offsetTop - baseTop > rowHeight * 1.4) {
+            if (chips[i].offsetTop - baseTop > rowHeight * 0.5) {
                 visible = i;
                 break;
             }
@@ -847,6 +852,30 @@
                 anchor.parentNode.insertBefore(container, anchor);
             }
         }
+        try {
+            var resizeBox = container.querySelector(".mtDetailGenreChips");
+            if (resizeBox && typeof ResizeObserver !== "undefined") {
+                if (container.__mtResizeObserver) {
+                    try { container.__mtResizeObserver.disconnect(); } catch (e) {}
+                }
+                container.__mtResizeObserver = new ResizeObserver(function () {
+                    if (!document.documentElement.contains(container) ||
+                        container.getAttribute("data-rendered") !== "1") {
+                        return;
+                    }
+                    var boxNow = container.querySelector(".mtDetailGenreChips");
+                    if (!boxNow) {
+                        return;
+                    }
+                    var width = String(boxNow.offsetWidth);
+                    if (container.getAttribute("data-box-w") !== width) {
+                        applyCollapse(container, container.getAttribute("data-expanded") === "1");
+                    }
+                });
+                container.__mtResizeObserver.observe(resizeBox);
+            }
+        } catch (e) {
+        }
         view.classList.add("mtHasDetailGenres");
         hideNativeGenres(view);
 
@@ -1003,9 +1032,15 @@
         itemPromise.then(function (item) {
             view.removeAttribute("data-mt-genres-loading");
             if (!document.documentElement.contains(view) || !item) {
+                var placeholder = view.querySelector(".mtDetailGenres[data-placeholder='1']");
+                if (placeholder && placeholder.parentNode) {
+                    placeholder.parentNode.removeChild(placeholder);
+                }
                 return;
             }
             renderFromItem(view, item, itemId, true);
+        }).catch(function () {
+            view.removeAttribute("data-mt-genres-loading");
         });
     }
 

@@ -235,6 +235,31 @@ public static class ApiClient
         return await GetDataAsync<ActorInfo>(apiUrl, true, cancellationToken);
     }
 
+    public sealed class GenreProjectionPage
+    {
+        public List<GenreProjectionItem> Items { get; set; } = new();
+        public int Total { get; set; }
+    }
+
+    public sealed class GenreProjectionItem
+    {
+        public string Provider { get; set; } = string.Empty;
+        public string Id { get; set; } = string.Empty;
+        public string Number { get; set; } = string.Empty;
+        public List<string> Genres { get; set; } = new();
+    }
+
+    public static async Task<GenreProjectionPage> GetGenreProjectionPageAsync(int offset, int limit,
+        CancellationToken cancellationToken)
+    {
+        var url = ComposeUrl("/v1/genres/projection", new NameValueCollection
+        {
+            { "offset", offset.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            { "limit", limit.ToString(System.Globalization.CultureInfo.InvariantCulture) }
+        });
+        return await GetDataAsync<GenreProjectionPage>(url, true, cancellationToken);
+    }
+
     public static async Task<MovieInfo> GetMovieInfoAsync(string provider, string id,
         CancellationToken cancellationToken)
     {

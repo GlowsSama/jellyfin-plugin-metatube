@@ -12,6 +12,11 @@
     }
     var $ = window.jQuery || window.$;
     if (!$) { console.warn("MetaTube 首页美化: jQuery 不可用"); return; }
+function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+}
 class CommonUtils {
 	static selectWait(selector, func, times, interval) {
 		var _times = times || 100, //100次
@@ -91,6 +96,10 @@ class CommonUtils {
 function md5(a){function b(a,b){return(a<<b)|(a>>>(32-b))}function c(a,b){var c,d,e,f,g;return(e=2147483648&a),(f=2147483648&b),(c=1073741824&a),(d=1073741824&b),(g=(1073741823&a)+(1073741823&b)),c&d?2147483648^g^e^f:c|d?(1073741824&g?3221225472^g^e^f:1073741824^g^e^f):g^e^f}function d(a,b,c){return(a&b)|(~a&c)}function e(a,b,c){return(a&c)|(b&~c)}function f(a,b,c){return a^b^c}function g(a,b,c){return b^(a|~c)}function h(a,e,f,g,h,i,j){return(a=c(a,c(c(d(e,f,g),h),j))),c(b(a,i),e)}function i(a,d,f,g,h,i,j){return(a=c(a,c(c(e(d,f,g),h),j))),c(b(a,i),d)}function j(a,d,e,g,h,i,j){return(a=c(a,c(c(f(d,e,g),h),j))),c(b(a,i),d)}function k(a,d,e,f,h,i,j){return(a=c(a,c(c(g(d,e,f),h),j))),c(b(a,i),d)}function l(a){for(var b,c=a.length,d=c+8,e=(d-(d%64))/64,f=16*(e+1),g=new Array(f-1),h=0,i=0;c>i;)(b=(i-(i%4))/4),(h=(i%4)*8),(g[b]=g[b]|(a.charCodeAt(i)<<h)),i++;return(b=(i-(i%4))/4),(h=(i%4)*8),(g[b]=g[b]|(128<<h)),(g[f-2]=c<<3),(g[f-1]=c>>>29),g}function m(a){var b,c,d="",e="";for(c=0;3>=c;c++)(b=(a>>>(8*c))&255),(e="0"+b.toString(16)),(d+=e.substr(e.length-2,2));return d}function n(a){a=a.replace(/\r\n/g,"\n");for(var b="",c=0;c<a.length;c++){var d=a.charCodeAt(c);128>d?(b+=String.fromCharCode(d)):d>127&&2048>d?((b+=String.fromCharCode((d>>6)|192)),(b+=String.fromCharCode((63&d)|128))):((b+=String.fromCharCode((d>>12)|224)),(b+=String.fromCharCode(((d>>6)&63)|128)),(b+=String.fromCharCode((63&d)|128)))}return b}var o,p,q,r,s,t,u,v,w,x=[],y=7,z=12,A=17,B=22,C=5,D=9,E=14,F=20,G=4,H=11,I=16,J=23,K=6,L=10,M=15,N=21;for(a=n(a),x=l(a),t=1732584193,u=4023233417,v=2562383102,w=271733878,o=0;o<x.length;o+=16)(p=t),(q=u),(r=v),(s=w),(t=h(t,u,v,w,x[o+0],y,3614090360)),(w=h(w,t,u,v,x[o+1],z,3905402710)),(v=h(v,w,t,u,x[o+2],A,606105819)),(u=h(u,v,w,t,x[o+3],B,3250441966)),(t=h(t,u,v,w,x[o+4],y,4118548399)),(w=h(w,t,u,v,x[o+5],z,1200080426)),(v=h(v,w,t,u,x[o+6],A,2821735955)),(u=h(u,v,w,t,x[o+7],B,4249261313)),(t=h(t,u,v,w,x[o+8],y,1770035416)),(w=h(w,t,u,v,x[o+9],z,2336552879)),(v=h(v,w,t,u,x[o+10],A,4294925233)),(u=h(u,v,w,t,x[o+11],B,2304563134)),(t=h(t,u,v,w,x[o+12],y,1804603682)),(w=h(w,t,u,v,x[o+13],z,4254626195)),(v=h(v,w,t,u,x[o+14],A,2792965006)),(u=h(u,v,w,t,x[o+15],B,1236535329)),(t=i(t,u,v,w,x[o+1],C,4129170786)),(w=i(w,t,u,v,x[o+6],D,3225465664)),(v=i(v,w,t,u,x[o+11],E,643717713)),(u=i(u,v,w,t,x[o+0],F,3921069994)),(t=i(t,u,v,w,x[o+5],C,3593408605)),(w=i(w,t,u,v,x[o+10],D,38016083)),(v=i(v,w,t,u,x[o+15],E,3634488961)),(u=i(u,v,w,t,x[o+4],F,3889429448)),(t=i(t,u,v,w,x[o+9],C,568446438)),(w=i(w,t,u,v,x[o+14],D,3275163606)),(v=i(v,w,t,u,x[o+3],E,4107603335)),(u=i(u,v,w,t,x[o+8],F,1163531501)),(t=i(t,u,v,w,x[o+13],C,2850285829)),(w=i(w,t,u,v,x[o+2],D,4243563512)),(v=i(v,w,t,u,x[o+7],E,1735328473)),(u=i(u,v,w,t,x[o+12],F,2368359562)),(t=j(t,u,v,w,x[o+5],G,4294588738)),(w=j(w,t,u,v,x[o+8],H,2272392833)),(v=j(v,w,t,u,x[o+11],I,1839030562)),(u=j(u,v,w,t,x[o+14],J,4259657740)),(t=j(t,u,v,w,x[o+1],G,2763975236)),(w=j(w,t,u,v,x[o+4],H,1272893353)),(v=j(v,w,t,u,x[o+7],I,4139469664)),(u=j(u,v,w,t,x[o+10],J,3200236656)),(t=j(t,u,v,w,x[o+13],G,681279174)),(w=j(w,t,u,v,x[o+0],H,3936430074)),(v=j(v,w,t,u,x[o+3],I,3572445317)),(u=j(u,v,w,t,x[o+6],J,76029189)),(t=j(t,u,v,w,x[o+9],G,3654602809)),(w=j(w,t,u,v,x[o+12],H,3873151461)),(v=j(v,w,t,u,x[o+15],I,530742520)),(u=j(u,v,w,t,x[o+2],J,3299628645)),(t=k(t,u,v,w,x[o+0],K,4096336452)),(w=k(w,t,u,v,x[o+7],L,1126891415)),(v=k(v,w,t,u,x[o+14],M,2878612391)),(u=k(u,v,w,t,x[o+5],N,4237533241)),(t=k(t,u,v,w,x[o+12],K,1700485571)),(w=k(w,t,u,v,x[o+3],L,2399980690)),(v=k(v,w,t,u,x[o+10],M,4293915773)),(u=k(u,v,w,t,x[o+1],N,2240044497)),(t=k(t,u,v,w,x[o+8],K,1873313359)),(w=k(w,t,u,v,x[o+15],L,4264355552)),(v=k(v,w,t,u,x[o+6],M,2734768916)),(u=k(u,v,w,t,x[o+13],N,1309151649)),(t=k(t,u,v,w,x[o+4],K,4149444226)),(w=k(w,t,u,v,x[o+11],L,3174756917)),(v=k(v,w,t,u,x[o+2],M,718787259)),(u=k(u,v,w,t,x[o+9],N,3951481745)),(t=c(t,p)),(u=c(u,q)),(v=c(v,r)),(w=c(w,s));var O=m(t)+m(u)+m(v)+m(w);return O.toLowerCase()}
 class Home {
 	static start() {
+		if (window.__metaTubeHomeBeautifyTimer) {
+			clearInterval(window.__metaTubeHomeBeautifyTimer);
+			window.__metaTubeHomeBeautifyTimer = null;
+		}
 		this.cache = {
 			items: undefined,
 			item: new Map(),
@@ -99,8 +108,19 @@ class Home {
 		this.coverOptions = { type: "Backdrop", maxWidth: 3000 };
 		this.logoOptions = { type: "Logo", maxWidth: 3000 };
 		this.initStart = false;
-		setInterval(() => {
+		window.__metaTubeHomeBeautifyTimer = setInterval(() => {
 			if (window.location.href.indexOf("!/home") != -1) {
+				$(".view:not(.hide)").each(function () {
+					var $view = $(this);
+					var $banners = $view.find(".misty-banner");
+					if ($banners.length > 1) {
+						$banners.slice(1).remove();
+					}
+					var $secs = $view.find(".section0");
+					if ($secs.length > 1) {
+						$secs.slice(1).removeClass("section0");
+					}
+				});
 				if ($(".view:not(.hide) .section0").length == 0) {
 					var $firstSection = $(".view:not(.hide) .homeSectionsContainer .verticalSection:not(.hide)").filter(function () {
 						return $(this).find(".card").length > 0;
@@ -118,7 +138,11 @@ class Home {
 				}
 				if (!this.initStart && $(".section0 .card").length != 0 && $(".view:not(.hide) .misty-banner").length == 0) {
 					this.initStart = true;
-					this.init();
+					this.init().catch((e) => {
+						console.warn("MetaTube 首页美化初始化失败", e);
+						this.initStart = false;
+						$(".misty-loading").remove();
+					});
 				}
 			}
 		}, 233);
@@ -137,6 +161,9 @@ class Home {
 
 	/* 插入Loading */
 	static initLoading() {
+		if ($(".misty-loading").length) {
+			return;
+		}
 		const load = `
 		<div class="misty-loading">
 			<h1></h1>
@@ -149,13 +176,28 @@ class Home {
 	static injectCode(code) {
 		let hash = md5(code + Math.random().toString());
 		return new Promise((resolve, reject) => {
+			let settled = false;
+			let timer = setTimeout(() => {
+				if (settled) { return; }
+				settled = true;
+				try {
+					document.querySelectorAll("script.I" + hash).forEach(function (el) { el.remove(); });
+				} catch (e) {}
+				reject(new Error("MetaTube inject timeout"));
+			}, 15000);
+			const finish = (value) => {
+				if (settled) { return; }
+				settled = true;
+				clearTimeout(timer);
+				resolve(value);
+			};
 			if ("BroadcastChannel" in window) {
 				const channel = new BroadcastChannel(hash);
-				channel.addEventListener("message", (event) => resolve(event.data));
+				channel.addEventListener("message", (event) => finish(event.data));
 			} else if ("postMessage" in window) {
 				window.addEventListener("message", (event) => {
 					if (event.data.channel === hash) {
-						resolve(event.data.message);
+						finish(event.data.message);
 					}
 				});
 			}
@@ -181,8 +223,15 @@ class Home {
 		const script = `
 		// const client = (await window.require(["ApiClient"]))[0];
 		const client = await new Promise((resolve, reject) => {
-			setInterval(() => {
-				if (window.ApiClient != undefined) resolve(window.ApiClient);
+			let tries = 0;
+			const id = setInterval(() => {
+				if (window.ApiClient != undefined) {
+					clearInterval(id);
+					resolve(window.ApiClient);
+				} else if (++tries > 500) {
+					clearInterval(id);
+					reject(new Error("ApiClient timeout"));
+				}
 			}, 16);
 		});
 		return await client.${func}(${arg})
@@ -191,20 +240,58 @@ class Home {
 	}
 
 	static getItems(query) {
+		if (!this.cache) {
+			this.cache = { items: undefined, item: new Map() };
+		}
 		if (this.cache.items == undefined) {
 			this.cache.items = this.injectCall("getItems", "client.getCurrentUserId(), " + JSON.stringify(query));
 		}
 		return this.cache.items;
 	}
 
-	static async getItem(itemId) {
-		// 双缓存 优先使用 WebStorage
-		if (typeof Storage !== "undefined" && !localStorage.getItem("CACHE|" + itemId) && !this.cache.item.has(itemId)) {
-			const data = JSON.stringify(await this.injectCall("getItem", `client.getCurrentUserId(), "${itemId}"`));
-			if (typeof Storage !== "undefined") localStorage.setItem("CACHE|" + itemId, data);
-			else this.cache.item.set(itemId, data);
+	static readCachedItem(itemId) {
+		if (typeof Storage !== "undefined") {
+			try {
+				const raw = localStorage.getItem("CACHE|" + itemId);
+				if (!raw) { return null; }
+				const parsed = JSON.parse(raw);
+				if (parsed && parsed.__mtCache && typeof parsed.t === "number") {
+					if (Date.now() - parsed.t > 6 * 60 * 60 * 1000) {
+						localStorage.removeItem("CACHE|" + itemId);
+						return null;
+					}
+					return parsed.v;
+				}
+				return parsed;
+			} catch (e) {
+				return null;
+			}
 		}
-		return JSON.parse(typeof Storage !== "undefined" ? localStorage.getItem("CACHE|" + itemId) : this.cache.item.get(itemId));
+		if (this.cache && this.cache.item && this.cache.item.has(itemId)) {
+			const cached = this.cache.item.get(itemId);
+			if (cached && typeof cached.t === "number" && Date.now() - cached.t <= 6 * 60 * 60 * 1000) {
+				return cached.v;
+			}
+			this.cache.item.delete(itemId);
+		}
+		return null;
+	}
+
+	static async getItem(itemId) {
+		const cached = this.readCachedItem(itemId);
+		if (cached) {
+			return cached;
+		}
+		const data = await this.injectCall("getItem", `client.getCurrentUserId(), "${itemId}"`);
+		if (typeof Storage !== "undefined") {
+			try {
+				localStorage.setItem("CACHE|" + itemId, JSON.stringify({ __mtCache: true, t: Date.now(), v: data }));
+			} catch (e) {
+			}
+		} else if (this.cache && this.cache.item) {
+			this.cache.item.set(itemId, { t: Date.now(), v: data });
+		}
+		return data;
 	}
 
 	static getImageUrl(itemId, options) {
@@ -222,6 +309,10 @@ class Home {
 			</div>
 		</div>
 		`;
+		const $visibleView = $(".view:not(.hide)").first();
+		if ($visibleView.length) {
+			$visibleView.find(".misty-banner").slice(1).remove();
+		}
 		const $bannerContainer = $(".view:not(.hide) .homeSectionsContainer .scrollSlider.sections").first();
 		if ($bannerContainer.length) {
 			$bannerContainer.prepend(banner);
@@ -233,32 +324,41 @@ class Home {
 		// 插入数据
 		const data = await this.getItems(this.itemQuery);
 		console.log(data);
-		data.Items.forEach(async (item) => {
-			const detail = await this.getItem(item.Id),
-				itemHtml = `
-			<div class="misty-banner-item" id="${detail.Id}">
-				<img draggable="false" loading="eager" decoding="async" class="misty-banner-cover" src="${await this.getImageUrl(detail.Id, this.coverOptions)}" alt="Backdrop" style="">
+		((data && data.Items) || []).forEach(async (item) => {
+			try {
+				const detail = await this.getItem(item.Id);
+				if (!detail) { return; }
+				const coverUrl = await this.getImageUrl(detail.Id, this.coverOptions);
+				const logoUrl = await this.getImageUrl(detail.Id, this.logoOptions);
+				const safeId = escapeHtml(detail.Id);
+				const itemHtml = `
+			<div class="misty-banner-item" id="${safeId}">
+				<img draggable="false" loading="eager" decoding="async" class="misty-banner-cover" src="${escapeHtml(coverUrl)}" alt="Backdrop" style="">
 				<div class="misty-banner-info padded-left padded-right">
-					<h1>${detail.Name}</h1>
-					<div><p>${detail.Overview}</p></div>
-					<div><button onclick="appRouter.showItem('${detail.Id}')">MORE</button></div>
+					<h1>${escapeHtml(detail.Name)}</h1>
+					<div><p>${escapeHtml(detail.Overview)}</p></div>
+					<div><button onclick="appRouter.showItem('${safeId}')">MORE</button></div>
 				</div>
 			</div>
-			`,
-				logoHtml = `
-			<img id="${detail.Id}" draggable="false" loading="auto" decoding="lazy" class="misty-banner-logo" data-banner="img-title" alt="Logo" src="${await this.getImageUrl(detail.Id, this.logoOptions)}">
 			`;
-			if (detail.ImageTags && detail.ImageTags.Logo) {
-				$(".misty-banner-logos").append(logoHtml);
+				const logoHtml = `
+			<img id="${safeId}" draggable="false" loading="auto" decoding="lazy" class="misty-banner-logo" data-banner="img-title" alt="Logo" src="${escapeHtml(logoUrl)}">
+			`;
+				if (detail.ImageTags && detail.ImageTags.Logo) {
+					$(".misty-banner-logos").append(logoHtml);
+				}
+				$(".misty-banner-body").append(itemHtml);
+				console.log(item.Id, detail);
+			} catch (e) {
+				console.warn("MetaTube 首页美化: 读取条目失败", item && item.Id, e);
 			}
-			$(".misty-banner-body").append(itemHtml);
-			console.log(item.Id, detail);
 		});
 
 		// 只判断第一张海报加载完毕, 优化加载速度
-		await new Promise((resolve, reject) => {
+		await new Promise((resolve) => {
+			const startedAt = Date.now();
 			let waitLoading = setInterval(() => {
-				if (document.querySelector(".misty-banner-cover")?.complete) {
+				if (document.querySelector(".misty-banner-cover")?.complete || Date.now() - startedAt > 8000) {
 					clearInterval(waitLoading);
 					resolve();
 				}
@@ -266,9 +366,11 @@ class Home {
 		});
 
 		// 判断section0加载完毕
-		await new Promise((resolve, reject) => {
+		await new Promise((resolve) => {
+			const startedAt = Date.now();
 			let waitsection0 = setInterval(() => {
-				if ($(".view:not(.hide) .section0 .emby-scrollbuttons").length > 0 && $(".view:not(.hide) .section0.hide").length == 0) {
+				if (($(".view:not(.hide) .section0 .emby-scrollbuttons").length > 0 && $(".view:not(.hide) .section0.hide").length == 0) ||
+					Date.now() - startedAt > 8000) {
 					clearInterval(waitsection0);
 					resolve();
 				}
@@ -276,14 +378,18 @@ class Home {
 		});
 
 		$(".view:not(.hide) .section0 .emby-scrollbuttons").remove();
-		const items = $(".view:not(.hide) .section0 .emby-scroller .itemsContainer")[0].items;
+		const $itemsContainer = $(".view:not(.hide) .section0 .emby-scroller .itemsContainer")[0];
+		const items = $itemsContainer ? $itemsContainer.items : null;
 		if (CommonUtils.checkType() === 'pc') {
 			$(".view:not(.hide) .section0").detach().appendTo(".view:not(.hide) .misty-banner-library");
 		}
 
 		$(".misty-loading").fadeOut(500, () => $(".misty-loading").remove());
 		await CommonUtils.sleep(150);
-		$(".view:not(.hide) .section0 .emby-scroller .itemsContainer")[0].items = items;
+		const $restoreContainer = $(".view:not(.hide) .section0 .emby-scroller .itemsContainer")[0];
+		if ($restoreContainer && items !== null) {
+			$restoreContainer.items = items;
+		}
 
 		// 置入场动画
 		let delay = 80; // 动媒体库画间隔

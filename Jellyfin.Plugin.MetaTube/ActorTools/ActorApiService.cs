@@ -35,12 +35,21 @@ public class GetLibraryGenreListRequest : IReturn<object>
     public bool Refresh { get; set; }
 }
 
+[Route("/MetaTube/library/genres/sync", "POST")]
+public class SyncLibraryGenresRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public string ParentId { get; set; }
+    public bool DryRun { get; set; }
+}
+
 [Route("/MetaTube/library/meta-items", "GET")]
 public class GetLibraryMetaItemsRequest : IReturn<object>
 {
     public string UserId { get; set; }
     public string Kind { get; set; }
     public string Value { get; set; }
+    public string Values { get; set; }
     public string ParentId { get; set; }
     public int StartIndex { get; set; }
     public int Limit { get; set; } = 120;
@@ -293,9 +302,7 @@ public class ActorApiService : IService, IRequiresRequest
             }
             else if (sort == "random")
             {
-                ordered = filtered
-                    .OrderBy(a => StableHash(a.Name))
-                    .ThenBy(a => a.Name, nameComparer);
+                ordered = filtered.OrderBy(_ => Random.Shared.Next());
             }
             else if (sort == "recent" || sort == "updated")
             {
@@ -717,7 +724,8 @@ public class ActorApiService : IService, IRequiresRequest
     private static List<ActorEntry> LoadRoleFilteredActors(ILibraryManager libraryManager, User user,
         string parentId, string role, bool refresh)
     {
-        var key = LibraryCacheService.CacheKey(user?.Id.ToString("N") ?? "", parentId) + "|role";
+        var baseKey = LibraryCacheService.CacheKey(user?.Id.ToString("N") ?? "", parentId);
+        var key = baseKey + "|role";
         List<ActorEntry> allEntries = null;
         lock (RoleCacheLock)
         {
@@ -725,6 +733,16 @@ public class ActorApiService : IService, IRequiresRequest
                 DateTime.UtcNow - cached.CreatedAt < CacheDuration)
             {
                 allEntries = cached.Actors;
+            }
+        }
+
+        if (allEntries == null && !refresh && LibraryCacheService.IsEnabled &&
+            LibraryCacheService.TryGetRoleActors(baseKey, out var cachedRoleActors))
+        {
+            allEntries = cachedRoleActors;
+            lock (RoleCacheLock)
+            {
+                RoleIndexCache[key] = new CacheEntry { CreatedAt = DateTime.UtcNow, Actors = allEntries };
             }
         }
 
@@ -1134,6 +1152,7 @@ public class ActorApiService : IService, IRequiresRequest
                 libraries.Add(new
                 {
                     id = folder.Id.ToString("N"),
+                    internalId = folder.InternalId.ToString(CultureInfo.InvariantCulture),
                     name = folder.Name,
                     collectionType,
                     subviews = subviews ?? new List<string>(),
@@ -1161,7 +1180,7 @@ public class ActorApiService : IService, IRequiresRequest
         {
             tabs.Add("节目");
             tabs.Add("推荐");
-            tabs.Add("预告");
+            tabs.Add("预告片");
             tabs.Add("收藏夹");
             if (set.Contains("collections")) { tabs.Add("合集"); }
             if (includeActorTab) { tabs.Add("演员"); }
@@ -1242,6 +1261,10 @@ public class ActorApiService : IService, IRequiresRequest
             var userId = request?.UserId ?? string.Empty;
             Guid userGuid;
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+            if (user == null)
+            {
+                return new { error = "invalid user" };
+            }
             var parentId = request?.ParentId ?? string.Empty;
             var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
 
@@ -1273,9 +1296,26 @@ public class ActorApiService : IService, IRequiresRequest
                 }
             }
 
+            var collectionType = string.Empty;
+            if (!string.IsNullOrWhiteSpace(parentId))
+            {
+                var cleanPid = parentId.Replace("-", string.Empty, StringComparison.OrdinalIgnoreCase);
+                foreach (var folder in GetVisibleLibraryFolders(libraryManager, user) ?? new List<BaseItem>())
+                {
+                    if (folder == null) { continue; }
+                    if (folder.InternalId.ToString(CultureInfo.InvariantCulture) == parentId ||
+                        folder.Id.ToString("N") == cleanPid)
+                    {
+                        collectionType = (folder as CollectionFolder)?.CollectionType ?? string.Empty;
+                        break;
+                    }
+                }
+            }
+
             return new
             {
                 total = genres.Count,
+                collectionType,
                 items = genres.Select(g => new
                 {
                     id = g.Id.ToString(CultureInfo.InvariantCulture),
@@ -1293,13 +1333,7 @@ public class ActorApiService : IService, IRequiresRequest
 
     private static List<GenreEntry> BuildGenreIndex(ILibraryManager libraryManager, User user, string parentId)
     {
-        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
-        {
-            MediaTypes = new[] { MediaType.Video },
-            Recursive = true,
-            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
-        }) ?? Array.Empty<BaseItem>()).ToList();
-        var scopedItems = FilterScopedItems(libraryManager, user, parentId, allItems);
+        var scopedItems = QueryScopedVideoAndSeries(libraryManager, user, parentId);
 
         var genreItems = (libraryManager.GetItemList(new InternalItemsQuery
         {
@@ -1373,21 +1407,36 @@ public class ActorApiService : IService, IRequiresRequest
             }
 
             var value = (request?.Value ?? string.Empty).Trim();
-            var kind = string.Equals(request?.Kind, "studio", StringComparison.OrdinalIgnoreCase) ? "studio" : "tag";
-            if (value.Length == 0)
+            var kind = string.Equals(request?.Kind, "studio", StringComparison.OrdinalIgnoreCase)
+                ? "studio"
+                : (string.Equals(request?.Kind, "genre", StringComparison.OrdinalIgnoreCase) ? "genre" : "tag");
+            var values = new List<string>();
+            if (value.Length > 0) { values.Add(value); }
+            if (!string.IsNullOrWhiteSpace(request?.Values))
+            {
+                foreach (var part in request.Values.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var trimmed = part.Trim();
+                    if (trimmed.Length > 0 && !values.Any(v => string.Equals(v, trimmed, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        values.Add(trimmed);
+                    }
+                }
+            }
+            if (values.Count == 0)
             {
                 return new { title = value, kind = kind, total = 0, startIndex = 0, items = Array.Empty<object>() };
             }
 
+            // 不传 User：Emby 带 User 的 GetItemList 会合并同名条目，导致同名不同 ID 的剧集丢失；
+            // 可见库范围交给 FilterScopedItems 统一按用户权限过滤。
             var videoItems = libraryManager.GetItemList(new InternalItemsQuery
             {
-                User = user,
                 MediaTypes = new[] { MediaType.Video },
                 Recursive = true
             }) ?? Array.Empty<BaseItem>();
             var seriesItems = libraryManager.GetItemList(new InternalItemsQuery
             {
-                User = user,
                 IncludeItemTypes = new[] { "Series" },
                 Recursive = true
             }) ?? Array.Empty<BaseItem>();
@@ -1407,13 +1456,13 @@ public class ActorApiService : IService, IRequiresRequest
                     continue;
                 }
 
-                var names = kind == "studio" ? item.Studios : item.Tags;
+                var names = kind == "studio" ? item.Studios : (kind == "genre" ? item.Genres : item.Tags);
                 if (names == null)
                 {
                     continue;
                 }
 
-                var hit = names.Any(n => string.Equals((n ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase));
+                var hit = names.Any(n => values.Any(v => string.Equals((n ?? string.Empty).Trim(), v, StringComparison.OrdinalIgnoreCase)));
                 if (hit)
                 {
                     matched.Add(item);
@@ -1427,7 +1476,7 @@ public class ActorApiService : IService, IRequiresRequest
             var limit = request?.Limit ?? 120;
             if (limit <= 0 || limit > 500)
             {
-                limit = 120;
+                return new { error = "invalid limit: must be between 1 and 500" };
             }
 
             var page = ordered.Skip(start).Take(limit).Select(item => new
@@ -1438,9 +1487,15 @@ public class ActorApiService : IService, IRequiresRequest
                 type = item.GetType().Name
             }).ToList<object>();
 
+            var title = value;
+            if (title.Length == 0 && values.Count > 0)
+            {
+                title = values.Count <= 3 ? string.Join(" / ", values) : string.Join(" / ", values.Take(3)) + " 等";
+            }
+
             return new
             {
-                title = value,
+                title = title,
                 kind = kind,
                 total = ordered.Count,
                 startIndex = start,
@@ -1468,6 +1523,10 @@ public class ActorApiService : IService, IRequiresRequest
             var userId = request?.UserId ?? string.Empty;
             Guid userGuid;
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+            if (user == null)
+            {
+                return new { error = "invalid user" };
+            }
             var parentId = request?.ParentId ?? string.Empty;
             var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
 
@@ -1519,13 +1578,7 @@ public class ActorApiService : IService, IRequiresRequest
 
     private static List<GenreEntry> BuildTagIndex(ILibraryManager libraryManager, User user, string parentId)
     {
-        var allItems = (libraryManager.GetItemList(new InternalItemsQuery
-        {
-            MediaTypes = new[] { MediaType.Video },
-            Recursive = true,
-            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
-        }) ?? Array.Empty<BaseItem>()).ToList();
-        var scopedItems = FilterScopedItems(libraryManager, user, parentId, allItems);
+        var scopedItems = QueryScopedVideoAndSeries(libraryManager, user, parentId);
 
         var tagItems = (libraryManager.GetItemList(new InternalItemsQuery
         {
@@ -1580,6 +1633,24 @@ public class ActorApiService : IService, IRequiresRequest
             .ToList();
     }
 
+    private static List<BaseItem> QueryScopedVideoAndSeries(ILibraryManager libraryManager, User user, string parentId)
+    {
+        var videoItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            MediaTypes = new[] { MediaType.Video },
+            Recursive = true,
+            IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var seriesItems = (libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { "Series" },
+            Recursive = true
+        }) ?? Array.Empty<BaseItem>()).ToList();
+        var combined = videoItems.Concat(seriesItems).Where(item => item != null)
+            .GroupBy(item => item.InternalId).Select(g => g.First()).ToList();
+        return FilterScopedItems(libraryManager, user, parentId, combined);
+    }
+
     private static List<BaseItem> FilterScopedItems(ILibraryManager libraryManager, User user, string parentId,
         List<BaseItem> allItems)
     {
@@ -1598,7 +1669,19 @@ public class ActorApiService : IService, IRequiresRequest
         long libraryId = 0;
         if (!string.IsNullOrWhiteSpace(parentId))
         {
-            long.TryParse(parentId, NumberStyles.Integer, CultureInfo.InvariantCulture, out libraryId);
+            if (!long.TryParse(parentId, NumberStyles.Integer, CultureInfo.InvariantCulture, out libraryId))
+            {
+                var cleanPid = parentId.Replace("-", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+                foreach (var folder in allowedFolders)
+                {
+                    if (folder != null &&
+                        string.Equals(folder.Id.ToString("N"), cleanPid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        libraryId = folder.InternalId;
+                        break;
+                    }
+                }
+            }
         }
 
         var result = new List<BaseItem>();
@@ -1623,8 +1706,9 @@ public class ActorApiService : IService, IRequiresRequest
 
                 result.Add(item);
             }
-            catch
+            catch (Exception exception)
             {
+                ActorRuntime.WriteLog("过滤媒体库条目失败 | " + (item?.Name ?? "?") + " | " + exception.Message);
             }
         }
 
@@ -1707,6 +1791,20 @@ public class ActorApiService : IService, IRequiresRequest
         lock (RoleCacheLock)
         {
             RoleIndexCache.Clear();
+        }
+
+        lock (GenreCacheLock)
+        {
+            GenreCache.Clear();
+            TagCache.Clear();
+        }
+
+        try
+        {
+            LibraryCacheService.InvalidateGenresAndTags();
+        }
+        catch
+        {
         }
     }
 
@@ -1994,7 +2092,7 @@ public class ActorApiService : IService, IRequiresRequest
         {
             if (request?.Sync == true)
             {
-                LibraryCacheService.RequestRefresh();
+                LibraryCacheService.RefreshSync();
             }
             else
             {
@@ -2005,6 +2103,158 @@ public class ActorApiService : IService, IRequiresRequest
         }
         catch (Exception exception)
         {
+            return new { error = exception.Message };
+        }
+    }
+
+    public async Task<object> Post(SyncLibraryGenresRequest request)
+    {
+        try
+        {
+            var libraryManager = ActorRuntime.LibraryManager;
+            if (libraryManager == null)
+            {
+                return new { error = "library manager not ready" };
+            }
+
+            var projections = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            var offset = 0;
+            const int pageSize = 2000;
+            const int maxRounds = 1000;
+            var seenOffsets = new HashSet<int>();
+            var rounds = 0;
+            while (rounds < maxRounds && seenOffsets.Add(offset))
+            {
+                rounds++;
+                var page = await ApiClient.GetGenreProjectionPageAsync(offset, pageSize, System.Threading.CancellationToken.None)
+                    .ConfigureAwait(false);
+                var items = page?.Items ?? new List<ApiClient.GenreProjectionItem>();
+                foreach (var item in items)
+                {
+                    if (item == null || string.IsNullOrWhiteSpace(item.Provider) || string.IsNullOrWhiteSpace(item.Id))
+                    {
+                        continue;
+                    }
+                    projections[item.Provider.Trim() + "|" + item.Id.Trim()] = item.Genres ?? new List<string>();
+                }
+                if (page == null || items.Count == 0)
+                {
+                    break;
+                }
+                var nextOffset = offset + items.Count;
+                if (nextOffset <= offset || nextOffset >= page.Total)
+                {
+                    break;
+                }
+                offset = nextOffset;
+            }
+
+            var syncVideoItems = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                MediaTypes = new[] { MediaType.Video },
+                Recursive = true,
+                IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+            }) ?? Array.Empty<BaseItem>();
+            var syncSeriesItems = libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "Series" },
+                Recursive = true
+            }) ?? Array.Empty<BaseItem>();
+            var allItems = syncVideoItems.Concat(syncSeriesItems).Where(item => item != null)
+                .GroupBy(item => item.InternalId).Select(g => g.First()).ToList();
+
+            var parentFilter = (request?.ParentId ?? string.Empty).Trim();
+            List<BaseItem> scoped;
+            if (parentFilter.Length > 0)
+            {
+                var userManager = ActorRuntime.UserManager;
+                var user = Guid.TryParse(request?.UserId ?? "", out var ug) && userManager != null
+                    ? userManager.GetUserById(ug) : null;
+                scoped = FilterScopedItems(libraryManager, user, parentFilter, allItems);
+            }
+            else
+            {
+                scoped = allItems;
+            }
+
+            int scanned = 0, matched = 0, updated = 0, errors = 0;
+            var dryRun = request?.DryRun == true;
+            foreach (var item in scoped)
+            {
+                if (item == null) { continue; }
+                var rawPid = item.GetProviderId(Plugin.ProviderId);
+                if (string.IsNullOrWhiteSpace(rawPid)) { continue; }
+                scanned++;
+                var pid = Jellyfin.Plugin.MetaTube.Helpers.ProviderId.Parse(rawPid);
+                if (string.IsNullOrWhiteSpace(pid.Provider) || string.IsNullOrWhiteSpace(pid.Id)) { continue; }
+                var key = pid.Provider + "|" + pid.Id;
+                if (!projections.TryGetValue(key, out var mapped))
+                {
+                    continue;
+                }
+                matched++;
+
+                var target = new List<string>();
+                foreach (var g in mapped)
+                {
+                    var name = (g ?? string.Empty).Trim();
+                    if (name.Length > 0 && !target.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    {
+                        target.Add(name);
+                    }
+                }
+                // 保留本地字幕标记，避免同步抹掉中文字幕角标判断。
+                foreach (var existing in item.Genres ?? Array.Empty<string>())
+                {
+                    if (string.Equals(existing, "中文字幕", StringComparison.OrdinalIgnoreCase) &&
+                        !target.Contains(existing, StringComparer.OrdinalIgnoreCase))
+                    {
+                        target.Add(existing);
+                    }
+                }
+                target = target.OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+                var current = (item.Genres ?? Array.Empty<string>()).Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Select(x => x.Trim()).OrderBy(x => x, StringComparer.Ordinal).ToList();
+                if (target.SequenceEqual(current, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!dryRun)
+                {
+                    try
+                    {
+                        Jellyfin.Plugin.MetaTube.ScheduledTasks.JavDbMetadataEventSuppressor.Suppress(item.Id, TimeSpan.FromSeconds(45));
+                        item.Genres = target.ToArray();
+                        libraryManager.UpdateItem(item, item, ItemUpdateType.MetadataEdit, null);
+                        updated++;
+                    }
+                    catch (Exception ex)
+                    {
+                        errors++;
+                        ActorRuntime.WriteLog($"同步流派失败 {item.Name}: {ex.Message}");
+                    }
+                }
+                else
+                {
+                    updated++;
+                }
+            }
+
+            lock (GenreCacheLock)
+            {
+                GenreCache.Clear();
+                TagCache.Clear();
+            }
+            LibraryCacheService.InvalidateGenresAndTags();
+            LibraryCacheService.ScheduleRefresh(TimeSpan.FromSeconds(1));
+
+            return new { scanned, matched, updated, errors, dryRun };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("同步流派到媒体库失败: " + exception);
             return new { error = exception.Message };
         }
     }
