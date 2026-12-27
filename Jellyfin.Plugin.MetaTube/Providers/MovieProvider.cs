@@ -37,6 +37,21 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
     private static readonly Regex MediaCodePattern = new(
         @"(?<![A-Z0-9])(?<prefix>[A-Z][A-Z0-9]{1,15})[\s_-]*(?<number>\d{2,8})(?![A-Z0-9])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex UncensoredNumberPattern = new(
+        @"^(?:\d{4,6}[-_]\d{2,3}|(?:cz|gedo|k|n|kb|se)\d{2,4}|(?:heyzo|xxx-av|heydouga|kin8)[-_].+)|(?:[hc]0930|h4610|av9898|1000giri)[-_][a-z\d]+$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex Fc2NumberPattern = new(
+        @"^FC2(?:[-_]?PPV)?[-_]?\d+$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex SpecialNumberPattern = new(
+        @"^(?:gcolle|getchu|gyutto|pcolle|mywife)[-_]?.+$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex DigitThenLettersNumberPattern = new(
+        @"^\d+[a-z]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex ShiroutoNumberPattern = new(
+        @"(?:ara|bnjc|dcv|endx|eva|ezd|gana|hamenets|hmdn|hoi|imdk|ion|jac|jkz|jotk|ksko|luxu|maan|mium|mntj|nama|ntk|nttr|obut|ore|orebms|orec|oreco|orerb|oretd|orex|per|pkjd|scp|scute|cute|shyn|simm|siro|srcn|sqb|sweet|svmm|urf)[-_\d]",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex PersonNameSeparatorPattern = new(
         @"\s*[,，、;/；|｜]\s*",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -324,7 +339,8 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
                 SearchProviderName = Name,
                 PremiereDate = m.ReleaseDate.GetValidDateTime(),
                 ProductionYear = m.ReleaseDate.GetValidYear(),
-                ImageUrl = ApiClient.GetPrimaryImageApiUrl(m.Provider, m.Id, m.ThumbUrl, 1.0, true)
+                ImageUrl = ApiClient.GetPrimaryImageApiUrl(m.Provider, m.Id, m.ThumbUrl, 1.0,
+                    RequiresFaceDetection(m.Number))
             };
             // A selected remote result is an exact provider choice. A later
             // ordinary refresh still clears this marker and searches again.
@@ -507,6 +523,18 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
             .FirstOrDefault(path => !string.IsNullOrWhiteSpace(path));
     }
 
+    private static bool RequiresFaceDetection(string number)
+    {
+        var value = number?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(value))
+            return false;
+        return UncensoredNumberPattern.IsMatch(value) ||
+               Fc2NumberPattern.IsMatch(value) ||
+               SpecialNumberPattern.IsMatch(value) ||
+               DigitThenLettersNumberPattern.IsMatch(value) ||
+               ShiroutoNumberPattern.IsMatch(value);
+    }
+
     private static string GetRemoteSearchResultName(MovieSearchResult movie)
     {
         var number = movie.Number?.Trim();
@@ -517,13 +545,14 @@ public class MovieProvider : BaseProvider, IRemoteMetadataProvider<Movie, MovieI
             title = title[number.Length..].TrimStart(' ', '-', ':', '：', '|', '・', '—', '–');
         }
 
+        var providerName = PluginConfiguration.GetMovieProviderDisplayName(movie.Provider);
         if (string.IsNullOrWhiteSpace(title) ||
             string.Equals(title, number, StringComparison.OrdinalIgnoreCase))
         {
-            return $"[{movie.Provider}] {number}";
+            return $"[{providerName}] {number}";
         }
 
-        return $"[{movie.Provider}] {number} {title}";
+        return $"[{providerName}] {number} {title}";
     }
 
     private async Task<List<MovieSearchResult>> SearchMoviesByProvidersAsync(string keyword,

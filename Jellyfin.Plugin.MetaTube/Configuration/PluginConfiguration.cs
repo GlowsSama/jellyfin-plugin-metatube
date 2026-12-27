@@ -287,6 +287,23 @@ public class PluginConfiguration : BasePluginConfiguration
     }
 
 #if __EMBY__
+    [DisplayName("影片刮削源顺序")]
+    [Description("配置页来源列表的显示顺序（内部使用）。")]
+    [Browsable(false)]
+#endif
+    public string MovieProviderOrder
+    {
+        get => _movieProviderOrder;
+        set => _movieProviderOrder = string.Join(",", (value ?? string.Empty)
+            .Split(',')
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .Select(MigrateLegacyProviderName)
+            .Where(s => s.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+#if __EMBY__
     [DisplayName("启用媒体库自定义刮削源")]
     [Description(
         "启用后，匹配媒体库使用对应来源；媒体库名称匹配会忽略空格和标点。未填写规则时保持全库范围。")]
@@ -320,6 +337,35 @@ public class PluginConfiguration : BasePluginConfiguration
     }
 #endif
 
+    private static readonly string[] DefaultMovieProviders =
+    {
+        "FANZA",
+        "MGS",
+        "SOD",
+        "FALENO",
+        "DAHLIA",
+        "Caribbeancom",
+        "CaribbeancomPR",
+        "1Pondo",
+        "TOKYO-HOT",
+        "PACOPACOMAMA",
+        "10musume",
+        "H0930",
+        "C0930",
+        "H4610",
+        "MYWIFE",
+        "MURAMURA",
+        "KIN8",
+        "HeyDouga",
+        "Jav321",
+        "7MMTV",
+        "AVBASE",
+        "JavArchive",
+        "JavBus",
+        "AVFan",
+        "Manko"
+    };
+
     private static readonly string[] KnownMovieProviders =
     {
         "FANZA",
@@ -342,37 +388,54 @@ public class PluginConfiguration : BasePluginConfiguration
         "MURAMURA",
         "KIN8",
         "HeyDouga",
-        "AVBASE",
-        "JavBus",
-        "JavLibrary",
-        "7MMTV",
-        "MissAV",
-        "123AV",
-        "JAVFREE",
-        "AVMOO",
-        "AVSOX",
-        "AVFan",
-        "Manko",
-        "Jav321",
-        "HBOX",
-        "XChina",
-        "Airav",
-        "FreeJavBT",
-        "Madou",
-        "MadouQu",
-        "AVE",
-        "JavArchive",
-        "FC2",
-        "JavTen",
-        "FC2DB",
-        "FC2CMADB",
-        "FC2HUB",
         "Gcolle",
         "Pcolle",
         "Fantia",
         "FantiaPost",
-        "Getchu"
+        "Getchu",
+        "FC2",
+        "JavTen",
+        "FC2HUB",
+        "FC2DB",
+        "FC2CMADB",
+        "Madou",
+        "MadouQu",
+        "Jav321",
+        "7MMTV",
+        "AVBASE",
+        "JavArchive",
+        "JavBus",
+        "AVFan",
+        "Manko",
+        "JavLibrary",
+        "MissAV",
+        "123AV",
+        "JAVFREE",
+        "FreeJavBT",
+        "AVMOO",
+        "AVSOX",
+        "HBOX",
+        "AVE",
+        "Airav",
+        "XChina"
     };
+
+    private static readonly Dictionary<string, string> MovieProviderDisplayNames =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["FC2HUB"] = "FC2HUB(博客站)",
+            ["JavTen"] = "FC2HUB",
+            ["XChina"] = "小黄书"
+        };
+
+    public static string GetMovieProviderDisplayName(string provider)
+    {
+        if (string.IsNullOrWhiteSpace(provider))
+            return provider ?? string.Empty;
+
+        var key = provider.Trim();
+        return MovieProviderDisplayNames.TryGetValue(key, out var displayName) ? displayName : key;
+    }
 
     private static void AddMovieProviders(ICollection<string> target, IEnumerable<string> providers)
     {
@@ -401,7 +464,7 @@ public class PluginConfiguration : BasePluginConfiguration
         var configuredProviders = GetMovieProviderFilter();
         return configuredProviders.Any()
             ? configuredProviders
-            : KnownMovieProviders;
+            : DefaultMovieProviders;
     }
 
     public IReadOnlyList<LibraryProviderFilterRule> GetLibraryProviderFilters()
@@ -500,6 +563,7 @@ public class PluginConfiguration : BasePluginConfiguration
     }
 
     private List<string> _movieProviderFilter;
+    private string _movieProviderOrder = string.Empty;
 
 #if __EMBY__
     [DisplayName("启用模板")]

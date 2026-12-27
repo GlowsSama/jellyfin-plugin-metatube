@@ -10,6 +10,34 @@ define([], function () {
             pluginUniqueId: "01cc53ec-c415-4108-bbd4-a684a9801a32"
         };
 
+        var MetaTubeDefaultMovieProviders = [
+            "FANZA",
+            "MGS",
+            "SOD",
+            "FALENO",
+            "DAHLIA",
+            "Caribbeancom",
+            "CaribbeancomPR",
+            "1Pondo",
+            "TOKYO-HOT",
+            "PACOPACOMAMA",
+            "10musume",
+            "H0930",
+            "C0930",
+            "H4610",
+            "MYWIFE",
+            "MURAMURA",
+            "KIN8",
+            "HeyDouga",
+            "Jav321",
+            "7MMTV",
+            "AVBASE",
+            "JavArchive",
+            "JavBus",
+            "AVFan",
+            "Manko"
+        ];
+
         var MetaTubeMovieProviders = [
             "FANZA",
             "MGS",
@@ -31,36 +59,36 @@ define([], function () {
             "MURAMURA",
             "KIN8",
             "HeyDouga",
-            "AVBASE",
-            "JavBus",
-            "JavLibrary",
-            "7MMTV",
-            "MissAV",
-            "123AV",
-            "JAVFREE",
-            "AVMOO",
-            "AVSOX",
-            "AVFan",
-            "Manko",
-            "Jav321",
-            "HBOX",
-            "XChina",
-            "Airav",
-            "FreeJavBT",
-            "Madou",
-            "MadouQu",
-            "AVE",
-            "JavArchive",
-            "FC2",
-            "JavTen",
-            "FC2DB",
-            "FC2CMADB",
-            "FC2HUB",
             "Gcolle",
             "Pcolle",
             "Fantia",
             "FantiaPost",
-            "Getchu"
+            "Getchu",
+            "FC2",
+            "JavTen",
+            "FC2HUB",
+            "FC2DB",
+            "FC2CMADB",
+            "Madou",
+            "MadouQu",
+            "Jav321",
+            "7MMTV",
+            "AVBASE",
+            "JavArchive",
+            "JavBus",
+            "AVFan",
+            "Manko",
+            "JavLibrary",
+            "MissAV",
+            "123AV",
+            "JAVFREE",
+            "FreeJavBT",
+            "AVMOO",
+            "AVSOX",
+            "HBOX",
+            "AVE",
+            "Airav",
+            "XChina"
         ];
 
 
@@ -117,7 +145,7 @@ define([], function () {
             "Jav321": "日系有码资料索引站，仅支持准确番号检索（含无分隔符写法），不支持关键词或演员搜索；不收录 FC2 作品，部分新作缺少简介或流派标签。",
             "JavArchive": "英文综合有码资料站，收录基础影片资料；源站搜索较宽泛需按番号精确筛选；部分早期作品未标注发售日期。",
             "Airav": "中日文混排的综合有码收录站，支持番号或关键词检索；详情页须经 FlareSolverr 过 Cloudflare 获取；部分标签偏口语化。",
-            "FreeJavBT": "繁体中文番号收录站，支持番号或详情链接精确查询；不含剧情简介，部分 FC2 条目封面等信息不全，偶发 Cloudflare 拦截时需 FlareSolverr 兜底。",
+            "FreeJavBT": "日语番号收录站，支持番号或详情链接精确查询；不含剧情简介，部分 FC2 条目封面等信息不全，偶发 Cloudflare 拦截时需 FlareSolverr 兜底。",
             "XChina": "小黄书（xchina.co）的 JAV 视频专区，仅收录其已入库作品；源站常需 FlareSolverr 过 Cloudflare 才能访问；不含剧情简介，部分条目缺少可靠发售日期，响应较慢。",
             "HBOX": "日本综合付费影片商城（hbox.jp），条目用站内数字编号而非标准 JAV 番号；支持站内编号或标题关键词检索；不含剧情简介与演员信息。",
             "Madou": "麻豆社国产中文原创视频站（madou.club，与 MadouQu 不同站），支持标题关键词检索；不含剧情简介、发售日期与演员信息。",
@@ -283,7 +311,22 @@ define([], function () {
 
         function addMovieProviderOption(container, provider) {
             var label = document.createElement("label");
-            label.className = "metaTubeProviderFilterOption hasProviderNote emby-checkbox-label";
+            label.className = "metaTubeProviderFilterOption metaTubeProviderRow hasProviderNote emby-checkbox-label";
+
+            // Use <i> rather than <span> (Emby's checkbox enhancer assigns
+            // .checkboxLabel to the first span in the label) and rather than
+            // <button> (a labelable element would steal the label's activation
+            // from the checkbox, making the checkbox unclickable).
+            var handle = document.createElement("i");
+            handle.className = "metaTubeProviderDragHandle";
+            handle.setAttribute("role", "button");
+            handle.setAttribute("tabindex", "0");
+            handle.setAttribute("aria-label", "拖动调整来源顺序");
+            handle.title = "拖动调整顺序（也可聚焦后按 ↑/↓）";
+            handle.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" focusable="false">' +
+                '<circle cx="2.5" cy="3" r="1.45"/><circle cx="7.5" cy="3" r="1.45"/>' +
+                '<circle cx="2.5" cy="8" r="1.45"/><circle cx="7.5" cy="8" r="1.45"/>' +
+                '<circle cx="2.5" cy="13" r="1.45"/><circle cx="7.5" cy="13" r="1.45"/></svg>';
 
             var input = document.createElement("input", { is: "emby-checkbox" });
             input.type = "checkbox";
@@ -308,6 +351,7 @@ define([], function () {
                 note.classList.add("isPlaceholder");
             }
 
+            label.appendChild(handle);
             label.appendChild(input);
             label.appendChild(text);
             label.appendChild(divider);
@@ -345,9 +389,9 @@ define([], function () {
                     ordered.push(provider);
                 }
             };
-            splitMovieProviderFilter(value).forEach(add);
             MetaTubeMovieProviders.forEach(add);
             (remoteProviders || []).forEach(add);
+            splitMovieProviderFilter(value).forEach(add);
             options.empty();
 
             var followLabel = document.createElement("label");
@@ -407,6 +451,116 @@ define([], function () {
             return $('.metaTubeMovieProviderFilterOption:checked').map(function () {
                 return this.value;
             }).get();
+        }
+
+        function getMovieProviderOrder() {
+            return $('.metaTubeMovieProviderFilterOption').map(function () {
+                return this.value;
+            }).get().join(",");
+        }
+
+        function resetMovieProviderFilterToDefault() {
+            var options = $('#movieProviderFilterOptions');
+            var remoteProviders = options.data("metaTubeRemoteProviders") || [];
+            renderMovieProviderFilter(MetaTubeDefaultMovieProviders.join(","), remoteProviders,
+                MetaTubeMovieProviders.join(","));
+        }
+
+        function bindMovieProviderDragReorder(container) {
+            if (!container) {
+                return;
+            }
+            var $container = $(container);
+            $container.off(".metaTubeProviderDrag")
+                .on("pointerdown.metaTubeProviderDrag", ".metaTubeProviderDragHandle", function (e) {
+                    if (e.button !== undefined && e.button !== 0) {
+                        return;
+                    }
+                    var handle = this;
+                    var row = handle.closest ? handle.closest(".metaTubeProviderRow") : null;
+                    if (!row) {
+                        return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                        handle.focus({ preventScroll: true });
+                    } catch (ignore) {
+                        handle.focus();
+                    }
+                    row.classList.add("isDragging");
+                    container.classList.add("isSorting");
+
+                    var move = function (ev) {
+                        ev.preventDefault();
+                        var y = ev.clientY;
+                        var rect = container.getBoundingClientRect();
+                        if (y < rect.top + 30) {
+                            container.scrollTop -= 14;
+                        } else if (y > rect.bottom - 30) {
+                            container.scrollTop += 14;
+                        }
+                        var rows = Array.prototype.slice.call(container.querySelectorAll(".metaTubeProviderRow"));
+                        var target = null;
+                        for (var i = 0; i < rows.length; i++) {
+                            var candidate = rows[i];
+                            if (candidate === row) {
+                                continue;
+                            }
+                            var candidateRect = candidate.getBoundingClientRect();
+                            if (y < candidateRect.top + candidateRect.height / 2) {
+                                target = candidate;
+                                break;
+                            }
+                        }
+                        if (target) {
+                            if (row.nextElementSibling !== target) {
+                                container.insertBefore(row, target);
+                            }
+                        } else if (container.lastElementChild !== row) {
+                            container.appendChild(row);
+                        }
+                        updateMovieProviderFilterState();
+                    };
+                    var up = function () {
+                        $(document).off(".metaTubeProviderDragMove");
+                        row.classList.remove("isDragging");
+                        container.classList.remove("isSorting");
+                        updateMovieProviderFilterState();
+                        updateMovieProviderNameColumnWidth(container);
+                    };
+                    $(document).off(".metaTubeProviderDragMove")
+                        .on("pointermove.metaTubeProviderDragMove", move)
+                        .on("pointerup.metaTubeProviderDragMove pointercancel.metaTubeProviderDragMove", up);
+                })
+                .on("click.metaTubeProviderDrag", ".metaTubeProviderDragHandle", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                })
+                .on("keydown.metaTubeProviderDrag", ".metaTubeProviderDragHandle", function (e) {
+                    var key = e.key;
+                    if (key !== "ArrowUp" && key !== "ArrowDown") {
+                        return;
+                    }
+                    var row = this.closest ? this.closest(".metaTubeProviderRow") : null;
+                    if (!row) {
+                        return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var rows = Array.prototype.slice.call(container.querySelectorAll(".metaTubeProviderRow"));
+                    var index = rows.indexOf(row);
+                    if (index < 0) {
+                        return;
+                    }
+                    if (key === "ArrowUp" && index > 0) {
+                        container.insertBefore(row, rows[index - 1]);
+                    } else if (key === "ArrowDown" && index < rows.length - 1) {
+                        container.insertBefore(rows[index + 1], row);
+                    }
+                    updateMovieProviderFilterState();
+                    updateMovieProviderNameColumnWidth(container);
+                });
         }
 
         function updateMovieProviderFilterState() {
@@ -470,7 +624,7 @@ define([], function () {
             });
         }
 
-        function renderMovieProviderFilter(value, remoteProviders) {
+        function renderMovieProviderFilter(value, remoteProviders, orderValue) {
             var options = $('#movieProviderFilterOptions');
             var orderedProviders = [];
             var addProvider = function (provider) {
@@ -483,9 +637,11 @@ define([], function () {
                 }
             };
 
-            splitMovieProviderFilter(value).forEach(addProvider);
+            splitMovieProviderFilter(orderValue).forEach(addProvider);
             MetaTubeMovieProviders.forEach(addProvider);
             (remoteProviders || []).forEach(addProvider);
+            splitMovieProviderFilter(value).forEach(addProvider);
+            options.data("metaTubeRemoteProviders", remoteProviders || []);
             options.empty();
 
             var selectAllLabel = document.createElement("label");
@@ -522,6 +678,7 @@ define([], function () {
                     updateMovieProviderFilterState();
                 });
 
+            bindMovieProviderDragReorder(options[0]);
             updateMovieProviderFilterState();
             updateMovieProviderNameColumnWidth(options[0]);
             if (document.fonts && document.fonts.ready) {
@@ -536,6 +693,12 @@ define([], function () {
                     }
                 });
         }
+
+        $(document).on('click', '#btnResetMovieProviders', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            resetMovieProviderFilterToDefault();
+        });
 
         $(document).on('change', '#chkTranslateTitle, #chkTranslateSummary', function () {
             $('.selectTranslationModeEnabled').css('display', 'inherit');
@@ -4034,13 +4197,16 @@ define([], function () {
                 })();
                 $('#txtDefaultImageQuality', page).val(config.DefaultImageQuality).change();
                 config.EnableMovieProviderFilter = true;
-                renderMovieProviderFilter(config.RawMovieProviderFilter);
+                renderMovieProviderFilter((config.RawMovieProviderFilter || '').trim()
+                    ? config.RawMovieProviderFilter
+                    : MetaTubeDefaultMovieProviders.join(","), null, config.MovieProviderOrder);
                 loadRemoteMovieProviders(config).then(function (remoteProviders) {
                     if (!remoteProviders.length || !$.contains(document.documentElement, page)) {
                         return;
                     }
 
-                    renderMovieProviderFilter(getSelectedMovieProviders().join(","), remoteProviders);
+                    renderMovieProviderFilter(getSelectedMovieProviders().join(","), remoteProviders,
+                        getMovieProviderOrder());
                     renderGenreMergeProviders(getSelectedGenreMergeProviders().join(","), remoteProviders);
                     $('#chkGenreFollowDefault', page).prop({ checked: true, disabled: true });
                     updateGenreMergeProviderState();
@@ -4815,6 +4981,7 @@ define([], function () {
                 config.DefaultImageQuality = $('#txtDefaultImageQuality', form).val();
                 config.EnableMovieProviderFilter = true;
                 config.RawMovieProviderFilter = getSelectedMovieProviders().join(",");
+                config.MovieProviderOrder = getMovieProviderOrder();
                 config.EnableLibraryProviderFilter = (($('#txtLibraryProviderFilterRules', form).val() || '').trim().length > 0);
                 config.LibraryProviderFilterRules = $('#txtLibraryProviderFilterRules', form).val();
                 config.EnableTemplate = $('#chkEnableTemplate', form).prop('checked');
