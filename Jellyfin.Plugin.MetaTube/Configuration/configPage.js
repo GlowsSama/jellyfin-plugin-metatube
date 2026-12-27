@@ -11,62 +11,64 @@ define([], function () {
         };
 
         var MetaTubeMovieProviders = [
-            "AVBASE",
             "FANZA",
-            "DUGA",
             "MGS",
-            "Getchu",
             "SOD",
             "FALENO",
             "DAHLIA",
-            "Pcolle",
-            "AVE",
+            "DUGA",
             "Caribbeancom",
             "CaribbeancomPR",
-            "10musume",
             "1Pondo",
             "HEYZO",
             "TOKYO-HOT",
+            "PACOPACOMAMA",
+            "10musume",
             "H0930",
             "C0930",
             "H4610",
-            "KIN8",
-            "PACOPACOMAMA",
-            "MURAMURA",
             "MYWIFE",
+            "MURAMURA",
+            "KIN8",
             "HeyDouga",
-            "Gcolle",
-            "FC2",
-            "FC2CMADB",
-            "FC2DB",
-            "FC2HUB",
-            "Fantia",
-            "FantiaPost",
+            "AVBASE",
+            "JavBus",
+            "JavLibrary",
             "7MMTV",
             "MissAV",
-            "JavLibrary",
-            "JavBus",
-            "JAVFREE",
             "123AV",
+            "JAVFREE",
             "AVMOO",
             "AVSOX",
             "AVFan",
             "Manko",
-            "JavTen",
             "Jav321",
-            "JavArchive",
+            "HBOX",
+            "XChina",
             "Airav",
             "FreeJavBT",
-            "XChina",
-            "HBOX",
             "Madou",
-            "MadouQu"
+            "MadouQu",
+            "AVE",
+            "JavArchive",
+            "FC2",
+            "JavTen",
+            "FC2DB",
+            "FC2CMADB",
+            "FC2HUB",
+            "Gcolle",
+            "Pcolle",
+            "Fantia",
+            "FantiaPost",
+            "Getchu"
         ];
 
 
-        // 仅界面显示名映射，checkbox 的 value 与后端 ProviderId 仍保持原名（如 FC2HUB），避免破坏历史绑定与筛选配置
+        // 仅界面显示名映射，checkbox 的 value 与后端 ProviderId 仍保持原名（如 FC2HUB、XChina），避免破坏历史绑定与筛选配置
         var MetaTubeMovieProviderDisplayNames = {
-            "FC2HUB": "FC2HUB(伪)"
+            "FC2HUB": "FC2HUB(博客站)",
+            "JavTen": "FC2HUB",
+            "XChina": "小黄书"
         };
 
         var MetaTubeMovieProviderNotes = {
@@ -111,7 +113,7 @@ define([], function () {
             "AVSOX": "与 AVMOO 同模板的综合收录站，详情页需经 FlareSolverr 获取；无简介，流派极少，响应较慢。",
             "AVFan": "综合有码资料站。",
             "Manko": "无码在线收录站，遇 Cloudflare 拦截时可用 FlareSolverr 兜底；简介不全，流派偏少，响应较慢。",
-            "JavTen": "原FC2HUB（javten.com），主要收录 FC2-PPV 个人作品；仅支持 FC2 数字编号精确查询，详情页须经 FlareSolverr 获取；不含演员信息，访问较慢。",
+            "JavTen": "FC2HUB（javten.com），主要收录 FC2-PPV 个人作品；仅支持 FC2 数字编号精确查询，详情页须经 FlareSolverr 获取；不含演员信息，访问较慢。",
             "Jav321": "日系有码资料索引站，仅支持准确番号检索（含无分隔符写法），不支持关键词或演员搜索；不收录 FC2 作品，部分新作缺少简介或流派标签。",
             "JavArchive": "英文综合有码资料站，收录基础影片资料；源站搜索较宽泛需按番号精确筛选；部分早期作品未标注发售日期。",
             "Airav": "中日文混排的综合有码收录站，支持番号或关键词检索；详情页须经 FlareSolverr 过 Cloudflare 获取；部分标签偏口语化。",
@@ -372,7 +374,7 @@ define([], function () {
                 input.className = "metaTubeGenreMergeOption";
                 input.value = provider;
                 var text = document.createElement("span");
-                text.textContent = provider;
+                text.textContent = MetaTubeMovieProviderDisplayNames[provider] || provider;
                 label.appendChild(input);
                 label.appendChild(text);
                 options[0].appendChild(label);
