@@ -2773,46 +2773,48 @@ public class ActorApiService : IService, IRequiresRequest
     private static bool IsBlockedOpenAiHost(string host)
     {
         var value = (host ?? string.Empty).Trim().Trim('[', ']');
-        if (value.Length == 0 ||
-            string.Equals(value, "localhost", StringComparison.OrdinalIgnoreCase) ||
-            value.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        if (value.Length == 0)
         {
             return true;
         }
+        if (string.Equals(value, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            value.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
         if (!IPAddress.TryParse(value, out var address))
         {
-            // 单标签主机名通常是内网/容器短名；拒绝以避免认证后探测内网服务。
+            // 单标签主机名（不含点）通常是容器/内网短名，保留拦截；localhost 除外。
             return value.IndexOf('.') < 0 && value.IndexOf(':') < 0;
         }
         if (address.IsIPv4MappedToIPv6)
         {
             address = address.MapToIPv4();
         }
-        if (IPAddress.IsLoopback(address) ||
-            address.Equals(IPAddress.Any) ||
+        if (address.Equals(IPAddress.Any) ||
             address.Equals(IPAddress.IPv6Any) ||
             address.IsIPv6LinkLocal ||
-            address.IsIPv6SiteLocal)
+            address.IsIPv6SiteLocal ||
+            address.IsIPv6Multicast)
         {
             return true;
         }
         var bytes = address.GetAddressBytes();
         if (bytes.Length == 4)
         {
-            if (bytes[0] == 10 ||
-                (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
-                (bytes[0] == 192 && bytes[1] == 168) ||
-                (bytes[0] == 169 && bytes[1] == 254) ||
-                (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127))
+            if (bytes[0] == 0 || bytes[0] >= 224 ||
+                (bytes[0] == 169 && bytes[1] == 254))
             {
                 return true;
             }
+            // 允许本机/局域网/自建服务（127/8、10/8、172.16/12、192.168/16、100.64/10）。
+            return false;
         }
-        else if (bytes.Length == 16 && (bytes[0] & 0xFE) == 0xFC)
+        if (bytes.Length == 16 && bytes[0] == 0xFF)
         {
-            // IPv6 唯一本地地址 fc00::/7
             return true;
         }
+        // 允许 IPv6 环回 ::1 与唯一本地地址 fc00::/7。
         return false;
     }
 
@@ -2842,15 +2844,9 @@ public class ActorApiService : IService, IRequiresRequest
             error = "API 地址不能包含查询参数或片段";
             return false;
         }
-        var rawHost = uri.Host.Trim('[', ']');
-        if (rawHost.IndexOf('.') < 0 && rawHost.IndexOf(':') < 0)
-        {
-            error = "API 地址无效，请填写公网可访问的完整地址";
-            return false;
-        }
         if (IsBlockedOpenAiHost(uri.Host))
         {
-            error = "API 地址不能指向本机、内网或链路本地地址";
+            error = "API 地址不能指向链路本地、未指定或保留地址（本地自建请填写局域网 IP 或 localhost）";
             return false;
         }
         var path = (uri.AbsolutePath ?? string.Empty).TrimEnd('/');
