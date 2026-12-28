@@ -84,7 +84,7 @@ public static class SmartRuleEvaluator
     {
         if (node == null)
         {
-            return true;
+            return false;
         }
 
         if (node.IsGroup)
@@ -92,7 +92,7 @@ public static class SmartRuleEvaluator
             var children = node.Children ?? new List<SmartRuleNode>();
             if (children.Count == 0)
             {
-                return true;
+                return false;
             }
 
             var any = string.Equals(node.Match, "any", StringComparison.OrdinalIgnoreCase);
@@ -109,7 +109,7 @@ public static class SmartRuleEvaluator
         var item = context?.Item;
         if (item == null || string.IsNullOrWhiteSpace(rule.Field))
         {
-            return true;
+            return false;
         }
 
         var field = rule.Field.Trim();
@@ -242,6 +242,11 @@ public static class SmartRuleEvaluator
         if (item is Series)
         {
             return "Series";
+        }
+
+        if (string.Equals(item.GetType().Name, "MusicVideo", StringComparison.OrdinalIgnoreCase))
+        {
+            return "MusicVideo";
         }
 
         if (item is Video)

@@ -19,6 +19,9 @@ public sealed class SmartCollectionDefinition
 
     public string Name { get; set; } = string.Empty;
 
+    // 上次发送给 AI 生成规则的自然语言描述，供再次编辑时回显。
+    public string AiPrompt { get; set; } = string.Empty;
+
     public bool Enabled { get; set; } = true;
 
     public SmartRuleNode Rules { get; set; } = new() { Match = "all", Children = new() };

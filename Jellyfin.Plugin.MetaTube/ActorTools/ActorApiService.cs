@@ -1,14 +1,17 @@
 #if __EMBY__
 using System.Globalization;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Services;
 using Jellyfin.Plugin.MetaTube.Configuration;
+using Jellyfin.Plugin.MetaTube.SmartCollections;
 
 namespace Jellyfin.Plugin.MetaTube.ActorTools;
 
@@ -41,6 +44,44 @@ public class SyncLibraryGenresRequest : IReturn<object>
     public string UserId { get; set; }
     public string ParentId { get; set; }
     public bool DryRun { get; set; }
+}
+
+[Route("/MetaTube/genres/suggest", "POST")]
+public class SuggestGenreRequest : IReturn<object>
+{
+    public string Source { get; set; }
+    public string[] Candidates { get; set; }
+}
+
+[Route("/MetaTube/smart-collections/suggest", "POST")]
+public class SuggestSmartCollectionRequest : IReturn<object>
+{
+    public string Text { get; set; }
+    public string Current { get; set; }
+    public string UserId { get; set; }
+}
+
+[Route("/MetaTube/smart-collections/delete-collection", "POST")]
+public class DeleteSmartCollectionCollectionRequest : IReturn<object>
+{
+    public string CollectionId { get; set; }
+}
+
+[Route("/MetaTube/openai/models", "POST")]
+public class FetchOpenAiModelsRequest : IReturn<object>
+{
+    public string ApiUrl { get; set; }
+    public string ApiKey { get; set; }
+    public string ApiFormat { get; set; }
+}
+
+[Route("/MetaTube/openai/test", "POST")]
+public class TestOpenAiRequest : IReturn<object>
+{
+    public string ApiUrl { get; set; }
+    public string ApiKey { get; set; }
+    public string Model { get; set; }
+    public string ApiFormat { get; set; }
 }
 
 [Route("/MetaTube/library/meta-items", "GET")]
@@ -184,14 +225,29 @@ public class ActorApiService : IService, IRequiresRequest
         Timeout = TimeSpan.FromSeconds(45)
     };
 
-    private static readonly string[] TrustedStillPrefixes =
+    private static readonly HttpClient SuggestionHttp = new(new SocketsHttpHandler
     {
-        "https://raw.githubusercontent.com/li-peifeng/Jalbum/main/Content/",
-        "https://raw.githubusercontent.com/li-peifeng/Jalbum/master/Content/",
-        "https://github.com/li-peifeng/Jalbum/raw/main/Content/",
-        "https://raw.githubusercontent.com/li-peifeng/gfriends/main/Content/",
-        "https://raw.githubusercontent.com/gfriends/gfriends/master/Content/",
-        "https://raw.githubusercontent.com/gfriends/gfriends/main/Content/"
+        ConnectTimeout = TimeSpan.FromSeconds(20),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(90)
+    };
+
+    private static readonly string[] TrustedStillPathPrefixes =
+    {
+        "/li-peifeng/Jalbum/main/Content/",
+        "/li-peifeng/Jalbum/master/Content/",
+        "/li-peifeng/Jalbum/raw/main/Content/",
+        "/li-peifeng/gfriends/main/Content/",
+        "/gfriends/gfriends/master/Content/",
+        "/gfriends/gfriends/main/Content/"
+    };
+
+    private static readonly HashSet<string> TrustedStillHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "raw.githubusercontent.com",
+        "github.com"
     };
 
     private static void SyncMappingUrl()
@@ -209,10 +265,89 @@ public class ActorApiService : IService, IRequiresRequest
         }
     }
 
+    private User GetRequestUser()
+    {
+        try
+        {
+            var context = ActorRuntime.AuthorizationContext;
+            if (context == null || Request == null)
+            {
+                return null;
+            }
+            return context.GetAuthorizationInfo(Request)?.User;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool IsAdministrator(User user)
+    {
+        return user?.Policy?.IsAdministrator == true;
+    }
+
+    private object RequireAdmin(out User user)
+    {
+        user = GetRequestUser();
+        if (user == null)
+        {
+            return new { error = "未登录或无法识别当前用户" };
+        }
+        if (!IsAdministrator(user))
+        {
+            return new { error = "需要管理员权限" };
+        }
+        return null;
+    }
+
+    private object RequireAuthenticated(out User user)
+    {
+        user = GetRequestUser();
+        if (user == null)
+        {
+            return new { error = "未登录或无法识别当前用户" };
+        }
+        return null;
+    }
+
+    private object AuthorizeUserRead(string requestedUserId, out User user)
+    {
+        user = GetRequestUser();
+        if (user == null)
+        {
+            return new { error = "未登录或无法识别当前用户" };
+        }
+        if (IsAdministrator(user))
+        {
+            return null;
+        }
+        var requested = (requestedUserId ?? string.Empty).Trim();
+        if (requested.Length == 0)
+        {
+            return new { error = "缺少用户标识" };
+        }
+        var ownId = user.Id.ToString("D");
+        var ownN = user.Id.ToString("N");
+        if (!string.Equals(requested, ownId, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(requested, ownN, StringComparison.OrdinalIgnoreCase))
+        {
+            return new { error = "无权访问其他用户数据" };
+        }
+        return null;
+    }
+
+    private object AuthorizeAdminRequest()
+    {
+        return RequireAdmin(out _);
+    }
+
     public object Get(GetActorListRequest request)
     {
         try
         {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
             SyncMappingUrl();
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
@@ -352,6 +487,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
             SyncMappingUrl();
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
@@ -460,6 +597,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             var url = string.IsNullOrWhiteSpace(request?.Url)
                 ? Plugin.Instance?.Configuration?.ActorMappingUrl
                 : request.Url;
@@ -487,6 +626,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             SyncMappingUrl();
             var name = request?.Name ?? string.Empty;
             var entry = ActorMappingStore.Find(name);
@@ -519,6 +660,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             var libraryManager = ActorRuntime.LibraryManager;
             if (libraryManager == null || request == null)
             {
@@ -638,6 +781,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             var configuration = Plugin.Instance?.Configuration;
             if (configuration == null || request == null || string.IsNullOrWhiteSpace(request.Canonical))
             {
@@ -1092,6 +1237,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
             if (libraryManager == null || userManager == null)
@@ -1251,6 +1398,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
             if (libraryManager == null || userManager == null)
@@ -1392,6 +1541,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
             if (libraryManager == null || userManager == null)
@@ -1513,6 +1664,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
             var libraryManager = ActorRuntime.LibraryManager;
             var userManager = ActorRuntime.UserManager;
             if (libraryManager == null || userManager == null)
@@ -1812,6 +1965,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = RequireAuthenticated(out _);
+            if (authError != null) { return authError; }
             var name = (request?.Name ?? string.Empty).Trim();
             if (name.Length == 0)
             {
@@ -1857,6 +2012,8 @@ public class ActorApiService : IService, IRequiresRequest
 
     public async Task<object> Get(GetActorStillImageRequest request)
     {
+        var imageAuthError = RequireAuthenticated(out _);
+        if (imageAuthError != null) { return imageAuthError; }
         var url = (request?.Url ?? string.Empty).Trim();
         if (!IsTrustedStillUrl(url))
         {
@@ -1874,13 +2031,30 @@ public class ActorApiService : IService, IRequiresRequest
                 return new { error = "HTTP " + (int)response.StatusCode };
             }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            if (bytes == null || bytes.Length == 0)
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                return new { error = "invalid image content type" };
+            }
+            using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8192];
+            var total = 0;
+            while (total < 8 * 1024 * 1024)
+            {
+                var read = await stream.ReadAsync(chunk, 0, chunk.Length).ConfigureAwait(false);
+                if (read <= 0)
+                {
+                    break;
+                }
+                buffer.Write(chunk, 0, read);
+                total += read;
+            }
+            var bytes = buffer.ToArray();
+            if (bytes.Length == 0)
             {
                 return new { error = "empty image" };
             }
-
-            var contentType = response.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
             if (ResultFactory == null)
             {
                 return new { error = "image result factory unavailable" };
@@ -2068,16 +2242,51 @@ public class ActorApiService : IService, IRequiresRequest
         {
             return false;
         }
-
         var trimmed = url.Trim();
-        return TrustedStillPrefixes.Any(prefix =>
-            trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !TrustedStillHosts.Contains(uri.Host))
+        {
+            return false;
+        }
+        var path = uri.AbsolutePath ?? string.Empty;
+        string decoded;
+        try
+        {
+            decoded = Uri.UnescapeDataString(path);
+        }
+        catch
+        {
+            return false;
+        }
+        if (decoded.IndexOf("..", StringComparison.Ordinal) >= 0 ||
+            decoded.IndexOf('\\') >= 0 ||
+            path.IndexOf("%2e", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            path.IndexOf("%2f", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            path.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return false;
+        }
+        var host = uri.Host;
+        var pathPrefix = "/" + (uri.AbsolutePath ?? string.Empty).TrimStart('/');
+        if (string.Equals(host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return pathPrefix.StartsWith("/li-peifeng/Jalbum/raw/main/Content/", StringComparison.OrdinalIgnoreCase) &&
+                   pathPrefix.Length > "/li-peifeng/Jalbum/raw/main/Content/".Length;
+        }
+        return TrustedStillPathPrefixes
+            .Where(prefix => !prefix.StartsWith("/li-peifeng/Jalbum/raw/", StringComparison.OrdinalIgnoreCase))
+            .Any(prefix => pathPrefix.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                           pathPrefix.Length > prefix.Length);
     }
 
     public object Get(GetLibraryCacheStatusRequest request)
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             return LibraryCacheService.GetStatus();
         }
         catch (Exception exception)
@@ -2090,6 +2299,8 @@ public class ActorApiService : IService, IRequiresRequest
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             if (request?.Sync == true)
             {
                 LibraryCacheService.RefreshSync();
@@ -2107,10 +2318,723 @@ public class ActorApiService : IService, IRequiresRequest
         }
     }
 
+    public async Task<object> Post(SuggestGenreRequest request)
+    {
+        try
+        {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
+            var source = (request?.Source ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                return new { error = "缺少流派原文" };
+            }
+            if (source.Length > 120)
+            {
+                return new { error = "来源流派原文过长" };
+            }
+
+            var candidates = (request?.Candidates ?? Array.Empty<string>())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim())
+                .Where(c => c.Length > 0 && c.Length <= 40)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(400)
+                .ToList();
+            if (candidates.Count == 0)
+            {
+                return new { error = "缺少内置流派候选" };
+            }
+
+            var call = await RequestOpenAiChatAsync(
+                BuildGenreSuggestionPrompt(candidates),
+                "来源流派原文：" + source,
+                1600).ConfigureAwait(false);
+            if (!call.Ok)
+            {
+                return new { error = call.Error };
+            }
+
+            var jsonText = ExtractJsonObject(call.Content);
+            JsonDocument resultDocument;
+            try
+            {
+                resultDocument = JsonDocument.Parse(jsonText);
+            }
+            catch (JsonException)
+            {
+                return new { error = "AI 返回的建议格式无法解析" };
+            }
+
+            using (resultDocument)
+            {
+                var root = resultDocument.RootElement;
+                var actionRaw = ReadJsonString(root, "action").Trim().ToLowerInvariant();
+                var tag = ReadJsonString(root, "tag").Trim();
+                var reason = ReadJsonString(root, "reason").Trim();
+                if (reason.Length > 120)
+                {
+                    reason = reason.Substring(0, 120);
+                }
+
+                string action;
+                if (actionRaw == "merge" || actionRaw == "内置" || actionRaw == "合并" || actionRaw.Contains("合并"))
+                {
+                    action = "merge";
+                }
+                else if (actionRaw == "custom" || actionRaw == "自定义" || actionRaw == "new" || actionRaw.Contains("自定义"))
+                {
+                    action = "custom";
+                }
+                else if (actionRaw == "discard" || actionRaw == "drop" || actionRaw == "抛弃" || actionRaw == "忽略" || actionRaw.Contains("抛弃") || actionRaw.Contains("忽略"))
+                {
+                    action = "discard";
+                }
+                else if (string.IsNullOrWhiteSpace(tag))
+                {
+                    action = "discard";
+                }
+                else if (candidates.Any(c => string.Equals(c, tag, StringComparison.OrdinalIgnoreCase)))
+                {
+                    action = "merge";
+                }
+                else
+                {
+                    action = "custom";
+                }
+
+                if (action == "merge")
+                {
+                    var match = candidates.FirstOrDefault(c => string.Equals(c, tag, StringComparison.Ordinal))
+                        ?? candidates.FirstOrDefault(c => string.Equals(c, tag, StringComparison.OrdinalIgnoreCase));
+                    if (match == null)
+                    {
+                        return new { error = "AI 建议的流派不在内置词表中：" + TrimForMessage(tag) };
+                    }
+                    tag = match;
+                }
+                else if (action == "custom")
+                {
+                    tag = CleanAiGenreTag(tag);
+                    if (string.IsNullOrWhiteSpace(tag))
+                    {
+                        return new { error = "AI 返回的自定义流派无效" };
+                    }
+                    var match = candidates.FirstOrDefault(c => string.Equals(c, tag, StringComparison.OrdinalIgnoreCase));
+                    if (match != null)
+                    {
+                        action = "merge";
+                        tag = match;
+                    }
+                }
+                else
+                {
+                    tag = string.Empty;
+                }
+
+                return new
+                {
+                    source,
+                    action,
+                    tag,
+                    reason
+                };
+            }
+        }
+        catch (Exception exception)
+        {
+            return new { error = "AI 建议失败：" + TrimForMessage(exception.Message) };
+        }
+    }
+
+    public async Task<object> Post(SuggestSmartCollectionRequest request)
+    {
+        try
+        {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
+            var text = (request?.Text ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return new { error = "请先输入自然语言描述" };
+            }
+            if (text.Length > 1000)
+            {
+                return new { error = "描述过长，请精简到 1000 字以内" };
+            }
+            var snapshot = GetSmartLibrarySnapshot(request?.UserId, out var snapshotError);
+            if (snapshot == null)
+            {
+                return new { error = snapshotError };
+            }
+            var current = (request?.Current ?? string.Empty).Trim();
+            if (current.Length > 20000)
+            {
+                current = current.Substring(0, 20000);
+            }
+            var userPrompt = "本地媒体库数据（必须参考；规则中只能使用这里真实存在的流派/演员/片商值；默认不要使用 tags/标签）：\n" +
+                BuildSmartLibraryContext(snapshot, text) +
+                "\n\n用户要求：" + text;
+            if (!string.IsNullOrWhiteSpace(current))
+            {
+                userPrompt += "\n\n当前规则（若用户要求修改、追加或删除，请基于它返回完整的新规则；若只是描述新规则可忽略）：\n" + current;
+            }
+
+            var call = await RequestOpenAiChatAsync(
+                BuildSmartCollectionPrompt(),
+                userPrompt,
+                1800).ConfigureAwait(false);
+            if (!call.Ok)
+            {
+                return new { error = call.Error };
+            }
+
+            var jsonText = ExtractJsonObject(call.Content);
+            JsonDocument resultDocument;
+            try
+            {
+                resultDocument = JsonDocument.Parse(jsonText);
+            }
+            catch (JsonException)
+            {
+                return new { error = "AI 返回的规则格式无法解析" };
+            }
+
+            using (resultDocument)
+            {
+                var root = resultDocument.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                {
+                    return new { error = "AI 返回的规则格式无法解析" };
+                }
+                var name = ReadJsonString(root, "name").Trim();
+                if (name.Length > 80)
+                {
+                    name = name.Substring(0, 80);
+                }
+                if (!TryGetJsonProperty(root, "rules", out var rulesElement))
+                {
+                    return new { error = "AI 未返回规则" };
+                }
+                var rulesError = string.Empty;
+                var rules = NormalizeSmartRuleForOutput(rulesElement, 0, snapshot, ref rulesError);
+                if (!string.IsNullOrEmpty(rulesError))
+                {
+                    return new { error = rulesError };
+                }
+                if (rules == null)
+                {
+                    return new { error = "AI 未生成有效规则" };
+                }
+                var wantsTags = HasPositiveTerm(text, SmartTagsPattern);
+                if (!wantsTags)
+                {
+                    rules = StripSmartRuleField(rules, "tags") as Dictionary<string, object>;
+                    if (rules == null)
+                    {
+                        return new { error = "AI 生成的规则只包含标签条件，请重试" };
+                    }
+                }
+
+                var wantsMovie = HasPositiveTerm(text, SmartMoviePattern);
+                var wantsSeries = HasPositiveTerm(text, SmartSeriesPattern);
+                var wantsEpisode = HasPositiveTerm(text, SmartEpisodePattern);
+                if (!wantsMovie && !wantsSeries && !wantsEpisode)
+                {
+                    if (HasNegatedTerm(text, SmartSeriesPattern) && !HasNegatedTerm(text, SmartMoviePattern))
+                    {
+                        wantsMovie = true;
+                    }
+                    else if (HasNegatedTerm(text, SmartMoviePattern) && !HasNegatedTerm(text, SmartSeriesPattern))
+                    {
+                        wantsSeries = true;
+                    }
+                }
+                var allowedTitleFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (wantsEpisode)
+                {
+                    allowedTitleFields.Add("episodeName");
+                }
+                if (wantsMovie || (!wantsSeries && !wantsEpisode))
+                {
+                    allowedTitleFields.Add("movieName");
+                }
+                if (wantsSeries || (!wantsMovie && !wantsEpisode))
+                {
+                    allowedTitleFields.Add("series");
+                }
+                var explicitTitleType = wantsMovie || wantsSeries || wantsEpisode;
+                if (explicitTitleType || string.IsNullOrWhiteSpace(current))
+                {
+                    var removeFields = new[] { "movieName", "series", "episodeName" }
+                        .Where(field => !allowedTitleFields.Contains(field))
+                        .ToList();
+                    if (removeFields.Count > 0)
+                    {
+                        rules = StripSmartRuleFields(rules, removeFields);
+                        if (rules == null)
+                        {
+                            return new { error = "AI 生成的规则与标题类型不匹配，请重试" };
+                        }
+                    }
+                }
+                if (wantsMovie && !wantsSeries && !wantsEpisode && !SmartRuleOutputHasField(rules, "mediaType"))
+                {
+                    rules = EnsureMediaType(rules, "Movie");
+                }
+                else if (wantsSeries && !wantsMovie && !wantsEpisode && !SmartRuleOutputHasField(rules, "mediaType"))
+                {
+                    rules = EnsureMediaType(rules, "Series");
+                }
+
+                var orderRaw = ReadJsonString(root, "orderBy").Trim();
+                var orderBy = NormalizeSmartOrder(orderRaw);
+                if (!string.IsNullOrWhiteSpace(orderRaw) && string.IsNullOrWhiteSpace(orderBy))
+                {
+                    return new { error = "AI 返回了无效排序：" + TrimForMessage(orderRaw) };
+                }
+                var shuffleRaw = ReadJsonString(root, "shufflePeriod").Trim();
+                var shuffle = NormalizeSmartShuffle(shuffleRaw);
+                if (!string.IsNullOrWhiteSpace(shuffleRaw) && string.IsNullOrWhiteSpace(shuffle))
+                {
+                    return new { error = "AI 返回了无效随机周期：" + TrimForMessage(shuffleRaw) };
+                }
+
+                bool? hasLimit = null;
+                int? maxItems = null;
+                if (TryGetJsonProperty(root, "hasLimit", out var hasLimitElement) &&
+                    (hasLimitElement.ValueKind == JsonValueKind.True || hasLimitElement.ValueKind == JsonValueKind.False))
+                {
+                    hasLimit = hasLimitElement.GetBoolean();
+                }
+                if (TryGetJsonProperty(root, "maxItems", out var maxItemsElement) &&
+                    maxItemsElement.ValueKind == JsonValueKind.Number && maxItemsElement.TryGetInt32(out var maxItemsValue))
+                {
+                    maxItems = Math.Clamp(maxItemsValue, 0, 100000);
+                }
+                if (hasLimit == true && (!maxItems.HasValue || maxItems.Value <= 0))
+                {
+                    maxItems = 20;
+                }
+                if (hasLimit == false)
+                {
+                    maxItems = 0;
+                }
+
+                return new
+                {
+                    name,
+                    rules,
+                    orderBy,
+                    shufflePeriod = shuffle,
+                    hasLimit,
+                    maxItems,
+                    libraryItemCount = snapshot.ItemCount,
+                    libraryNote = BuildSmartLibraryNote(snapshot, text)
+                };
+            }
+        }
+        catch (Exception exception)
+        {
+            return new { error = "AI 生成规则失败：" + TrimForMessage(exception.Message) };
+        }
+    }
+
+    public object Post(DeleteSmartCollectionCollectionRequest request)
+    {
+        try
+        {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
+            var raw = (request?.CollectionId ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new { error = "缺少要删除的收藏 ID" };
+            }
+            var libraryManager = ActorRuntime.LibraryManager;
+            if (libraryManager == null)
+            {
+                return new { error = "媒体库尚未就绪" };
+            }
+            if (!SmartCollectionEngine.IsManagedCollectionId(raw))
+            {
+                return new { error = "只能删除智能收藏生成的合集" };
+            }
+            if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var internalId))
+            {
+                return new { error = "收藏 ID 格式无效" };
+            }
+            var boxSet = libraryManager.GetItemById(internalId) as BoxSet;
+            if (boxSet == null)
+            {
+                return new { ok = true, deleted = false, notFound = true, message = "生成的收藏不存在或已删除" };
+            }
+            libraryManager.DeleteItem(boxSet, new DeleteOptions
+            {
+                DeleteFileLocation = false,
+                DeleteFromExternalProvider = false
+            });
+            return new { ok = true, deleted = true, notFound = false, message = "已同步删除生成的收藏" };
+        }
+        catch (Exception exception)
+        {
+            return new { error = "删除生成的收藏失败：" + exception.Message };
+        }
+    }
+
+    private const string OpenAiFormatChatCompletions = "ChatCompletions";
+    private const string OpenAiFormatResponses = "Responses";
+    private const string OpenAiFormatAnthropicMessages = "AnthropicMessages";
+
+    private static string NormalizeOpenAiApiFormat(string format)
+    {
+        var value = (format ?? string.Empty).Trim();
+        if (value.Equals("Responses", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Response", StringComparison.OrdinalIgnoreCase))
+        {
+            return OpenAiFormatResponses;
+        }
+        if (value.Equals("AnthropicMessages", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Anthropic", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Messages", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Anthropic_Messages", StringComparison.OrdinalIgnoreCase))
+        {
+            return OpenAiFormatAnthropicMessages;
+        }
+        return OpenAiFormatChatCompletions;
+    }
+
+    private static string ResolveOpenAiApiFormat(string requestFormat)
+    {
+        var format = (requestFormat ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(format))
+        {
+            format = Plugin.Instance?.Configuration?.OpenAiApiFormat?.Trim() ?? string.Empty;
+        }
+        return NormalizeOpenAiApiFormat(format);
+    }
+
+    private static bool IsBlockedOpenAiHost(string host)
+    {
+        var value = (host ?? string.Empty).Trim().Trim('[', ']');
+        if (value.Length == 0 ||
+            string.Equals(value, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            value.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (!IPAddress.TryParse(value, out var address))
+        {
+            return false;
+        }
+        if (IPAddress.IsLoopback(address) ||
+            address.Equals(IPAddress.Any) ||
+            address.Equals(IPAddress.IPv6Any) ||
+            address.IsIPv6LinkLocal ||
+            address.IsIPv6SiteLocal)
+        {
+            return true;
+        }
+        var bytes = address.GetAddressBytes();
+        if (bytes.Length == 4 && bytes[0] == 169 && bytes[1] == 254)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    private static bool TryNormalizeOpenAiBaseUrl(string apiUrl, out string normalized, out string error)
+    {
+        normalized = string.Empty;
+        error = string.Empty;
+        var raw = (apiUrl ?? string.Empty).Trim();
+        if (raw.Length == 0)
+        {
+            raw = "https://api.openai.com/v1";
+        }
+        if (!raw.Contains("://", StringComparison.Ordinal))
+        {
+            raw = "https://" + raw;
+        }
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            error = "API 地址无效，请填写 http(s) 开头的完整地址";
+            return false;
+        }
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            error = "API 地址不能包含查询参数或片段";
+            return false;
+        }
+        if (IsBlockedOpenAiHost(uri.Host))
+        {
+            error = "API 地址不能指向本机或链路本地地址";
+            return false;
+        }
+        var path = (uri.AbsolutePath ?? string.Empty).TrimEnd('/');
+        var suffixes = new[] { "/chat/completions", "/responses", "/messages", "/models" };
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var suffix in suffixes)
+            {
+                if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    path = path.Substring(0, path.Length - suffix.Length).TrimEnd('/');
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        normalized = uri.GetLeftPart(UriPartial.Authority) + path;
+        return true;
+    }
+
+    private static string ResolveOpenAiApiUrl(string requestUrl)
+    {
+        var url = (requestUrl ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            return url;
+        }
+        url = Plugin.Instance?.Configuration?.OpenAiApiUrl?.Trim() ?? string.Empty;
+        return string.IsNullOrWhiteSpace(url) ? "https://api.openai.com/v1" : url;
+    }
+
+    private static string ResolveOpenAiApiKey(string requestKey)
+    {
+        var key = (requestKey ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            return key;
+        }
+        return Plugin.Instance?.Configuration?.OpenAiApiKey?.Trim() ?? string.Empty;
+    }
+
+    private static string BuildOpenAiEndpoint(string baseUrl, string format, bool models)
+    {
+        var normalized = (baseUrl ?? string.Empty).TrimEnd('/');
+        if (string.Equals(format, OpenAiFormatAnthropicMessages, StringComparison.OrdinalIgnoreCase))
+        {
+            var path = string.Empty;
+            if (Uri.TryCreate(normalized, UriKind.Absolute, out var uri))
+            {
+                path = (uri.AbsolutePath ?? string.Empty).TrimEnd('/');
+            }
+            if (string.IsNullOrEmpty(path) || string.Equals(path, "/", StringComparison.Ordinal))
+            {
+                normalized += "/v1";
+            }
+            return normalized + (models ? "/models" : "/messages");
+        }
+        if (models)
+        {
+            return normalized + "/models";
+        }
+        return normalized + (string.Equals(format, OpenAiFormatResponses, StringComparison.OrdinalIgnoreCase)
+            ? "/responses"
+            : "/chat/completions");
+    }
+
+    private static async Task<string> ReadResponseTextLimitedAsync(HttpResponseMessage response, int maxBytes)
+    {
+        using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        var total = 0;
+        while (total < maxBytes)
+        {
+            var toRead = Math.Min(chunk.Length, maxBytes - total);
+            var read = await stream.ReadAsync(chunk, 0, toRead).ConfigureAwait(false);
+            if (read <= 0)
+            {
+                break;
+            }
+            buffer.Write(chunk, 0, read);
+            total += read;
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private static HttpRequestMessage CreateOpenAiHttpRequest(HttpMethod method, string endpoint, string apiKey, string format)
+    {
+        var message = new HttpRequestMessage(method, endpoint);
+        if (string.Equals(format, OpenAiFormatAnthropicMessages, StringComparison.OrdinalIgnoreCase))
+        {
+            message.Headers.TryAddWithoutValidation("x-api-key", apiKey);
+            message.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
+        }
+        else
+        {
+            message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+        }
+        return message;
+    }
+
+    public async Task<object> Post(FetchOpenAiModelsRequest request)
+    {
+        try
+        {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
+            var apiKey = ResolveOpenAiApiKey(request?.ApiKey);
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                return new { error = "请先填写 API 密钥" };
+            }
+            var format = ResolveOpenAiApiFormat(request?.ApiFormat);
+            if (!TryNormalizeOpenAiBaseUrl(ResolveOpenAiApiUrl(request?.ApiUrl), out var baseUrl, out var urlError))
+            {
+                return new { error = urlError };
+            }
+            var endpoint = BuildOpenAiEndpoint(baseUrl, format, true);
+            using var message = CreateOpenAiHttpRequest(HttpMethod.Get, endpoint, apiKey, format);
+            using var response = await SuggestionHttp.SendAsync(message, CancellationToken.None).ConfigureAwait(false);
+            var responseBody = await ReadResponseTextLimitedAsync(response, 2 * 1024 * 1024).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new { error = "获取模型列表失败（HTTP " + (int)response.StatusCode + "）：" + TrimForMessage(responseBody) };
+            }
+            var models = new List<string>();
+            try
+            {
+                using var document = JsonDocument.Parse(responseBody);
+                var root = document.RootElement;
+                if (root.ValueKind == JsonValueKind.Object &&
+                    root.TryGetProperty("data", out var data) &&
+                    data.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in data.EnumerateArray())
+                    {
+                        var id = item.ValueKind == JsonValueKind.Object &&
+                                 item.TryGetProperty("id", out var idElement) &&
+                                 idElement.ValueKind == JsonValueKind.String
+                            ? (idElement.GetString() ?? string.Empty).Trim()
+                            : string.Empty;
+                        if (!string.IsNullOrWhiteSpace(id) && !models.Contains(id, StringComparer.OrdinalIgnoreCase))
+                        {
+                            models.Add(id);
+                        }
+                    }
+                }
+                else if (root.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in root.EnumerateArray())
+                    {
+                        var id = item.ValueKind == JsonValueKind.String
+                            ? (item.GetString() ?? string.Empty).Trim()
+                            : string.Empty;
+                        if (!string.IsNullOrWhiteSpace(id) && !models.Contains(id, StringComparer.OrdinalIgnoreCase))
+                        {
+                            models.Add(id);
+                        }
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return new { error = "模型列表返回格式无法解析" };
+            }
+            if (models.Count == 0)
+            {
+                return new { error = "接口未返回可用模型" };
+            }
+            models.Sort(StringComparer.OrdinalIgnoreCase);
+            return new { models, count = models.Count };
+        }
+        catch (Exception exception)
+        {
+            return new { error = "获取模型列表失败：" + TrimForMessage(exception.Message) };
+        }
+    }
+
+    public async Task<object> Post(TestOpenAiRequest request)
+    {
+        var startedAt = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
+            var apiKey = ResolveOpenAiApiKey(request?.ApiKey);
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                return new { ok = false, error = "请先填写 API 密钥" };
+            }
+            var format = ResolveOpenAiApiFormat(request?.ApiFormat);
+            if (!TryNormalizeOpenAiBaseUrl(ResolveOpenAiApiUrl(request?.ApiUrl), out var baseUrl, out var urlError))
+            {
+                return new { ok = false, error = urlError };
+            }
+            var endpoint = BuildOpenAiEndpoint(baseUrl, format, true);
+            using var message = CreateOpenAiHttpRequest(HttpMethod.Get, endpoint, apiKey, format);
+            using var response = await SuggestionHttp.SendAsync(message, CancellationToken.None).ConfigureAwait(false);
+            var responseBody = await ReadResponseTextLimitedAsync(response, 2 * 1024 * 1024).ConfigureAwait(false);
+            startedAt.Stop();
+            if (!response.IsSuccessStatusCode)
+            {
+                return new
+                {
+                    ok = false,
+                    latencyMs = startedAt.ElapsedMilliseconds,
+                    error = "连接失败（HTTP " + (int)response.StatusCode + "）：" + TrimForMessage(responseBody)
+                };
+            }
+            try
+            {
+                using var document = JsonDocument.Parse(responseBody);
+                var root = document.RootElement;
+                var hasModelList = root.ValueKind == JsonValueKind.Array ||
+                                   (root.ValueKind == JsonValueKind.Object &&
+                                    root.TryGetProperty("data", out var data) &&
+                                    data.ValueKind == JsonValueKind.Array);
+                if (!hasModelList)
+                {
+                    return new
+                    {
+                        ok = false,
+                        latencyMs = startedAt.ElapsedMilliseconds,
+                        error = "接口返回内容不是模型列表"
+                    };
+                }
+            }
+            catch (JsonException)
+            {
+                return new
+                {
+                    ok = false,
+                    latencyMs = startedAt.ElapsedMilliseconds,
+                    error = "接口返回内容不是有效的 JSON"
+                };
+            }
+            return new
+            {
+                ok = true,
+                latencyMs = startedAt.ElapsedMilliseconds,
+                message = "连接成功（" + startedAt.ElapsedMilliseconds + " ms）"
+            };
+        }
+        catch (Exception exception)
+        {
+            startedAt.Stop();
+            return new
+            {
+                ok = false,
+                latencyMs = startedAt.ElapsedMilliseconds,
+                error = "连接失败：" + TrimForMessage(exception.Message)
+            };
+        }
+    }
+
     public async Task<object> Post(SyncLibraryGenresRequest request)
     {
         try
         {
+            var authError = AuthorizeAdminRequest();
+            if (authError != null) { return authError; }
             var libraryManager = ActorRuntime.LibraryManager;
             if (libraryManager == null)
             {
@@ -2320,6 +3244,1424 @@ public class ActorApiService : IService, IRequiresRequest
             }
         }
         return result;
+    }
+
+    private static readonly Dictionary<string, string> SmartFieldKinds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["movieName"] = "string", ["episodeName"] = "string", ["series"] = "string",
+        ["overview"] = "string", ["path"] = "string", ["officialRating"] = "string", ["customRating"] = "string",
+        ["mediaType"] = "string", ["album"] = "string",
+        ["genres"] = "list", ["tags"] = "list", ["actors"] = "list", ["directors"] = "list",
+        ["studios"] = "list", ["country"] = "list",
+        ["year"] = "number", ["rating"] = "number", ["criticRating"] = "number", ["userRating"] = "number",
+        ["runtime"] = "number", ["resolutionWidth"] = "number", ["resolutionHeight"] = "number",
+        ["bitrate"] = "number", ["season"] = "number", ["episode"] = "number", ["playCount"] = "number",
+        ["releaseDate"] = "date", ["dateCreated"] = "date", ["dateModified"] = "date", ["lastPlayed"] = "date",
+        ["played"] = "bool", ["favorite"] = "bool"
+    };
+
+    private static readonly Dictionary<string, string> SmartOrders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["releaseDateDesc"] = "releaseDateDesc", ["releaseDateAsc"] = "releaseDateAsc",
+        ["dateCreatedDesc"] = "dateCreatedDesc", ["dateCreated"] = "dateCreated",
+        ["name"] = "name", ["nameDesc"] = "nameDesc", ["ratingDesc"] = "ratingDesc", ["random"] = "random"
+    };
+
+    private static readonly Dictionary<string, string> SmartShuffles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["none"] = "none", ["daily"] = "daily", ["weekly"] = "weekly", ["monthly"] = "monthly"
+    };
+
+    private sealed class SmartLibrarySnapshot
+    {
+        public int ItemCount { get; set; }
+        public Dictionary<string, int> Genres { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> Tags { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> Actors { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> Directors { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> Studios { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> Countries { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<string> Titles { get; } = new();
+        public List<string> TextCorpus { get; } = new();
+        public int? MinYear { get; set; }
+        public int? MaxYear { get; set; }
+        public double? MinRating { get; set; }
+        public double? MaxRating { get; set; }
+        public Dictionary<string, int> MediaTypes { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Dictionary<string, int> GetFieldValues(string field)
+        {
+            switch ((field ?? string.Empty).ToLowerInvariant())
+            {
+                case "genres": return Genres;
+                case "tags": return Tags;
+                case "actors": return Actors;
+                case "directors": return Directors;
+                case "studios": return Studios;
+                case "country": return Countries;
+                default: return null;
+            }
+        }
+    }
+
+    private sealed class SmartLibrarySnapshotCacheEntry
+    {
+        public DateTime CreatedAt { get; set; }
+        public SmartLibrarySnapshot Snapshot { get; set; }
+    }
+
+    private static readonly object SmartLibrarySnapshotLock = new();
+    private static readonly Dictionary<string, SmartLibrarySnapshotCacheEntry> SmartLibrarySnapshotCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly SemaphoreSlim SmartLibrarySnapshotGate = new(1, 1);
+
+    private static SmartLibrarySnapshot GetSmartLibrarySnapshot(string userId, out string error)
+    {
+        error = string.Empty;
+        var libraryManager = ActorRuntime.LibraryManager;
+        var userManager = ActorRuntime.UserManager;
+        if (libraryManager == null || userManager == null)
+        {
+            error = "媒体库尚未就绪，请稍后重试";
+            return null;
+        }
+        if (!Guid.TryParse((userId ?? string.Empty).Trim(), out var userGuid))
+        {
+            error = "无法识别当前用户，请刷新页面后重试";
+            return null;
+        }
+        var user = userManager.GetUserById(userGuid);
+        if (user == null)
+        {
+            error = "无法读取当前用户媒体库";
+            return null;
+        }
+        var cacheKey = userGuid.ToString("N");
+        lock (SmartLibrarySnapshotLock)
+        {
+            if (SmartLibrarySnapshotCache.TryGetValue(cacheKey, out var cached) &&
+                cached.Snapshot != null &&
+                DateTime.UtcNow - cached.CreatedAt < TimeSpan.FromSeconds(60))
+            {
+                return cached.Snapshot;
+            }
+        }
+
+        SmartLibrarySnapshotGate.Wait();
+        try
+        {
+            lock (SmartLibrarySnapshotLock)
+            {
+                if (SmartLibrarySnapshotCache.TryGetValue(cacheKey, out var cached) &&
+                    cached.Snapshot != null &&
+                    DateTime.UtcNow - cached.CreatedAt < TimeSpan.FromSeconds(60))
+                {
+                    return cached.Snapshot;
+                }
+            }
+
+            var snapshot = new SmartLibrarySnapshot();
+            var items = QueryScopedVideoAndSeries(libraryManager, user, null) ?? new List<BaseItem>();
+            snapshot.ItemCount = items.Count;
+            foreach (var item in items)
+            {
+                if (item == null)
+                {
+                    continue;
+                }
+                try
+                {
+                    AddCounts(snapshot.Genres, item.Genres);
+                    AddCounts(snapshot.Tags, item.Tags);
+                    AddCounts(snapshot.Studios, item.Studios);
+                    AddCounts(snapshot.Countries, item.ProductionLocations);
+                    var title = SanitizePromptText((item.Name ?? string.Empty).Trim(), 200);
+                    if (title.Length > 0 && snapshot.Titles.Count < 4000)
+                    {
+                        snapshot.Titles.Add(title);
+                    }
+                    var corpusParts = new List<string> { title, SanitizePromptText(item.Overview ?? string.Empty, 300) };
+                    if (item.Genres != null)
+                    {
+                        corpusParts.AddRange(item.Genres.Where(g => !string.IsNullOrWhiteSpace(g)).Select(g => SanitizePromptText(g, 80)));
+                    }
+                    if (item.Tags != null)
+                    {
+                        corpusParts.AddRange(item.Tags.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => SanitizePromptText(t, 80)));
+                    }
+                    var corpus = string.Join(" ", corpusParts.Where(part => !string.IsNullOrWhiteSpace(part)));
+                    if (corpus.Length > 0 && snapshot.TextCorpus.Count < 4000)
+                    {
+                        snapshot.TextCorpus.Add(corpus.Length > 400 ? corpus.Substring(0, 400) : corpus);
+                    }
+                    if (item.ProductionYear.HasValue && item.ProductionYear.Value > 0)
+                    {
+                        var year = item.ProductionYear.Value;
+                        snapshot.MinYear = snapshot.MinYear.HasValue ? Math.Min(snapshot.MinYear.Value, year) : year;
+                        snapshot.MaxYear = snapshot.MaxYear.HasValue ? Math.Max(snapshot.MaxYear.Value, year) : year;
+                    }
+                    if (item.CommunityRating.HasValue)
+                    {
+                        var rating = item.CommunityRating.Value;
+                        snapshot.MinRating = snapshot.MinRating.HasValue ? Math.Min(snapshot.MinRating.Value, rating) : rating;
+                        snapshot.MaxRating = snapshot.MaxRating.HasValue ? Math.Max(snapshot.MaxRating.Value, rating) : rating;
+                    }
+                    var mediaType = item is MediaBrowser.Controller.Entities.Movies.Movie ? "Movie" :
+                        string.Equals(item.GetType().Name, "MusicVideo", StringComparison.OrdinalIgnoreCase) ? "MusicVideo" :
+                        item is MediaBrowser.Controller.Entities.TV.Episode ? "Episode" :
+                        item is MediaBrowser.Controller.Entities.TV.Series ? "Series" :
+                        item is MediaBrowser.Controller.Entities.Video ? "Video" : item.GetType().Name;
+                    if (!snapshot.MediaTypes.ContainsKey(mediaType))
+                    {
+                        snapshot.MediaTypes[mediaType] = 0;
+                    }
+                    snapshot.MediaTypes[mediaType]++;
+
+                    var people = libraryManager.GetItemPeople(item);
+                    if (people != null)
+                    {
+                        foreach (var person in people)
+                        {
+                            if (person == null || string.IsNullOrWhiteSpace(person.Name))
+                            {
+                                continue;
+                            }
+                            var name = SanitizePromptText(person.Name.Trim(), 120);
+                            if (name.Length == 0)
+                            {
+                                continue;
+                            }
+                            if (person.Type == PersonType.Actor || person.Type == PersonType.GuestStar)
+                            {
+                                if (!snapshot.Actors.ContainsKey(name))
+                                {
+                                    snapshot.Actors[name] = 0;
+                                }
+                                snapshot.Actors[name]++;
+                            }
+                            else if (person.Type == PersonType.Director)
+                            {
+                                if (!snapshot.Directors.ContainsKey(name))
+                                {
+                                    snapshot.Directors[name] = 0;
+                                }
+                                snapshot.Directors[name]++;
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                }
+            }
+            var now = DateTime.UtcNow;
+            lock (SmartLibrarySnapshotLock)
+            {
+                foreach (var expired in SmartLibrarySnapshotCache
+                    .Where(pair => now - pair.Value.CreatedAt > TimeSpan.FromMinutes(10))
+                    .Select(pair => pair.Key)
+                    .ToList())
+                {
+                    SmartLibrarySnapshotCache.Remove(expired);
+                }
+                SmartLibrarySnapshotCache[cacheKey] = new SmartLibrarySnapshotCacheEntry
+                {
+                    CreatedAt = now,
+                    Snapshot = snapshot
+                };
+                while (SmartLibrarySnapshotCache.Count > 32)
+                {
+                    var oldest = SmartLibrarySnapshotCache.OrderBy(pair => pair.Value.CreatedAt).First().Key;
+                    SmartLibrarySnapshotCache.Remove(oldest);
+                }
+            }
+            return snapshot;
+        }
+        finally
+        {
+            SmartLibrarySnapshotGate.Release();
+        }
+    }
+
+    private static void AddCounts(Dictionary<string, int> map, IEnumerable<string> values)
+    {
+        if (map == null || values == null)
+        {
+            return;
+        }
+        foreach (var raw in values)
+        {
+            var name = (raw ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                continue;
+            }
+            if (!map.ContainsKey(name))
+            {
+                map[name] = 0;
+            }
+            map[name]++;
+        }
+    }
+
+    private static List<KeyValuePair<string, int>> TopValues(Dictionary<string, int> map, int limit)
+    {
+        return (map ?? new Dictionary<string, int>())
+            .OrderByDescending(pair => pair.Value)
+            .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Take(limit)
+            .ToList();
+    }
+
+    private static string FormatValueList(IEnumerable<KeyValuePair<string, int>> values)
+    {
+        return string.Join("、", values.Select(pair => pair.Key + "(" + pair.Value + ")"));
+    }
+
+    private static List<KeyValuePair<string, int>> MatchValues(Dictionary<string, int> map, string queryText)
+    {
+        var text = (queryText ?? string.Empty).Trim().ToLowerInvariant();
+        if (text.Length == 0 || map == null)
+        {
+            return new List<KeyValuePair<string, int>>();
+        }
+        return map
+            .Where(pair => pair.Key.Length >= 2 && text.Contains(pair.Key.ToLowerInvariant()))
+            .OrderByDescending(pair => pair.Value)
+            .Take(20)
+            .ToList();
+    }
+
+    private static char NormalizeCjkChar(char ch)
+    {
+        switch (ch)
+        {
+            case '藥':
+            case '薬':
+                return '药';
+            case '醫': return '医';
+            case '學': return '学';
+            case '體': return '体';
+            case '戀': return '恋';
+            case '愛': return '爱';
+            case '婦': return '妇';
+            case '癡': return '痴';
+            case '漢': return '汉';
+            case '車': return '车';
+            case '馬': return '马';
+            case '門': return '门';
+            case '關': return '关';
+            case '強': return '强';
+            case '實': return '实';
+            case '賣': return '卖';
+            case '買': return '买';
+            case '頭': return '头';
+            case '顏': return '颜';
+            case '臉': return '脸';
+            case '髮': return '发';
+            default: return ch;
+        }
+    }
+
+    private static bool IsCjkChar(char ch)
+    {
+        return (ch >= 0x3400 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF);
+    }
+
+    private static void AddTermWindow(string text, int start, int length, Dictionary<string, int> counts)
+    {
+        if (text == null || counts == null || start < 0 || start + length > text.Length)
+        {
+            return;
+        }
+        for (var i = start; i < start + length; i++)
+        {
+            if (!IsCjkChar(text[i]))
+            {
+                return;
+            }
+        }
+        var term = text.Substring(start, length);
+        if (!counts.ContainsKey(term))
+        {
+            counts[term] = 0;
+        }
+        counts[term]++;
+    }
+
+    private static readonly HashSet<char> RelatedTermStopChars = new()
+    {
+        '我', '你', '他', '她', '它', '的', '了', '是', '在', '有', '和', '或', '者', '一', '部', '个',
+        '想', '要', '写', '看', '收', '藏', '夹', '题', '材', '影', '片', '视', '频', '系', '列', '最',
+        '多', '少', '按', '照', '排', '序', '评', '分', '高', '低', '年', '以', '后', '前', '里', '中',
+        '那', '这', '些', '么', '吗', '吧', '呢', '把', '被', '给', '让', '用', '全', '都', '只', '不',
+        '没', '无', '与', '及', '等', '可', '能', '会', '就', '也', '还', '很', '太', '更', '再', '又',
+        '每', '各', '某', '该', '本', '此', '其', '之', '为', '于', '而', '则', '但', '若', '如', '果',
+        '生', '成', '电', '剧', '集', '连', '续', '帮', '请', '做', '弄', '搞', '找', '立', '建', '制', '作'
+    };
+
+    private static List<KeyValuePair<string, int>> FindLocalRelatedTerms(SmartLibrarySnapshot snapshot, string queryText)
+    {
+        var queryChars = new HashSet<char>();
+        foreach (var ch in queryText ?? string.Empty)
+        {
+            if (IsCjkChar(ch) && !RelatedTermStopChars.Contains(ch))
+            {
+                var normalized = NormalizeCjkChar(ch);
+                if (IsCjkChar(normalized) && !RelatedTermStopChars.Contains(normalized))
+                {
+                    queryChars.Add(normalized);
+                }
+            }
+        }
+        if (queryChars.Count == 0 || snapshot?.TextCorpus == null || snapshot.TextCorpus.Count == 0)
+        {
+            return new List<KeyValuePair<string, int>>();
+        }
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var text in snapshot.TextCorpus)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                continue;
+            }
+            for (var i = 0; i < text.Length; i++)
+            {
+                var ch = text[i];
+                if (!IsCjkChar(ch) || !queryChars.Contains(NormalizeCjkChar(ch)))
+                {
+                    continue;
+                }
+                AddTermWindow(text, i - 1, 2, counts);
+                AddTermWindow(text, i, 2, counts);
+                AddTermWindow(text, i - 1, 3, counts);
+                AddTermWindow(text, i, 3, counts);
+            }
+        }
+        return counts
+            .Where(pair => pair.Value >= 2 && pair.Key.Length >= 2)
+            .OrderByDescending(pair => pair.Value)
+            .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+            .Take(20)
+            .ToList();
+    }
+
+    private const string SmartTagsPattern = "标签|tag";
+    private const string SmartMoviePattern = "电影|影片|片子|视频|movie";
+    private const string SmartSeriesPattern = "电视剧|剧集|连续剧|动漫|番剧|动画|综艺|纪录片|series";
+    private const string SmartEpisodePattern = "单集|分集|集标题|某一集|第\\s*[0-9一二三四五六七八九十百]+\\s*集|episode";
+    private const string SmartNegationPattern = "(不要|别|不用|无需|不需要|不加|排除|去掉|禁止|不看|不想|不要看)";
+
+    private static bool HasPositiveTerm(string text, string termPattern)
+    {
+        var value = text ?? string.Empty;
+        var negated = SmartNegationPattern + "[^，。；;,.!?！？\\n]{0,10}(?:" + termPattern + ")";
+        var cleaned = Regex.Replace(value, negated, " ", RegexOptions.IgnoreCase);
+        return Regex.IsMatch(cleaned, termPattern, RegexOptions.IgnoreCase);
+    }
+
+    private static bool HasNegatedTerm(string text, string termPattern)
+    {
+        var value = text ?? string.Empty;
+        var negated = SmartNegationPattern + "[^，。；;,.!?！？\\n]{0,10}(?:" + termPattern + ")";
+        return Regex.IsMatch(value, negated, RegexOptions.IgnoreCase);
+    }
+
+    private static string BuildSmartLibraryContext(SmartLibrarySnapshot snapshot, string queryText)
+    {
+        queryText = SanitizePromptText(queryText ?? string.Empty, 400);
+        var sb = new StringBuilder();
+        sb.Append("本地媒体库：共 ").Append(snapshot.ItemCount).Append(" 条视频/剧集条目。\n");
+        var allowTags = HasPositiveTerm(queryText, SmartTagsPattern);
+        var genres = TopValues(snapshot.Genres, 180);
+        var tags = allowTags ? TopValues(snapshot.Tags, 120) : new List<KeyValuePair<string, int>>();
+        var actors = TopValues(snapshot.Actors, 120);
+        var directors = TopValues(snapshot.Directors, 40);
+        var studios = TopValues(snapshot.Studios, 80);
+        var countries = TopValues(snapshot.Countries, 40);
+        sb.Append("- genres 流派/题材（共 ").Append(snapshot.Genres.Count).Append(" 个）：")
+            .Append(genres.Count > 0 ? FormatValueList(genres) : "（空）").Append("\n");
+        if (allowTags)
+        {
+            sb.Append("- tags 标签（共 ").Append(snapshot.Tags.Count).Append(" 个）：")
+                .Append(tags.Count > 0 ? FormatValueList(tags) : "（空，本地库没有标签数据）").Append("\n");
+        }
+        sb.Append("- actors 演员（共 ").Append(snapshot.Actors.Count).Append(" 人，按作品数前 120）：")
+            .Append(actors.Count > 0 ? FormatValueList(actors) : "（空）").Append("\n");
+        sb.Append("- directors 导演（共 ").Append(snapshot.Directors.Count).Append(" 人，前 40）：")
+            .Append(directors.Count > 0 ? FormatValueList(directors) : "（空）").Append("\n");
+        sb.Append("- studios 片商（共 ").Append(snapshot.Studios.Count).Append(" 家，前 80）：")
+            .Append(studios.Count > 0 ? FormatValueList(studios) : "（空）").Append("\n");
+        sb.Append("- country 国家/地区（共 ").Append(snapshot.Countries.Count).Append(" 个）：")
+            .Append(countries.Count > 0 ? FormatValueList(countries) : "（空，本地库没有国家/地区数据，不要使用 country 条件）").Append("\n");
+        if (snapshot.MinYear.HasValue || snapshot.MaxYear.HasValue)
+        {
+            sb.Append("- 年份范围：").Append(snapshot.MinYear?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                .Append(" - ").Append(snapshot.MaxYear?.ToString(CultureInfo.InvariantCulture) ?? "?").Append("\n");
+        }
+        if (snapshot.MinRating.HasValue || snapshot.MaxRating.HasValue)
+        {
+            sb.Append("- 评分范围：").Append(snapshot.MinRating?.ToString("0.0", CultureInfo.InvariantCulture) ?? "?")
+                .Append(" - ").Append(snapshot.MaxRating?.ToString("0.0", CultureInfo.InvariantCulture) ?? "?").Append("\n");
+        }
+        if (snapshot.MediaTypes.Count > 0)
+        {
+            sb.Append("- 媒体类型：").Append(FormatValueList(snapshot.MediaTypes.OrderByDescending(p => p.Value))).Append("\n");
+        }
+        var sampleTitles = snapshot.Titles.Take(12).ToList();
+        if (sampleTitles.Count > 0)
+        {
+            sb.Append("- 标题示例：").Append(string.Join(" | ", sampleTitles)).Append("\n");
+        }
+
+        var relatedTerms = FindLocalRelatedTerms(snapshot, queryText);
+        if (relatedTerms.Count > 0)
+        {
+            sb.Append("- 本地标题/简介中与用户描述字符相关的实际用词（原文写法+出现次数）：")
+                .Append(FormatValueList(relatedTerms)).Append("\n");
+        }
+        var matchedGenres = MatchValues(snapshot.Genres, queryText);
+        var matchedTags = allowTags ? MatchValues(snapshot.Tags, queryText) : new List<KeyValuePair<string, int>>();
+        var matchedActors = MatchValues(snapshot.Actors, queryText);
+        var matchedDirectors = MatchValues(snapshot.Directors, queryText);
+        var matchedStudios = MatchValues(snapshot.Studios, queryText);
+        var terms = matchedGenres.Select(p => p.Key)
+            .Concat(matchedTags.Select(p => p.Key))
+            .Concat(matchedActors.Select(p => p.Key))
+            .Concat(matchedDirectors.Select(p => p.Key))
+            .Concat(matchedStudios.Select(p => p.Key))
+            .Concat(relatedTerms.Take(6).Select(p => p.Key))
+            .ToList();
+        foreach (Match match in Regex.Matches(queryText ?? string.Empty, @"[A-Za-z0-9]{2,}"))
+        {
+            if (!terms.Contains(match.Value, StringComparer.OrdinalIgnoreCase))
+            {
+                terms.Add(match.Value);
+            }
+        }
+        var matchedTitles = new List<string>();
+        if (terms.Count > 0)
+        {
+            matchedTitles = snapshot.Titles
+                .Where(title => terms.Any(term => title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0))
+                .Take(8)
+                .ToList();
+        }
+        sb.Append("\n与用户描述直接匹配的本地数据（必须优先使用这些真实值）：\n");
+        sb.Append("- 匹配到的本地流派：").Append(matchedGenres.Count > 0 ? FormatValueList(matchedGenres) : "无").Append("\n");
+        if (allowTags)
+        {
+            sb.Append("- 匹配到的本地标签：").Append(matchedTags.Count > 0 ? FormatValueList(matchedTags) : (snapshot.Tags.Count == 0 ? "无（本地 tags 为空，禁止使用 tags 表示题材）" : "无")).Append("\n");
+        }
+        sb.Append("- 匹配到的本地演员：").Append(matchedActors.Count > 0 ? FormatValueList(matchedActors) : "无（不要编造演员名）").Append("\n");
+        sb.Append("- 匹配到的本地导演：").Append(matchedDirectors.Count > 0 ? FormatValueList(matchedDirectors) : "无").Append("\n");
+        sb.Append("- 匹配到的本地片商：").Append(matchedStudios.Count > 0 ? FormatValueList(matchedStudios) : "无").Append("\n");
+        if (matchedTitles.Count > 0)
+        {
+            sb.Append("- 包含匹配关键词的标题示例：").Append(string.Join(" | ", matchedTitles)).Append("\n");
+        }
+        var context = sb.ToString();
+        return context.Length > 12000 ? context.Substring(0, 12000) : context;
+    }
+
+    private static string BuildSmartLibraryNote(SmartLibrarySnapshot snapshot, string queryText)
+    {
+        var parts = new List<string>();
+        var matchedGenres = MatchValues(snapshot.Genres, queryText);
+        var matchedTags = MatchValues(snapshot.Tags, queryText);
+        var matchedActors = MatchValues(snapshot.Actors, queryText);
+        if (matchedGenres.Count > 0)
+        {
+            parts.Add("流派 " + FormatValueList(matchedGenres.Take(3)));
+        }
+        if (matchedTags.Count > 0)
+        {
+            parts.Add("标签 " + FormatValueList(matchedTags.Take(3)));
+        }
+        if (matchedActors.Count > 0)
+        {
+            parts.Add("演员 " + FormatValueList(matchedActors.Take(3)));
+        }
+        if (snapshot.Tags.Count == 0)
+        {
+            parts.Add("本地标签为空");
+        }
+        if (parts.Count == 0)
+        {
+            var related = FindLocalRelatedTerms(snapshot, queryText);
+            if (related.Count > 0)
+            {
+                parts.Add("文本相关词 " + FormatValueList(related.Take(3)));
+            }
+        }
+        return "已读取本地库 " + snapshot.ItemCount + " 条" + (parts.Count > 0 ? "；" + string.Join("；", parts) : "");
+    }
+
+    private static bool ListValueMatches(string localValue, string op, string value)
+    {
+        var v = value ?? string.Empty;
+        switch ((op ?? string.Empty).ToLowerInvariant())
+        {
+            case "equals":
+            case "notequals":
+                return string.Equals(localValue, v, StringComparison.OrdinalIgnoreCase);
+            case "startswith":
+                return localValue.StartsWith(v, StringComparison.OrdinalIgnoreCase);
+            case "endswith":
+                return localValue.EndsWith(v, StringComparison.OrdinalIgnoreCase);
+            case "regex":
+            case "notregex":
+                return true;
+            default:
+                return localValue.IndexOf(v, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+    }
+
+    private static async Task<(bool Ok, string Content, string Error)> RequestOpenAiChatAsync(
+        string systemPrompt, string userPrompt, int maxTokens)
+    {
+        var config = Plugin.Instance?.Configuration;
+        var apiKey = config?.OpenAiApiKey?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return (false, string.Empty, "请先在插件设置中填写 API 密钥（服务 → AI 服务）");
+        }
+        var format = NormalizeOpenAiApiFormat(config?.OpenAiApiFormat);
+        if (!TryNormalizeOpenAiBaseUrl(config?.OpenAiApiUrl, out var baseUrl, out var urlError))
+        {
+            return (false, string.Empty, urlError);
+        }
+        var endpoint = BuildOpenAiEndpoint(baseUrl, format, false);
+        var model = (config?.OpenAiModel ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            model = string.Equals(format, OpenAiFormatAnthropicMessages, StringComparison.OrdinalIgnoreCase)
+                ? "claude-3-5-haiku-latest"
+                : "gpt-4o-mini";
+        }
+
+        object payload;
+        if (string.Equals(format, OpenAiFormatResponses, StringComparison.OrdinalIgnoreCase))
+        {
+            payload = new
+            {
+                model,
+                instructions = systemPrompt,
+                input = userPrompt,
+                temperature = 0,
+                max_output_tokens = maxTokens,
+                stream = false
+            };
+        }
+        else if (string.Equals(format, OpenAiFormatAnthropicMessages, StringComparison.OrdinalIgnoreCase))
+        {
+            payload = new
+            {
+                model,
+                system = systemPrompt,
+                messages = new object[] { new { role = "user", content = userPrompt } },
+                temperature = 0,
+                max_tokens = maxTokens,
+                stream = false
+            };
+        }
+        else
+        {
+            payload = new
+            {
+                model,
+                messages = new object[]
+                {
+                    new { role = "system", content = systemPrompt },
+                    new { role = "user", content = userPrompt }
+                },
+                temperature = 0,
+                max_tokens = maxTokens,
+                stream = false
+            };
+        }
+
+        using var message = CreateOpenAiHttpRequest(HttpMethod.Post, endpoint, apiKey, format);
+        message.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var response = await SuggestionHttp.SendAsync(message, CancellationToken.None).ConfigureAwait(false);
+        var responseBody = await ReadResponseTextLimitedAsync(response, 2 * 1024 * 1024).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            return (false, string.Empty, "AI 服务返回 HTTP " + (int)response.StatusCode + "：" + TrimForMessage(responseBody));
+        }
+
+        string content = string.Empty;
+        string finishReason = string.Empty;
+        try
+        {
+            using var document = JsonDocument.Parse(responseBody);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return (false, string.Empty, "AI 服务返回格式无法解析");
+            }
+            if (string.Equals(format, OpenAiFormatAnthropicMessages, StringComparison.OrdinalIgnoreCase))
+            {
+                if (root.TryGetProperty("content", out var contentArray) && contentArray.ValueKind == JsonValueKind.Array)
+                {
+                    var builder = new StringBuilder();
+                    foreach (var block in contentArray.EnumerateArray())
+                    {
+                        if (block.ValueKind != JsonValueKind.Object)
+                        {
+                            continue;
+                        }
+                        if (block.TryGetProperty("type", out var blockType) &&
+                            blockType.ValueKind == JsonValueKind.String &&
+                            !string.Equals(blockType.GetString(), "text", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        if (block.TryGetProperty("text", out var textElement) && textElement.ValueKind == JsonValueKind.String)
+                        {
+                            builder.Append(textElement.GetString());
+                        }
+                    }
+                    content = builder.ToString();
+                }
+                if (root.TryGetProperty("stop_reason", out var stopReason) && stopReason.ValueKind == JsonValueKind.String)
+                {
+                    finishReason = stopReason.GetString() ?? string.Empty;
+                }
+            }
+            else if (string.Equals(format, OpenAiFormatResponses, StringComparison.OrdinalIgnoreCase))
+            {
+                if (root.TryGetProperty("output_text", out var outputText) && outputText.ValueKind == JsonValueKind.String)
+                {
+                    content = outputText.GetString() ?? string.Empty;
+                }
+                if (string.IsNullOrWhiteSpace(content) &&
+                    root.TryGetProperty("output", out var outputArray) && outputArray.ValueKind == JsonValueKind.Array)
+                {
+                    var builder = new StringBuilder();
+                    foreach (var item in outputArray.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Object)
+                        {
+                            continue;
+                        }
+                        if (item.TryGetProperty("content", out var parts) && parts.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var part in parts.EnumerateArray())
+                            {
+                                if (part.ValueKind == JsonValueKind.Object &&
+                                    part.TryGetProperty("text", out var partText) &&
+                                    partText.ValueKind == JsonValueKind.String)
+                                {
+                                    builder.Append(partText.GetString());
+                                }
+                            }
+                        }
+                        else if (item.TryGetProperty("text", out var itemText) && itemText.ValueKind == JsonValueKind.String)
+                        {
+                            builder.Append(itemText.GetString());
+                        }
+                    }
+                    content = builder.ToString();
+                }
+                if (root.TryGetProperty("incomplete_details", out var incomplete) &&
+                    incomplete.ValueKind == JsonValueKind.Object &&
+                    incomplete.TryGetProperty("reason", out var incompleteReason) &&
+                    incompleteReason.ValueKind == JsonValueKind.String)
+                {
+                    finishReason = incompleteReason.GetString() ?? string.Empty;
+                }
+                if (root.TryGetProperty("choices", out var fallbackChoices) &&
+                    fallbackChoices.ValueKind == JsonValueKind.Array && fallbackChoices.GetArrayLength() > 0)
+                {
+                    var choice = fallbackChoices[0];
+                    if (choice.TryGetProperty("finish_reason", out var finish) && finish.ValueKind == JsonValueKind.String)
+                    {
+                        var choiceFinish = finish.GetString() ?? string.Empty;
+                        if (string.IsNullOrEmpty(finishReason) ||
+                            string.Equals(choiceFinish, "length", StringComparison.OrdinalIgnoreCase))
+                        {
+                            finishReason = choiceFinish;
+                        }
+                    }
+                    if (string.IsNullOrWhiteSpace(content) &&
+                        choice.TryGetProperty("message", out var messageElement) &&
+                        messageElement.ValueKind == JsonValueKind.Object &&
+                        messageElement.TryGetProperty("content", out var contentElement) &&
+                        contentElement.ValueKind == JsonValueKind.String)
+                    {
+                        content = contentElement.GetString() ?? string.Empty;
+                    }
+                }
+            }
+            else
+            {
+                if (!root.TryGetProperty("choices", out var choices) ||
+                    choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
+                {
+                    return (false, string.Empty, "AI 服务返回内容为空");
+                }
+                var choice = choices[0];
+                if (choice.TryGetProperty("finish_reason", out var finish) && finish.ValueKind == JsonValueKind.String)
+                {
+                    finishReason = finish.GetString() ?? string.Empty;
+                }
+                if (choice.TryGetProperty("message", out var messageElement) &&
+                    messageElement.ValueKind == JsonValueKind.Object &&
+                    messageElement.TryGetProperty("content", out var contentElement))
+                {
+                    if (contentElement.ValueKind == JsonValueKind.String)
+                    {
+                        content = contentElement.GetString() ?? string.Empty;
+                    }
+                    else if (contentElement.ValueKind == JsonValueKind.Array)
+                    {
+                        var builder = new StringBuilder();
+                        foreach (var part in contentElement.EnumerateArray())
+                        {
+                            if (part.ValueKind == JsonValueKind.Object &&
+                                part.TryGetProperty("text", out var partText) &&
+                                partText.ValueKind == JsonValueKind.String)
+                            {
+                                builder.Append(partText.GetString());
+                            }
+                        }
+                        content = builder.ToString();
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return (false, string.Empty, "AI 服务返回格式无法解析");
+        }
+
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            var truncated = string.Equals(finishReason, "length", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(finishReason, "max_tokens", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(finishReason, "max_output_tokens", StringComparison.OrdinalIgnoreCase);
+            return (false, string.Empty, truncated ? "AI 未返回建议（响应被截断），请重试" : "AI 未返回建议，请重试");
+        }
+        return (true, content, string.Empty);
+    }
+
+    private static string BuildSmartCollectionPrompt()
+    {
+        return "你是智能收藏规则助手。请把用户的自然语言描述转换为合法的智能收藏 JSON，并且必须依据用户提供的本地媒体库数据。只返回 JSON 对象，不要 Markdown 代码块或额外文字。\n" +
+               "字段语义（非常重要）：\n" +
+               "- genres = 流派/题材。成人影片的题材（如 NTR、黑人、人妻、中出内射、出轨等）通常存放在 genres，不在 tags。\n" +
+               "- tags = Emby 标签，不是流派。默认不要生成 tags（标签）条件；题材/主题召回只用电影标题、电视剧/动漫标题、单集标题、简介、流派。只有用户明确要求「按标签/tag 筛选」时才允许使用 tags。\n" +
+               "- actors = 演员姓名，只能填写本地数据中真实存在的演员名；不要凭常识编造或列出著名演员。\n" +
+               "- directors = 导演；studios = 片商/工作室；country = 国家/地区；movieName = 电影标题；series = 电视剧/动漫标题；episodeName = 单集标题；overview/path 等为简介/路径文本字段。不要使用通用 name 字段（已停用）。\n" +
+               "- 数字: year(年份), rating(社区评分), criticRating, userRating, runtime(时长分钟), resolutionWidth, resolutionHeight, bitrate, season, episode, playCount；日期: releaseDate, dateCreated, dateModified, lastPlayed（YYYY-MM-DD）；布尔: played, favorite。\n" +
+               "可用操作符 op：\n" +
+               "- 字符串/列表: contains, notcontains, equals, notequals, startswith, endswith, isempty, isnotempty, regex, notregex\n" +
+               "- 数字: equals, notequals, gt, gte, lt, lte, between（value=下限, value2=上限）\n" +
+               "- 日期: before, after, equals, notequals, between（value=开始, value2=结束）\n" +
+               "- 布尔: istrue, isfalse（无需 value）\n" +
+               "可用 orderBy: releaseDateDesc, releaseDateAsc, dateCreatedDesc, dateCreated, name, nameDesc, ratingDesc, random\n" +
+               "可用 shufflePeriod: none, daily, weekly, monthly\n" +
+               "输出 JSON 结构：{\"name\":\"收藏名称\",\"rules\":{\"match\":\"any\",\"children\":[{\"field\":\"movieName\",\"op\":\"contains\",\"value\":\"关键词\"},{\"field\":\"series\",\"op\":\"contains\",\"value\":\"关键词\"},{\"field\":\"episodeName\",\"op\":\"contains\",\"value\":\"关键词\"},{\"field\":\"overview\",\"op\":\"contains\",\"value\":\"关键词\"},{\"field\":\"genres\",\"op\":\"contains\",\"value\":\"本地流派名\"}]},\"orderBy\":\"releaseDateDesc\",\"shufflePeriod\":\"none\",\"hasLimit\":false,\"maxItems\":0}\n" +
+               "rules 节点可以是条件 {\"field\":\"\",\"op\":\"\",\"value\":\"\",\"value2\":\"\"}，也可以是分组 {\"match\":\"all\" 或 \"any\",\"children\":[...]}。\n" +
+               "必须遵守的规则：\n" +
+               "1. actors/directors/studios/country 只能使用本地数据中真实存在的值，禁止编造；本地没有匹配演员时绝对不要列出著名演员。\n" +
+               "2. 用户说「类型/题材」时，先查本地 genres：如果本地 genres 有对应值（例如 NTR、黑人、人妻），必须包含 genres contains 该值，不要用 tags 代替。\n" +
+               "3. 如果用户想看某类演员（例如黑人男演员、黑人主角），先查本地 actors：如果本地没有匹配的演员姓名，改用本地 genres 中对应题材（如 黑人）；必要时用 match any 组合 genres contains 黑人 与用户允许的标题字段（按 3.1）和 overview 关键词。\n" +
+               "3.1 标题字段必须按用户明确提到的类型选择，不要把所有标题字段都堆上：用户说「电影/影片/片子」时只用 movieName，不要生成 series/episodeName；用户说「电视剧/剧集/连续剧/动漫/番剧/综艺/纪录片」时只用 series，不要生成 movieName/episodeName；用户没有说明类型时默认只用 movieName + series，不要生成 episodeName；只有用户明确提到「单集/分集/集标题/某一集/第X集/episode」时才使用 episodeName（同时提到多类才同时使用对应字段）。\n" +
+               "4. 成人影片中演员常常没有署名，题材/特征往往体现在 genres、标题或简介里；不要只依赖单一字段。\n" +
+               "5. 题材/主题/情节类需求（例如春药、NTR、黑人、人妻、催眠等）先判断本地 genres 是否已有直接对应值：\n" +
+               "   a) 若本地 genres 有直接对应值（例如 NTR、黑人、人妻）：以 genres contains 该值为核心，再用 match=any 加上同一概念在标题/overview 中的常见写法（如 NTR 加 寝取/寝取られ/NTR；黑人加 黒人/BBC/BBP/黑人）；标题字段必须按 3.1 选择：电影只用 movieName，电视剧/动漫只用 series，未指定类型默认 movieName + series，只有明确提到单集才使用 episodeName；不要扩展到语义更宽的题材（NTR 不要加 不倫/浮気/出轨/戴绿帽；除非用户明确提到）。\n" +
+               "   b) 若本地 genres 只有近似/相关值或没有直接对应（例如春药只找到 药物）：必须生成 match=any 的多字段分组，覆盖标题、overview（简介）、genres（流派）；标题字段按 3.1 选择（电影只用 movieName，电视剧/动漫只用 series，未指定类型默认 movieName + series，只有明确提到单集才使用 episodeName）；不要添加 tags（标签）条件；关键词要同时考虑简体、繁体、日文写法、英文以及同义词/近义词（例如春药可考虑 媚薬/媚药/媚藥/春药/催情/药物 等），并以本地文本相关词中的实际写法为准。通常生成 8-20 条条件。\n" +
+               "6. 如果本地数据提供了「本地标题/简介中与用户描述字符相关的实际用词」，必须优先采用其中的原文写法（例如本地有 媚薬(120) 就要用 媚薬），再补充其他常见同义词/繁简体/日文写法；genres 使用本地完整流派名。不要为了兜底添加 tags 条件。\n" +
+               "7. 只有当用户明确说「只要某流派/只看某类型」时才使用单一流派精确条件；否则题材类需求不要只写一个流派。\n" +
+               "8. 只有用户明确指定文件夹/路径时才加 path 条件；需要按剧名筛选时使用 series；不要随意用 path 限制媒体库。\n" +
+               "8.1 不要重复添加相同的 field+op+value 条件；如果已经用 regex 覆盖多个关键词，可减少重复条目；每条条件都必须与用户描述语义等价，不要随意扩大范围。\n" +
+               "9. 严格使用上述 field/op/orderBy/shufflePeriod 值；数字不带单位；日期用 YYYY-MM-DD。\n" +
+               "10. 「全部满足/并且/而且/同时」用 match all；「任一/或者/至少一个」用 match any；混合逻辑用嵌套分组。\n" +
+               "11. 数量上限（最多/前 N 部/只要 N 个）设置 hasLimit=true 和 maxItems=N；否则 hasLimit=false, maxItems=0。\n" +
+               "12. 用户提到排序时设置 orderBy；提到随机/每天随机/每周随机设置 shufflePeriod，否则 none。\n" +
+               "13. 「未看/没看过」用 played isfalse；「已看」用 played istrue；「收藏/喜欢/标记」用 favorite istrue；「评分高于/大于」用 rating gt/gte；「某年以后/以来」用 year gte；「时长超过/小于」用 runtime gt/lt。\n" +
+               "14. 优先能命中本地库的规则；不要为了显得复杂而堆砌与语义无关的条件，但题材类需求不要遗漏用户允许的标题字段/简介/流派的多字段覆盖（按 3.1）。\n" +
+               "15. 用户说「合集/收藏夹/收藏/列表」时通常是在描述收藏夹本身，不要把本地流派「合集」当成筛选条件；只有用户明确想看合集类影片时才使用 genres contains 合集。\n" +
+               "16. 用户说「电影/影片/片子/视频」时，规则必须限定 mediaType equals Movie，并且标题条件只使用 movieName，绝对不要生成 series 或 episodeName 条件；如果主题条件本身是 match=any 分组，外层用 match=all 包住 mediaType equals Movie 和主题分组，避免把电视剧/剧集一起选进来。用户说「电视剧/剧集/连续剧/动漫/番剧/综艺/纪录片」时用 mediaType equals Series（不要用 Episode，智能收藏会把匹配到的单集归并到整部剧），标题条件只使用 series，不要生成 movieName 或 episodeName 条件（除非用户明确提到单集/某一集/第X集等）。用户没有说明媒体类型时默认同时覆盖 movieName + series，不要生成 episodeName；只有用户明确提到「单集/分集/集标题/某一集/第X集/episode」时才使用 episodeName；不要把电影和电视剧混在一起。\n" +
+               "17. 如果提供了当前规则且用户说「再加/改成/去掉/把……改为」，请基于当前规则修改并返回完整的新规则；如果用户没有要求改名称，保留当前名称；如果当前名称为空，生成简短中文名称。\n" +
+               "18. 只输出 JSON，不要解释。";
+    }
+
+    private static bool TryGetJsonProperty(JsonElement element, string name, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = property.Value;
+                    return true;
+                }
+            }
+        }
+        value = default;
+        return false;
+    }
+
+    private static string CanonicalSmartField(string field)
+    {
+        if (string.IsNullOrWhiteSpace(field))
+        {
+            return null;
+        }
+        foreach (var key in SmartFieldKinds.Keys)
+        {
+            if (string.Equals(key, field.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    private static string NormalizeSmartOp(string kind, string opRaw)
+    {
+        var op = (opRaw ?? string.Empty).Trim().ToLowerInvariant();
+        string[] allowed;
+        if (kind == "bool")
+        {
+            allowed = new[] { "istrue", "isfalse" };
+        }
+        else if (kind == "number")
+        {
+            allowed = new[] { "equals", "notequals", "gt", "gte", "lt", "lte", "between" };
+        }
+        else if (kind == "date")
+        {
+            allowed = new[] { "before", "after", "equals", "notequals", "between" };
+        }
+        else
+        {
+            allowed = new[] { "contains", "notcontains", "equals", "notequals", "startswith", "endswith", "isempty", "isnotempty", "regex", "notregex" };
+        }
+        return allowed.Contains(op) ? op : null;
+    }
+
+    private static bool TryNormalizeSmartDate(string raw, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+        if (DateTime.TryParse(raw.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var date))
+        {
+            normalized = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return true;
+        }
+        return false;
+    }
+
+    private static bool SmartRuleOutputHasField(object node, string field)
+    {
+        if (node is Dictionary<string, object> dict)
+        {
+            if (dict.TryGetValue("children", out var childrenValue) && childrenValue is IEnumerable<object> children)
+            {
+                return children.Any(child => SmartRuleOutputHasField(child, field));
+            }
+            if (dict.TryGetValue("field", out var fieldValue) &&
+                string.Equals(Convert.ToString(fieldValue, CultureInfo.InvariantCulture), field, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static object EnsureMediaType(object rules, string mediaType)
+    {
+        var leaf = new Dictionary<string, object>
+        {
+            ["field"] = "mediaType",
+            ["op"] = "equals",
+            ["value"] = mediaType,
+            ["value2"] = ""
+        };
+        if (rules is Dictionary<string, object> dict &&
+            dict.TryGetValue("children", out var childrenValue) &&
+            childrenValue is List<object> children)
+        {
+            var match = dict.TryGetValue("match", out var matchValue)
+                ? Convert.ToString(matchValue, CultureInfo.InvariantCulture)
+                : "all";
+            if (string.Equals(match, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                children.Insert(0, leaf);
+                return dict;
+            }
+        }
+        return new Dictionary<string, object>
+        {
+            ["match"] = "all",
+            ["children"] = new List<object> { leaf, rules }
+        };
+    }
+
+    private static object StripSmartRuleField(object node, string field)
+    {
+        if (node is Dictionary<string, object> dict)
+        {
+            if (dict.TryGetValue("children", out var childrenValue) && childrenValue is IEnumerable<object> children)
+            {
+                var kept = new List<object>();
+                foreach (var child in children)
+                {
+                    var cleaned = StripSmartRuleField(child, field);
+                    if (cleaned != null)
+                    {
+                        kept.Add(cleaned);
+                    }
+                }
+                if (kept.Count == 0)
+                {
+                    return null;
+                }
+                dict["children"] = kept;
+                return dict;
+            }
+            if (dict.TryGetValue("field", out var fieldValue) &&
+                string.Equals(Convert.ToString(fieldValue, CultureInfo.InvariantCulture), field, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            return dict;
+        }
+        return node;
+    }
+
+    private static Dictionary<string, object> StripSmartRuleFields(object node, IEnumerable<string> fields)
+    {
+        var fieldSet = new HashSet<string>(fields ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        if (node is not Dictionary<string, object> dict)
+        {
+            return null;
+        }
+        if (dict.TryGetValue("children", out var childrenValue) && childrenValue is IEnumerable<object> children)
+        {
+            var kept = new List<object>();
+            foreach (var child in children)
+            {
+                var cleaned = StripSmartRuleFields(child, fieldSet);
+                if (cleaned != null)
+                {
+                    kept.Add(cleaned);
+                }
+            }
+            if (kept.Count == 0)
+            {
+                return null;
+            }
+            dict["children"] = kept;
+            return dict;
+        }
+        if (dict.TryGetValue("field", out var fieldValue) &&
+            fieldSet.Contains(Convert.ToString(fieldValue, CultureInfo.InvariantCulture) ?? string.Empty))
+        {
+            return null;
+        }
+        return dict;
+    }
+
+    private static string SmartRuleOutputKey(object node)
+    {
+        if (node is Dictionary<string, object> dict)
+        {
+            if (dict.TryGetValue("children", out var childrenValue) && childrenValue is IEnumerable<object> children)
+            {
+                var match = dict.TryGetValue("match", out var matchValue) ? Convert.ToString(matchValue, CultureInfo.InvariantCulture) : "all";
+                return "G|" + match + "|" + string.Join("&", children.Select(SmartRuleOutputKey));
+            }
+            return "L|" + (dict.TryGetValue("field", out var f) ? Convert.ToString(f, CultureInfo.InvariantCulture) : "") +
+                "|" + (dict.TryGetValue("op", out var o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "") +
+                "|" + (dict.TryGetValue("value", out var v) ? Convert.ToString(v, CultureInfo.InvariantCulture) : "") +
+                "|" + (dict.TryGetValue("value2", out var v2) ? Convert.ToString(v2, CultureInfo.InvariantCulture) : "");
+        }
+        return Convert.ToString(node, CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    private static object NormalizeSmartRuleForOutput(JsonElement element, int depth, SmartLibrarySnapshot snapshot, ref string error)
+    {
+        if (depth > 6)
+        {
+            error = "AI 生成的规则嵌套过深";
+            return null;
+        }
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            error = "AI 生成的规则节点无效";
+            return null;
+        }
+        if (TryGetJsonProperty(element, "match", out _) || TryGetJsonProperty(element, "children", out _))
+        {
+            var match = string.Equals(ReadJsonString(element, "match").Trim(), "any", StringComparison.OrdinalIgnoreCase) ? "any" : "all";
+            if (!TryGetJsonProperty(element, "children", out var childrenElement) ||
+                childrenElement.ValueKind != JsonValueKind.Array)
+            {
+                error = "AI 生成的分组缺少 children";
+                return null;
+            }
+            var children = new List<object>();
+            foreach (var child in childrenElement.EnumerateArray())
+            {
+                var normalized = NormalizeSmartRuleForOutput(child, depth + 1, snapshot, ref error);
+                if (!string.IsNullOrEmpty(error))
+                {
+                    return null;
+                }
+                children.Add(normalized);
+            }
+            var uniqueChildren = new List<object>();
+            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var child in children)
+            {
+                var key = SmartRuleOutputKey(child);
+                if (seenKeys.Add(key))
+                {
+                    uniqueChildren.Add(child);
+                }
+            }
+            if (uniqueChildren.Count == 0)
+            {
+                error = "AI 生成的分组没有条件";
+                return null;
+            }
+            if (uniqueChildren.Count > 50)
+            {
+                error = "AI 生成的条件过多";
+                return null;
+            }
+            return new Dictionary<string, object>
+            {
+                ["match"] = match,
+                ["children"] = uniqueChildren
+            };
+        }
+
+        var fieldRaw = ReadJsonString(element, "field").Trim();
+        var field = CanonicalSmartField(fieldRaw);
+        if (field == null)
+        {
+            error = "AI 返回了未知字段：" + TrimForMessage(fieldRaw);
+            return null;
+        }
+        var kind = SmartFieldKinds[field];
+        var opRaw = ReadJsonString(element, "op").Trim();
+        var op = NormalizeSmartOp(kind, opRaw);
+        if (op == null)
+        {
+            error = "AI 返回了无效操作符：" + TrimForMessage(opRaw);
+            return null;
+        }
+        var value = ReadJsonString(element, "value").Trim();
+        var value2 = ReadJsonString(element, "value2").Trim();
+        if (kind == "list" && op != "isempty" && op != "isnotempty")
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                error = "AI 返回的条件缺少值";
+                return null;
+            }
+            var localValues = snapshot?.GetFieldValues(field);
+            var strictLocal = field == "actors" || field == "directors" || field == "studios" || field == "country";
+            if (strictLocal)
+            {
+                if (localValues == null || localValues.Count == 0)
+                {
+                    error = "本地媒体库没有 " + field + " 数据，无法生成该条件";
+                    return null;
+                }
+                var matchedPair = localValues.FirstOrDefault(pair => ListValueMatches(pair.Key, op, value));
+                if (matchedPair.Key == null)
+                {
+                    error = "AI 使用了本地库不存在的 " + field + " 值：" + TrimForMessage(value);
+                    return null;
+                }
+                if (op == "equals" || op == "notequals" || op == "contains" || op == "notcontains")
+                {
+                    value = matchedPair.Key;
+                }
+            }
+            else if (localValues != null)
+            {
+                // genres/tags 允许同义词作为关键词兜底；若恰好命中本地值则规范成库内写法。
+                var matchedPair = localValues.FirstOrDefault(pair => ListValueMatches(pair.Key, op, value));
+                if (matchedPair.Key != null &&
+                    (op == "equals" || op == "notequals" || op == "contains" || op == "notcontains"))
+                {
+                    value = matchedPair.Key;
+                }
+            }
+        }
+        if (kind == "bool" || op == "isempty" || op == "isnotempty")
+        {
+            value = string.Empty;
+            value2 = string.Empty;
+        }
+        else if (kind == "number")
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            {
+                error = "AI 返回了无效数字：" + TrimForMessage(value);
+                return null;
+            }
+            if (op == "between")
+            {
+                if (!double.TryParse(value2, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                {
+                    error = "AI 返回了无效数字区间";
+                    return null;
+                }
+            }
+            else
+            {
+                value2 = string.Empty;
+            }
+        }
+        else if (kind == "date")
+        {
+            if (!TryNormalizeSmartDate(value, out var normalizedDate))
+            {
+                error = "AI 返回了无效日期：" + TrimForMessage(value);
+                return null;
+            }
+            value = normalizedDate;
+            if (op == "between")
+            {
+                if (!TryNormalizeSmartDate(value2, out var normalizedDate2))
+                {
+                    error = "AI 返回了无效日期区间";
+                    return null;
+                }
+                value2 = normalizedDate2;
+            }
+            else
+            {
+                value2 = string.Empty;
+            }
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                error = "AI 返回的条件缺少值";
+                return null;
+            }
+            value2 = string.Empty;
+        }
+
+        return new Dictionary<string, object>
+        {
+            ["field"] = field,
+            ["op"] = op,
+            ["value"] = value,
+            ["value2"] = value2
+        };
+    }
+
+    private static string NormalizeSmartOrder(string raw)
+    {
+        var value = (raw ?? string.Empty).Trim();
+        return !string.IsNullOrEmpty(value) && SmartOrders.TryGetValue(value, out var order) ? order : string.Empty;
+    }
+
+    private static string NormalizeSmartShuffle(string raw)
+    {
+        var value = (raw ?? string.Empty).Trim();
+        return !string.IsNullOrEmpty(value) && SmartShuffles.TryGetValue(value, out var shuffle) ? shuffle : string.Empty;
+    }
+
+    private static string BuildGenreSuggestionPrompt(List<string> candidates)
+    {
+        return "你是成人影片流派归一化助手。请判断来源流派原文与内置流派的关系，并只返回一个 JSON 对象。\n" +
+               "内置流派候选（只能从中选择）：" + string.Join("、", candidates) + "\n\n" +
+               "规则：\n" +
+               "1. 若候选中有语义相同或最接近的流派，返回 {\"action\":\"merge\",\"tag\":\"候选中的流派名\",\"reason\":\"不超过20字的理由\"}。tag 必须与候选列表完全一致。\n" +
+               "2. 若没有合适候选，但来源是有效的影片特征/题材标签，返回 {\"action\":\"custom\",\"tag\":\"简洁中文自定义标签\",\"reason\":\"不超过20字的理由\"}。\n" +
+               "3. 若来源是片商名、系列名、番号前缀、演员名、无意义或不应作为流派的内容，返回 {\"action\":\"discard\",\"tag\":\"\",\"reason\":\"不超过20字的理由\"}。\n" +
+               "4. 优先使用内置流派；不确定时选择 discard，不要硬套。\n" +
+               "只输出 JSON，不要 Markdown 代码块或额外文字。";
+    }
+
+    private static string ExtractJsonObject(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return string.Empty;
+        }
+        var text = content.Trim();
+        if (text.StartsWith("```", StringComparison.Ordinal))
+        {
+            var newline = text.IndexOf('\n');
+            if (newline >= 0)
+            {
+                text = text.Substring(newline + 1);
+            }
+            var fence = text.LastIndexOf("```", StringComparison.Ordinal);
+            if (fence >= 0)
+            {
+                text = text.Substring(0, fence);
+            }
+            text = text.Trim();
+        }
+        var start = -1;
+        var depth = 0;
+        var inString = false;
+        var escaped = false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (inString)
+            {
+                if (escaped)
+                {
+                    escaped = false;
+                }
+                else if (ch == '\\')
+                {
+                    escaped = true;
+                }
+                else if (ch == '"')
+                {
+                    inString = false;
+                }
+                continue;
+            }
+            if (ch == '"')
+            {
+                inString = true;
+                continue;
+            }
+            if (ch == '{')
+            {
+                if (depth == 0)
+                {
+                    start = i;
+                }
+                depth++;
+            }
+            else if (ch == '}' && depth > 0)
+            {
+                depth--;
+                if (depth == 0 && start >= 0)
+                {
+                    return text.Substring(start, i - start + 1);
+                }
+            }
+        }
+        if (start >= 0)
+        {
+            return text.Substring(start);
+        }
+        return text;
+    }
+
+    private static string ReadJsonString(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return string.Empty;
+        }
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (property.Value.ValueKind == JsonValueKind.String)
+                {
+                    return property.Value.GetString() ?? string.Empty;
+                }
+                if (property.Value.ValueKind == JsonValueKind.Number ||
+                    property.Value.ValueKind == JsonValueKind.True ||
+                    property.Value.ValueKind == JsonValueKind.False)
+                {
+                    return property.Value.GetRawText();
+                }
+                return string.Empty;
+            }
+        }
+        return string.Empty;
+    }
+
+    private static string CleanAiGenreTag(string tag)
+    {
+        var text = (tag ?? string.Empty).Trim().Trim('"', '\'', '“', '”', '「', '」');
+        text = string.Join(" ", text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length == 0 || text.Length > 40)
+        {
+            return string.Empty;
+        }
+        foreach (var ch in text)
+        {
+            if (ch < 0x20 || ch == 0x7f || ch == '<' || ch == '>' || ch == '&' || ch == '"')
+            {
+                return string.Empty;
+            }
+        }
+        return text;
+    }
+
+    private static string TrimForMessage(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "空响应";
+        }
+        var value = Regex.Replace(text, "<[^>]*>", " ");
+        var builder = new StringBuilder();
+        foreach (var ch in value)
+        {
+            if (char.IsControl(ch))
+            {
+                if (ch == '\r' || ch == '\n' || ch == '\t')
+                {
+                    builder.Append(' ');
+                }
+                continue;
+            }
+            builder.Append(ch);
+        }
+        value = Regex.Replace(builder.ToString(), "\\s+", " ").Trim();
+        if (value.Length == 0)
+        {
+            return "空响应";
+        }
+        return value.Length > 180 ? value.Substring(0, 180) + "…" : value;
+    }
+
+    private static string SanitizePromptText(string text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+        var builder = new StringBuilder(Math.Min(text.Length, maxLength));
+        for (var i = 0; i < text.Length && builder.Length < maxLength; i++)
+        {
+            var ch = text[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    builder.Append(ch);
+                    builder.Append(text[++i]);
+                }
+                continue;
+            }
+            if (char.IsLowSurrogate(ch) || char.IsControl(ch))
+            {
+                continue;
+            }
+            builder.Append(ch);
+        }
+        return builder.ToString().Trim();
     }
 
     private static void SaveConfiguration()

@@ -10,6 +10,7 @@ using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller.Collections;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Drawing;
 using MediaBrowser.Model.Logging;
@@ -32,7 +33,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
 {
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer,
         ILibraryManager libraryManager, ICollectionManager collectionManager,
-        IUserManager userManager, IUserDataManager userDataManager, ILogManager logManager)
+        IUserManager userManager, IUserDataManager userDataManager, ILogManager logManager,
+        IAuthorizationContext authorizationContext)
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
@@ -41,7 +43,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         var logger = logManager.CreateLogger<Plugin>();
         SmartCollectionEngine.Initialize(libraryManager, collectionManager, userManager, userDataManager,
             applicationPaths.DataPath, message => logger.Info(message));
-        ActorRuntime.Initialize(libraryManager, userManager, userDataManager, message => logger.Info(message));
+        ActorRuntime.Initialize(libraryManager, userManager, userDataManager, message => logger.Info(message), authorizationContext);
         Web.WebAssetInstaller.Install(applicationPaths, message => logger.Info(message));
         ActorMappingStore.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.Info(message));
         ActorMappingStore.RefreshInBackground(null, false);

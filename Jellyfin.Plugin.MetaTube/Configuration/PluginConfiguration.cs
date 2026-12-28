@@ -646,6 +646,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public string OpenAiApiUrl { get; set; } = string.Empty;
 
 #if __EMBY__
+    [DisplayName("接口")]
+    [Description("AI 服务使用的接口格式。")]
+    [VisibleCondition(nameof(TranslationEngine), ValueCondition.IsEqual, TranslationEngine.OpenAi)]
+#endif
+    public string OpenAiApiFormat { get; set; } = "ChatCompletions";
+
+#if __EMBY__
     [DisplayName("模型")]
     [Description("第三方模型服务的模型名称。（可选）")]
     [VisibleCondition(nameof(TranslationEngine), ValueCondition.IsEqual, TranslationEngine.OpenAi)]

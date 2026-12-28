@@ -54,6 +54,7 @@ public static class TranslationHelper
                 {
                     { "openai-api-key", Configuration.OpenAiApiKey },
                     { "openai-api-url", Configuration.OpenAiApiUrl },
+                    { "openai-api-format", Configuration.OpenAiApiFormat ?? string.Empty },
                     { "openai-model", Configuration.OpenAiModel },
                     { "openai-prompt", Configuration.OpenAiPrompt?.Trim() ?? string.Empty }
                 });

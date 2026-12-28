@@ -117,6 +117,19 @@ public static class SmartCollectionEngine
         return JsonSerializer.Serialize(state, JsonOptions);
     }
 
+    public static bool IsManagedCollectionId(string collectionId)
+    {
+        var raw = (collectionId ?? string.Empty).Trim();
+        if (raw.Length == 0)
+        {
+            return false;
+        }
+        var state = Parse(Plugin.Instance?.Configuration?.SmartCollections);
+        return (state.Items ?? new List<SmartCollectionDefinition>()).Any(item =>
+            item != null &&
+            string.Equals((item.CollectionId ?? string.Empty).Trim(), raw, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static string ComputeItemSignature(SmartCollectionDefinition item)
     {
         var sb = new StringBuilder();
@@ -544,6 +557,7 @@ public static class SmartCollectionEngine
                         .Where(candidate => SmartRuleEvaluator.Matches(definition.Rules, BuildContext(candidate,
                             needsPeople, needsUserData ? user : null)))
                         .ToList();
+                    matched = PromoteEpisodesToSeries(matched, candidates);
                     matched = ApplyOrderAndLimit(matched, definition);
 
                     var status = await SyncCollectionAsync(definition, matched, cancellationToken)
@@ -673,11 +687,31 @@ public static class SmartCollectionEngine
 #endif
         };
 
-        IEnumerable<BaseItem> items = _libraryManager.GetItemList(query) ?? Enumerable.Empty<BaseItem>();
+        var items = (_libraryManager.GetItemList(query) ?? Enumerable.Empty<BaseItem>()).ToList();
+#if __EMBY__
+        var seriesItems = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { "Series" },
+            Recursive = true
+        }) ?? Enumerable.Empty<BaseItem>();
+#else
+        var seriesItems = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Series },
+            Recursive = true
+        }) ?? Enumerable.Empty<BaseItem>();
+#endif
         var candidates = new List<Candidate>();
-        foreach (var item in items)
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items.Concat(seriesItems))
         {
             if (item == null)
+            {
+                continue;
+            }
+
+            var key = GetItemKey(item);
+            if (!seen.Add(key))
             {
                 continue;
             }
@@ -685,11 +719,112 @@ public static class SmartCollectionEngine
             candidates.Add(new Candidate
             {
                 Item = item,
-                Key = GetItemKey(item)
+                Key = key
             });
         }
 
         return candidates;
+    }
+
+    private static List<Candidate> PromoteEpisodesToSeries(List<Candidate> matched, List<Candidate> allCandidates)
+    {
+        if (matched == null || matched.Count == 0)
+        {
+            return matched ?? new List<Candidate>();
+        }
+
+        var byKey = new Dictionary<string, Candidate>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in allCandidates ?? new List<Candidate>())
+        {
+            if (candidate != null && !string.IsNullOrEmpty(candidate.Key))
+            {
+                byKey[candidate.Key] = candidate;
+            }
+        }
+
+        var result = new List<Candidate>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in matched)
+        {
+            if (candidate == null || candidate.Item == null)
+            {
+                continue;
+            }
+
+            var target = candidate;
+            if (candidate.Item is Episode episode)
+            {
+                var series = ResolveSeries(episode);
+                if (series != null)
+                {
+                    var seriesKey = GetItemKey(series);
+                    if (!byKey.TryGetValue(seriesKey, out target))
+                    {
+                        target = new Candidate { Item = series, Key = seriesKey };
+                        byKey[seriesKey] = target;
+                    }
+                }
+            }
+
+            if (target != null && seen.Add(target.Key))
+            {
+                result.Add(target);
+            }
+        }
+
+        return result;
+    }
+
+    private static Series ResolveSeries(Episode episode)
+    {
+        if (episode == null)
+        {
+            return null;
+        }
+
+        try
+        {
+#if __EMBY__
+            if (episode.SeriesId > 0)
+            {
+                var series = _libraryManager.GetItemById(episode.SeriesId) as Series;
+                if (series != null)
+                {
+                    return series;
+                }
+            }
+#else
+            if (episode.SeriesId != Guid.Empty)
+            {
+                var series = _libraryManager.GetItemById(episode.SeriesId) as Series;
+                if (series != null)
+                {
+                    return series;
+                }
+            }
+#endif
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            var parent = episode.GetParent();
+            while (parent != null)
+            {
+                if (parent is Series series)
+                {
+                    return series;
+                }
+                parent = parent.GetParent();
+            }
+        }
+        catch
+        {
+        }
+
+        return null;
     }
 
     private static string GetItemKey(BaseItem item)

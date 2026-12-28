@@ -100,56 +100,56 @@ define([], function () {
         };
 
         var MetaTubeMovieProviderNotes = {
-            "AVBASE": "综合有码资料库，汇总了多家厂牌的作品数据。",
-            "FANZA": "主流有码平台（DMM/FANZA），数据源最稳定，建议作为主力首选。",
-            "DUGA": "老牌综合有码商城，早期及冷门厂牌收录较全，部分老片缺少简介或演员信息，查询较慢。",
-            "MGS": "综合有码商城，素人及各大厂牌的收录量都比较充足。",
-            "Getchu": "同人游戏与独立视频商城，仅支持按商品 ID 检索，不含演员信息。",
-            "SOD": "以 SOD 官方目录为基础，缺失字段可结合 FANZA 补充。",
-            "FALENO": "FALENO 官方直营站，字段较精简，不含流派标签。",
-            "DAHLIA": "FALENO 旗下 DAHLIA 厂牌直营站，同样缺少流派标签。",
-            "Pcolle": "原创素人投稿贩卖站，仅支持按商品 ID 检索，不含演员信息。",
-            "AVE": "海外英文站点，标题为英文且日期采用美式格式，无流派标签；人机验证即使用 FlareSolverr 也难以绕过，响应慢且易卡顿，仅作兜底备选。",
+            "FANZA": "主流有码平台，稳定性最好，建议作主力。",
+            "MGS": "综合有码商城，素人与主流厂牌收录较全。",
+            "SOD": "以 SOD 官方目录为主，缺失字段可由 FANZA 补全。",
+            "FALENO": "FALENO 官方直营站，字段偏精简，缺少流派。",
+            "DAHLIA": "FALENO 旗下 DAHLIA 直营站，缺少流派。",
+            "DUGA": "老牌综合有码商城，早期与冷门厂牌较全，部分老片缺简介或演员，访问较慢。",
             "Caribbeancom": "加勒比官方无码片商源。",
             "CaribbeancomPR": "加勒比高级无码片库源。",
-            "10musume": "天然素人系无码片商源。",
             "1Pondo": "一本道官方无码片商源。",
-            "HEYZO": "HEYZO 官方无码片商源，详情页须经由 FlareSolverr 获取，整体响应较慢。",
-            "TOKYO-HOT": "東京熱（东热），老牌无码步兵片商源。",
-            "H0930": "熟女向无码片商源（H0930），仅支持按编号检索；简介不完整，流派标签较少。",
-            "C0930": "人妻熟女向无码片商源（C0930），仅支持按编号检索，无完整简介。",
-            "H4610": "素人系无码片商源（H4610），仅支持按编号检索；简介不完整，流派标签几乎没有。",
-            "KIN8": "素人无码片商源（金8天国），仅支持纯数字编号检索。",
-            "PACOPACOMAMA": "熟女人妻向无码片商源（パコパコママ）。",
-            "MURAMURA": "素人系无码片商源（ムラムラ系）。",
-            "MYWIFE": "人妻熟女向站点，仅支持纯数字编号检索；无流派标签，通常也不提供发售日期。",
-            "HeyDouga": "素人投稿类无码站，仅支持按编号检索，部分条目缺少演员信息。",
-            "Gcolle": "同人摄影与素人作品贩卖站，仅支持纯数字 ID 检索；无演员与简介字段，流派极少，且通常未标注发售日期。",
-            "FC2": "FC2 官方个人投稿平台，未登录访问详情页会强制跳转，无法抓取简介、演员及流派信息，日常建议改用 FC2DB 或 FC2CMADB。",
-            "FC2CMADB": "FC2 作品资料库，不含剧情简介，素人条目也常缺失演员名。",
-            "FC2DB": "FC2 作品资料库，首次通过年龄验证需借助 FlareSolverr；无剧情简介，素人条目常缺演员信息，查询较慢。",
-            "FC2HUB": "收录 FC2 编号的博客站，标题为英文机翻，日期取自网页发布时间（与实际发售日有偏差）；需配合 FlareSolverr 使用，缺简介、演员及流派信息，响应较慢。",
-            "Fantia": "同人创作者作品页，仅支持按商品 ID 检索，不含演员信息。",
-            "FantiaPost": "Fantia 帖子页，仅支持按帖子 ID（非商品 ID）检索；演员栏填入的是创作者名，无真实演员信息。",
-            "7MMTV": "综合有码收录站，部分作品缺少简介。",
-            "MissAV": "综合流媒体收录站，涵盖较多流出及无码内容；触发 Cloudflare 时需配合 FlareSolverr 使用，响应偏慢。",
-            "JavLibrary": "老牌有码资料库，早期作品收录较全；详情页需用 FlareSolverr 绕过 Cloudflare，无简介字段，查询偏慢。",
-            "JavBus": "老牌综合有码资料库，仅缺失简介字段。",
-            "JAVFREE": "有码番号收录站。",
-            "123AV": "有码在线收录站，不含简介信息。",
-            "AVMOO": "综合有码收录站，详情页须经 FlareSolverr 绕过 Cloudflare 方可访问；无简介，流派较少，响应较慢。",
-            "AVSOX": "与 AVMOO 同模板的综合收录站，详情页需经 FlareSolverr 获取；无简介，流派极少，响应较慢。",
+            "HEYZO": "HEYZO 官方无码片商源，详情页需要 FlareSolverr，访问较慢。",
+            "TOKYO-HOT": "東京熱，老牌无码步兵片商源。",
+            "PACOPACOMAMA": "熟女人妻向无码片商源。",
+            "10musume": "天然素人系无码片商源。",
+            "H0930": "熟女向无码片商源，简介不完整，流派较少。",
+            "C0930": "人妻熟女向无码片商源，缺完整简介。",
+            "H4610": "素人系无码片商源，简介不完整，流派极少。",
+            "MYWIFE": "人妻熟女向站点，通常无发售日期，缺少流派。",
+            "MURAMURA": "素人系无码片商源。",
+            "KIN8": "素人无码片商源。",
+            "HeyDouga": "素人投稿类无码站，部分条目缺演员。",
+            "Gcolle": "同人摄影与素人贩卖站，发售日期多缺失，缺简介与演员，流派极少。",
+            "Pcolle": "原创素人投稿贩卖站，缺演员。",
+            "Fantia": "同人创作者作品页，缺演员。",
+            "FantiaPost": "Fantia 帖子页，演员栏为创作者名，缺真实演员。",
+            "Getchu": "同人游戏与独立视频商城，缺演员。",
+            "FC2": "FC2 官方个人投稿站，未登录会跳转，建议改用 FC2DB 或 FC2CMADB，缺简介、演员与流派。",
+            "JavTen": "FC2HUB（javten），侧重 FC2-PPV，详情页需要 FlareSolverr，缺演员，访问较慢。",
+            "FC2HUB": "FC2 编号博客站，标题为英文机翻，发布日与发售日有偏差，需要 FlareSolverr，缺简介、演员与流派，访问较慢。",
+            "FC2DB": "FC2 资料库，首次过年龄门需要 FlareSolverr，缺简介，素人常缺演员，访问较慢。",
+            "FC2CMADB": "FC2 资料库，缺简介，素人常缺演员。",
+            "Madou": "麻豆社国产原创站，发售日多缺失，缺简介与演员。",
+            "MadouQu": "中文原创片资料站，缺简介与演员。",
+            "Jav321": "日系有码索引站，不收 FC2，部分新作缺简介或流派。",
+            "7MMTV": "综合有码收录站，部分条目缺简介。",
+            "AVBASE": "综合有码资料库，汇总多厂牌数据。",
+            "JavArchive": "英文综合有码资料站，需按番号精确筛选，早期片常缺发售日。",
+            "JavBus": "老牌综合有码资料库，缺简介。",
             "AVFan": "综合有码资料站。",
-            "Manko": "无码在线收录站，遇 Cloudflare 拦截时可用 FlareSolverr 兜底；简介不全，流派偏少，响应较慢。",
-            "JavTen": "FC2HUB（javten.com），主要收录 FC2-PPV 个人作品；仅支持 FC2 数字编号精确查询，详情页须经 FlareSolverr 获取；不含演员信息，访问较慢。",
-            "Jav321": "日系有码资料索引站，仅支持准确番号检索（含无分隔符写法），不支持关键词或演员搜索；不收录 FC2 作品，部分新作缺少简介或流派标签。",
-            "JavArchive": "英文综合有码资料站，收录基础影片资料；源站搜索较宽泛需按番号精确筛选；部分早期作品未标注发售日期。",
-            "Airav": "中日文混排的综合有码收录站，支持番号或关键词检索；详情页须经 FlareSolverr 过 Cloudflare 获取；部分标签偏口语化。",
-            "FreeJavBT": "日语番号收录站，支持番号或详情链接精确查询；不含剧情简介，部分 FC2 条目封面等信息不全，偶发 Cloudflare 拦截时需 FlareSolverr 兜底。",
-            "XChina": "小黄书（xchina.co）的 JAV 视频专区，仅收录其已入库作品；源站常需 FlareSolverr 过 Cloudflare 才能访问；不含剧情简介，部分条目缺少可靠发售日期，响应较慢。",
-            "HBOX": "日本综合付费影片商城（hbox.jp），条目用站内数字编号而非标准 JAV 番号；支持站内编号或标题关键词检索；不含剧情简介与演员信息。",
-            "Madou": "麻豆社国产中文原创视频站（madou.club，与 MadouQu 不同站），支持标题关键词检索；不含剧情简介、发售日期与演员信息。",
-            "MadouQu": "中文原创国产片资料站（madouqu.com，与 Madou 不同站），支持编号或关键词检索；源站目前受 Cloudflare 520 故障影响，暂时无法正常返回数据。"
+            "Manko": "无码在线收录站，遇拦截可用 FlareSolverr 兜底，缺完整简介，流派偏少，访问较慢。",
+            "JavLibrary": "老牌有码资料库，早期较全，详情页需要 FlareSolverr，缺简介，访问较慢。",
+            "MissAV": "综合流媒体收录站，流出与无码较多，触发拦截需要 FlareSolverr，访问较慢。",
+            "123AV": "有码在线收录站，缺简介。",
+            "JAVFREE": "有码番号收录站。",
+            "FreeJavBT": "日语番号收录站，部分 FC2 条目封面等不全，偶发拦截可用 FlareSolverr 兜底，缺简介。",
+            "AVMOO": "综合有码收录站，详情页需要 FlareSolverr，缺简介，流派较少，访问较慢。",
+            "AVSOX": "AVMOO 同模板综合收录站，详情页需要 FlareSolverr，缺简介，流派较少，访问较慢。",
+            "HBOX": "日本综合付费商城，支持编号或关键词检索，缺简介与演员。",
+            "AVE": "海外英文站，英文标题与美式日期，仅作兜底，人机验证连 FlareSolverr 也难过，缺流派，访问慢且易卡。",
+            "Airav": "中日文混排综合收录站，部分标签偏口语，详情页需要 FlareSolverr。",
+            "XChina": "小黄书JAV 专区，部分条目发售日不可靠，刚需 FlareSolverr，缺简介，访问较慢。"
         };
 
         function getMovieProviderNote(provider) {
@@ -577,15 +577,15 @@ define([], function () {
             var partial = selected.length > 0 && selected.length < total;
             allProviders.prop("checked", total > 0 && selected.length === total);
             allProviders.prop("indeterminate", partial);
-            updateProviderSelectAllVisual(allProviders[0], partial);
+            updateProviderSelectAllVisual(allProviders[0], partial, selected.length === 0);
         }
 
-        function updateProviderSelectAllVisual(check, partial) {
+        function updateProviderSelectAllVisual(check, partial, none) {
             if (!check) { return; }
             var label = check.closest ? check.closest("label") : null;
             if (label) { label.classList.toggle("metaTubeSelectAllPartial", !!partial); }
             var text = check.parentNode ? check.parentNode.querySelector(".metaTubeSelectAllText") : null;
-            if (text) { text.textContent = partial ? "全选（部分已选）" : "全选"; }
+            if (text) { text.textContent = none ? "全选（当前未选）" : (partial ? "全选（部分已选）" : "全选"); }
         }
 
         function getRemoteMovieProviderNames(payload) {
@@ -745,10 +745,9 @@ define([], function () {
         var MetaTubeSmartDraft = null;
 
         var MetaTubeSmartFields = [
-            { value: "name", label: "标题", kind: "string" },
             { value: "movieName", label: "电影标题", kind: "string" },
             { value: "episodeName", label: "单集标题", kind: "string" },
-            { value: "series", label: "剧集（系列）", kind: "string" },
+            { value: "series", label: "电视剧/动漫标题", kind: "string" },
             { value: "overview", label: "简介", kind: "string" },
             { value: "path", label: "路径/文件名", kind: "string" },
             { value: "officialRating", label: "官方分级", kind: "string" },
@@ -844,6 +843,14 @@ define([], function () {
             ["monthly", "每月随机"]
         ];
 
+        function metaTubeAiSparkleSvg(className) {
+            return '<svg class="' + (className || 'metaTubeGenreAiIcon') + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' +
+                '<path d="M10.5 2.2c.55 4.7 2.2 6.55 6.9 7.1-4.7.55-6.35 2.4-6.9 7.1-.55-4.7-2.2-6.55-6.9-7.1 4.7-.55 6.35-2.4 6.9-7.1z"/>' +
+                '<path d="M18.3 13.2c.28 2.3 1.1 3.2 3.4 3.48-2.3.28-3.12 1.18-3.4 3.48-.28-2.3-1.1-3.2-3.4-3.48 2.3-.28 3.12-1.18 3.4-3.48z"/>' +
+                '<circle cx="17.6" cy="4.4" r="1.05"/><circle cx="4.9" cy="17.2" r="0.85"/>' +
+                '</svg>';
+        }
+
         function metaTubeSmartEsc(value) {
             return $('<div>').text(value == null ? "" : String(value)).html();
         }
@@ -857,6 +864,9 @@ define([], function () {
         }
 
         function metaTubeSmartFieldDef(field) {
+            if (field === "name") {
+                return { value: "name", label: "标题（旧）", kind: "string" };
+            }
             for (var i = 0; i < MetaTubeSmartFields.length; i++) {
                 if (MetaTubeSmartFields[i].value === field) {
                     return MetaTubeSmartFields[i];
@@ -881,7 +891,7 @@ define([], function () {
 
         function metaTubeSmartNormalizeNode(node) {
             if (!node || typeof node !== "object") {
-                return { field: "name", op: "contains", value: "" };
+                return { field: "movieName", op: "contains", value: "" };
             }
             if (node.match || node.children) {
                 return {
@@ -890,7 +900,7 @@ define([], function () {
                 };
             }
             return {
-                field: node.field || "name",
+                field: node.field || "movieName",
                 op: node.op || "contains",
                 value: node.value == null ? "" : String(node.value),
                 value2: node.value2 == null ? "" : String(node.value2)
@@ -916,6 +926,7 @@ define([], function () {
             if (!item) { return item; }
             if (!item.id) { item.id = metaTubeSmartNewId(); }
             item.name = typeof item.name === "string" ? item.name : "";
+            item.aiPrompt = typeof item.aiPrompt === "string" ? item.aiPrompt : "";
             item.enabled = item.enabled !== false;
             item.rules = metaTubeSmartNormalizeNode(item.rules);
             item.hasLimit = item.hasLimit === true;
@@ -1144,8 +1155,12 @@ define([], function () {
             var known = ops.some(function (item) { return item[0] === op; });
             if (!known) { op = ops[0][0]; }
             var valueless = field.kind === "bool" || op === "isempty" || op === "isnotempty";
-            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : (field.value === "mediaType" ? "Movie / Episode / Video" : "文本")));
-            var fieldOptions = MetaTubeSmartFields.map(function (item) {
+            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : (field.value === "mediaType" ? "Movie / Series / Episode / Video" : "文本")));
+            var fieldList = MetaTubeSmartFields;
+            if (field.value === "name") {
+                fieldList = [{ value: "name", label: "标题（旧）", kind: "string" }].concat(MetaTubeSmartFields);
+            }
+            var fieldOptions = fieldList.map(function (item) {
                 return '<option value="' + metaTubeSmartEsc(item.value) + '"' + (item.value === field.value ? ' selected' : '') + '>' + metaTubeSmartEsc(item.label) + '</option>';
             }).join("");
             var opOptions = ops.map(function (item) {
@@ -1180,6 +1195,16 @@ define([], function () {
             }).join("");
             var html = '<div class="metaTubeSmartEditor">' +
                 '<div class="metaTubeSmartEditorTitle">' + (draft.existing ? '编辑智能收藏' : '新建智能收藏') + '</div>' +
+                '<div class="metaTubeSmartAiBox">' +
+                '<div class="metaTubeSmartAiHeader"><span class="metaTubeSmartAiTitle">AI 自然语言生成</span></div>' +
+                '<div class="metaTubeSmartAiRow">' +
+                '<textarea class="metaTubeSmartInput metaTubeSmartAiInput" rows="2" placeholder="用一句话描述筛选、排序和数量，AI 会自动填入下方规则，生成后可继续手动调整。例如：2020 年以后、评分高于 7.5 的电影，按评分从高到低，最多 20 部；也可以说：把评分条件改成 8 分以上">' +
+                metaTubeSmartEsc(draft.aiText || "") + '</textarea>' +
+                '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartAiGenerate" title="用自然语言生成智能收藏规则">' +
+                '<span class="metaTubeSmartAiLabel">AI生成规则</span>' + metaTubeAiSparkleSvg('metaTubeSmartAiIcon') +
+                '</button></div>' +
+                (draft.aiStatus ? '<div class="fieldDescription metaTubeSmartAiStatus">' + metaTubeSmartEsc(draft.aiStatus) + '</div>' : '') +
+                '</div>' +
                 '<div class="metaTubeSmartEditorRow">' +
                 '<label>名称</label>' +
                 '<input type="text" class="metaTubeSmartInput metaTubeSmartNameInput" value="' + metaTubeSmartEsc(draft.name || "") + '" placeholder="合集名称"/>' +
@@ -1377,7 +1402,7 @@ define([], function () {
 
         var MetaTubeSmartWriteQueue = Promise.resolve();
 
-        function saveSmartCollections(page) {
+        function saveSmartCollections(page, options) {
             var data = JSON.stringify(MetaTubeSmartState);
             $('#txtSmartCollections', page).val(data);
             Dashboard.showLoadingMsg();
@@ -1404,6 +1429,9 @@ define([], function () {
                 var message = error && error.message ? error.message : String(error);
                 if (window.Dashboard && Dashboard.alert) {
                     Dashboard.alert("保存智能收藏失败：" + message);
+                }
+                if (options && options.rejectOnError) {
+                    return Promise.reject(error);
                 }
                 return Promise.resolve();
             });
@@ -1451,6 +1479,9 @@ define([], function () {
                     existing: true,
                     id: item.id,
                     name: item.name || "",
+                    aiPrompt: item.aiPrompt || "",
+                    aiText: item.aiPrompt || "",
+                    aiStatus: "",
                     enabled: item.enabled !== false,
                     rules: JSON.parse(JSON.stringify(item.rules || { match: "all", children: [] })),
                     hasLimit: item.hasLimit === true,
@@ -1467,8 +1498,11 @@ define([], function () {
                     existing: false,
                     id: "",
                     name: "",
+                    aiPrompt: "",
+                    aiText: "",
+                    aiStatus: "",
                     enabled: true,
-                    rules: { match: "all", children: [{ field: "name", op: "contains", value: "" }] },
+                    rules: { match: "all", children: [{ field: "movieName", op: "contains", value: "" }] },
                     hasLimit: false,
                     maxItems: 10,
                     orderBy: "releaseDateDesc",
@@ -1560,12 +1594,24 @@ define([], function () {
             var id = $(this).closest('.metaTubeSmartCard').attr('data-id');
             var item = MetaTubeSmartState.items.filter(function (x) { return x.id === id; })[0];
             if (!item) { return; }
-            metaTubeConfirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。', function () {
+            var hasCollection = !!(item.collectionId && String(item.collectionId).trim());
+            metaTubeConfirm('删除智能收藏「' + (item.name || '') + '」？', function (result) {
+                var deleteCollection = !!(result && result.checked && hasCollection);
+                var collectionId = item.collectionId;
                 MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== id; });
                 MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
                 if (MetaTubeSmartDraft && MetaTubeSmartDraft.id === id) { MetaTubeSmartDraft = null; metaTubeSmartRenderEditor(page); }
                 renderSmartCollections(page);
-                saveSmartCollections(page);
+                var finishDelete = deleteCollection
+                    ? metaTubeSmartDeleteCollection(collectionId).then(function () {
+                        return saveSmartCollections(page, { rejectOnError: true });
+                    })
+                    : saveSmartCollections(page, { rejectOnError: true });
+                finishDelete.catch(function () { });
+            }, {
+                checkboxLabel: '同步删除生成的收藏',
+                checkboxDisabled: !hasCollection,
+                checkboxChecked: false
             });
         });
 
@@ -1584,13 +1630,25 @@ define([], function () {
                 metaTubeSmartRenderEditor(page);
                 return;
             }
-            metaTubeConfirm('删除智能收藏「' + (item.name || '') + '」？已创建的合集不会被删除。', function () {
+            var hasCollection = !!(item.collectionId && String(item.collectionId).trim());
+            metaTubeConfirm('删除智能收藏「' + (item.name || '') + '」？', function (result) {
+                var deleteCollection = !!(result && result.checked && hasCollection);
+                var collectionId = item.collectionId;
                 MetaTubeSmartState.items = MetaTubeSmartState.items.filter(function (x) { return x.id !== draft.id; });
                 MetaTubeSmartState.requestId = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
                 MetaTubeSmartDraft = null;
                 metaTubeSmartRenderEditor(page);
                 renderSmartCollections(page);
-                saveSmartCollections(page);
+                var finishDelete = deleteCollection
+                    ? metaTubeSmartDeleteCollection(collectionId).then(function () {
+                        return saveSmartCollections(page, { rejectOnError: true });
+                    })
+                    : saveSmartCollections(page, { rejectOnError: true });
+                finishDelete.catch(function () { });
+            }, {
+                checkboxLabel: '同步删除生成的收藏',
+                checkboxDisabled: !hasCollection,
+                checkboxChecked: false
             });
         });
 
@@ -1606,13 +1664,93 @@ define([], function () {
         });
 
         // ---- 编辑器事件 ----
+        $(document).on("input", ".metaTubeSmartAiInput", function () {
+            if (MetaTubeSmartDraft) {
+                MetaTubeSmartDraft.aiText = $(this).val();
+            }
+        });
+
+        $(document).on("click", ".metaTubeSmartAiGenerate", function () {
+            var btn = $(this);
+            if (btn.prop("disabled")) {
+                return;
+            }
+            var page = btn.closest('.MetaTubeConfigurationPage')[0];
+            var draft = MetaTubeSmartDraft;
+            if (!draft) {
+                return;
+            }
+            var input = btn.closest('.metaTubeSmartAiBox').find('.metaTubeSmartAiInput');
+            var text = $.trim(input.val() || "");
+            if (!text) {
+                input.trigger('focus');
+                metaTubeUiToast("请先输入自然语言描述");
+                return;
+            }
+            draft.aiText = input.val();
+            var current = JSON.stringify({
+                name: draft.name || "",
+                rules: draft.rules || {},
+                orderBy: draft.orderBy || "releaseDateDesc",
+                shufflePeriod: draft.shufflePeriod || "none",
+                hasLimit: draft.hasLimit === true,
+                maxItems: draft.maxItems || 0
+            });
+            btn.prop("disabled", true).addClass("isLoading").attr("aria-busy", "true");
+            metaTubeActorApi("smart-collections/suggest", {
+                method: "POST",
+                body: { text: text, current: current, userId: metaTubeSmartCurrentUserId() }
+            }).then(function (res) {
+                if (res && res.error) {
+                    throw new Error(res.error);
+                }
+                if (!res || !res.rules) {
+                    throw new Error("AI 未返回有效规则");
+                }
+                if (MetaTubeSmartDraft !== draft) {
+                    return;
+                }
+                draft.rules = metaTubeSmartNormalizeNode(res.rules);
+                draft.aiPrompt = text;
+                draft.aiText = text;
+                if (res.name) {
+                    draft.name = String(res.name).slice(0, 80);
+                }
+                if (res.orderBy) {
+                    draft.orderBy = String(res.orderBy);
+                }
+                if (res.shufflePeriod) {
+                    draft.shufflePeriod = String(res.shufflePeriod);
+                }
+                if (typeof res.hasLimit === "boolean") {
+                    draft.hasLimit = res.hasLimit;
+                }
+                if (res.maxItems !== null && res.maxItems !== undefined && res.maxItems !== "") {
+                    draft.maxItems = Number(res.maxItems) || 0;
+                }
+                if (draft.hasLimit && (!draft.maxItems || draft.maxItems <= 0)) {
+                    draft.maxItems = 20;
+                }
+                draft.aiStatus = res.libraryNote ? String(res.libraryNote) : "";
+                metaTubeSmartRenderEditor(page);
+                var nameText = draft.name ? "「" + draft.name + "」" : "";
+                metaTubeUiToast("AI 已生成" + nameText + "规则（" + metaTubeSmartCountRules(draft.rules) + " 条条件）");
+            }).catch(function (err) {
+                metaTubeUiToast("AI 生成失败：" + (err && err.message ? err.message : String(err)));
+            }).then(function () {
+                if (btn.closest("body").length) {
+                    btn.prop("disabled", false).removeClass("isLoading").removeAttr("aria-busy");
+                }
+            });
+        });
+
         $(document).on("click", ".metaTubeSmartAddRule", function () {
             var draft = MetaTubeSmartDraft;
             if (!draft) { return; }
             var group = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
             if (!group) { return; }
             group.children = group.children || [];
-            group.children.push({ field: "name", op: "contains", value: "" });
+            group.children.push({ field: "movieName", op: "contains", value: "" });
             metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
@@ -1622,7 +1760,7 @@ define([], function () {
             var group = metaTubeSmartGetNode(draft.rules, $(this).attr('data-path'));
             if (!group) { return; }
             group.children = group.children || [];
-            group.children.push({ match: "any", children: [{ field: "name", op: "contains", value: "" }] });
+            group.children.push({ match: "any", children: [{ field: "movieName", op: "contains", value: "" }] });
             metaTubeSmartRenderEditor($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
@@ -1777,6 +1915,7 @@ define([], function () {
                 var existing = MetaTubeSmartState.items.filter(function (x) { return x.id === draft.id; })[0];
                 if (existing) {
                     existing.name = name;
+                    existing.aiPrompt = draft.aiPrompt || "";
                     existing.rules = rules;
                     existing.hasLimit = draft.hasLimit === true;
                     existing.maxItems = draft.maxItems > 0 ? draft.maxItems : 0;
@@ -1792,6 +1931,7 @@ define([], function () {
                 MetaTubeSmartState.items.push({
                     id: metaTubeSmartNewId(),
                     name: name,
+                    aiPrompt: draft.aiPrompt || "",
                     enabled: true,
                     rules: rules,
                     hasLimit: draft.hasLimit === true,
@@ -1884,6 +2024,110 @@ define([], function () {
                 return response.json();
             });
         }
+
+        function metaTubeOpenAiSetStatus(page, text, kind) {
+            var el = $('#openAiTestStatus', page);
+            if (!el.length) { return; }
+            el.text(text || "");
+            el.toggleClass("isOk", kind === "ok").toggleClass("isError", kind === "error");
+        }
+
+        function metaTubeOpenAiSetModelsStatus(page, text, kind) {
+            var el = $('#openAiModelsStatus', page);
+            if (!el.length) { return; }
+            el.text(text || "");
+            el.toggleClass("isOk", kind === "ok").toggleClass("isError", kind === "error");
+        }
+
+        function metaTubeOpenAiPopulateModels(page, models, selected) {
+            var sel = $('#txtOpenAiModel', page);
+            if (!sel.length) { return; }
+            var current = selected == null ? String(sel.val() || "") : String(selected || "");
+            var list = [];
+            (models || []).forEach(function (model) {
+                var value = String(model == null ? "" : model).trim();
+                if (value && list.indexOf(value) < 0) { list.push(value); }
+            });
+            if (current && list.indexOf(current) < 0) { list.unshift(current); }
+            if (!current && list.length > 0) { current = list[0]; }
+            if (list.length === 0) {
+                sel.html('<option value="">（未设置，使用默认模型）</option>');
+            } else {
+                sel.html(list.map(function (model) {
+                    return '<option value="' + metaTubeSmartEsc(model) + '">' + metaTubeSmartEsc(model) + '</option>';
+                }).join(""));
+            }
+            sel.val(current || "");
+            sel.trigger("change");
+        }
+
+        function metaTubeOpenAiFormValues(page) {
+            return {
+                apiUrl: String($('#txtOpenAiApiUrl', page).val() || "").trim(),
+                apiKey: String($('#txtOpenAiApiKey', page).val() || "").trim(),
+                apiFormat: String($('#selectOpenAiApiFormat', page).val() || "ChatCompletions").trim(),
+                model: String($('#txtOpenAiModel', page).val() || "").trim()
+            };
+        }
+
+        $(document).on("click", "#btnOpenAiTest", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var btn = $(this);
+            if (btn.prop("disabled")) { return; }
+            var values = metaTubeOpenAiFormValues(page);
+            if (!values.apiKey) {
+                metaTubeOpenAiSetStatus(page, "请先填写 API 密钥", "error");
+                return;
+            }
+            btn.prop("disabled", true).addClass("isLoading");
+            metaTubeOpenAiSetStatus(page, "正在测试连接…", "");
+            metaTubeActorApi("openai/test", {
+                method: "POST",
+                body: { apiUrl: values.apiUrl, apiKey: values.apiKey, apiFormat: values.apiFormat }
+            }).then(function (res) {
+                if (!res || !res.ok) { throw new Error((res && res.error) || "连接失败"); }
+                var latency = res.latencyMs != null ? res.latencyMs : 0;
+                metaTubeOpenAiSetStatus(page, "连接成功（" + latency + " ms）", "ok");
+                metaTubeUiToast("AI 服务连接成功");
+            }).catch(function (error) {
+                var message = error && error.message ? error.message : String(error);
+                metaTubeOpenAiSetStatus(page, "连接失败：" + message, "error");
+                metaTubeUiToast("AI 服务连接失败：" + message);
+            }).then(function () {
+                btn.prop("disabled", false).removeClass("isLoading");
+            });
+        });
+
+        $(document).on("click", "#btnOpenAiFetchModels", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var btn = $(this);
+            if (btn.prop("disabled")) { return; }
+            var values = metaTubeOpenAiFormValues(page);
+            if (!values.apiKey) {
+                metaTubeOpenAiSetModelsStatus(page, "请先填写 API 密钥", "error");
+                return;
+            }
+            btn.prop("disabled", true).addClass("isLoading");
+            metaTubeOpenAiSetModelsStatus(page, "正在获取模型…", "");
+            metaTubeActorApi("openai/models", {
+                method: "POST",
+                body: { apiUrl: values.apiUrl, apiKey: values.apiKey, apiFormat: values.apiFormat }
+            }).then(function (res) {
+                if (res && res.error) { throw new Error(res.error); }
+                var models = (res && res.models) || [];
+                if (!models.length) { throw new Error("接口未返回可用模型"); }
+                var current = String($('#txtOpenAiModel', page).val() || "").trim();
+                metaTubeOpenAiPopulateModels(page, models, current);
+                metaTubeOpenAiSetModelsStatus(page, "已获取 " + models.length + " 个模型", "ok");
+                metaTubeUiToast("已获取 " + models.length + " 个模型");
+            }).catch(function (error) {
+                var message = error && error.message ? error.message : String(error);
+                metaTubeOpenAiSetModelsStatus(page, "获取失败：" + message, "error");
+                metaTubeUiToast("获取模型失败：" + message);
+            }).then(function () {
+                btn.prop("disabled", false).removeClass("isLoading");
+            });
+        });
 
         function metaTubeActorLoad(page) {
             var st = MetaTubeActorState;
@@ -2640,17 +2884,26 @@ define([], function () {
             }
         }
 
-        function metaTubeConfirm(message, onConfirm) {
+        function metaTubeConfirm(message, onConfirm, options) {
+            options = options || {};
             $(".metaTubeConfirmModalHost").remove();
             var theme = metaTubeReadThemeColors();
             var host = $('<div class="MetaTubeConfigurationPage metaTubeAvatarModalHost metaTubeMappingModalHost metaTubeConfirmModalHost" data-mt-theme="' + (theme.dark ? 'dark' : 'light') + '"></div>');
+            var optionHtml = '';
+            if (options.checkboxLabel) {
+                optionHtml = '<label class="metaTubeConfirmOption' + (options.checkboxDisabled ? ' isDisabled' : '') + '">' +
+                    '<input type="checkbox" class="metaTubeConfirmCheckbox"' +
+                    (options.checkboxChecked ? ' checked' : '') +
+                    (options.checkboxDisabled ? ' disabled' : '') + ' />' +
+                    '<span>' + metaTubeSmartEsc(options.checkboxLabel) + '</span></label>';
+            }
             var html = '<div class="metaTubeMappingModalOverlay metaTubeConfirmOverlay">' +
                 '<div class="metaTubeMappingModal metaTubeConfirmModal" style="background:' + theme.bg + ';color:' + theme.fg + ';">' +
                 '<div class="metaTubeMappingModalHeader">' +
                 '<div class="metaTubeMappingModalTitle">确认</div>' +
                 '<button type="button" class="metaTubeAvatarModalClose metaTubeConfirmClose" title="关闭">×</button>' +
                 '</div>' +
-                '<div class="metaTubeMappingModalBody"><div class="metaTubeConfirmMessage"></div>' +
+                '<div class="metaTubeMappingModalBody"><div class="metaTubeConfirmMessage"></div>' + optionHtml +
                 '<div class="metaTubeMappingModalActions">' +
                 '<button type="button" class="metaTubeSmartAction metaTubeConfirmCancel">取消</button>' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeConfirmOk">确定</button>' +
@@ -2663,10 +2916,29 @@ define([], function () {
                 if (event.target === this) { close(); }
             });
             host.find('.metaTubeConfirmOk').on('click', function () {
+                var checked = !!host.find('.metaTubeConfirmCheckbox').prop('checked');
                 close();
-                if (typeof onConfirm === 'function') { onConfirm(); }
+                if (typeof onConfirm === 'function') { onConfirm({ checked: checked }); }
             });
             host.find('.metaTubeConfirmOk').trigger('focus');
+        }
+
+        function metaTubeSmartDeleteCollection(collectionId) {
+            if (!collectionId) { return Promise.resolve(); }
+            return metaTubeActorApi("smart-collections/delete-collection", {
+                method: "POST",
+                body: { collectionId: String(collectionId) }
+            }).then(function (res) {
+                if (res && res.error) { throw new Error(res.error); }
+                if (res && res.notFound) {
+                    metaTubeUiToast("生成的收藏已不存在");
+                } else {
+                    metaTubeUiToast("已同步删除生成的收藏");
+                }
+                return res;
+            }).catch(function (err) {
+                metaTubeUiToast("删除生成的收藏失败：" + (err && err.message ? err.message : String(err)));
+            });
         }
 
         function metaTubeApplyThemeAttr(page) {
@@ -3342,7 +3614,7 @@ define([], function () {
                 }
                 var selectAllText = allChk.parentNode ? allChk.parentNode.querySelector(".metaTubeSelectAllText") : null;
                 if (selectAllText) {
-                    selectAllText.textContent = partial ? "全选（部分已选）" : "全选";
+                    selectAllText.textContent = checked.length === 0 ? "全选（当前未选）" : (partial ? "全选（部分已选）" : "全选");
                 }
             }
         }
@@ -3357,11 +3629,22 @@ define([], function () {
                 selected = [];
             } else if (selectedRaw) {
                 selected = String(selectedRaw).split(",").map(function (x) { return x.trim(); }).filter(function (id) {
-                    return id && MetaTubeExternalPlayers.some(function (item) { return item.id === id; });
+                    return !!id;
                 });
             } else {
                 selected = MetaTubeDefaultExternalPlayers.slice();
             }
+            var ordered = [];
+            var addItem = function (item) {
+                if (item && !ordered.some(function (x) { return x.id === item.id; })) {
+                    ordered.push(item);
+                }
+            };
+            selected.forEach(function (id) {
+                var known = MetaTubeExternalPlayers.filter(function (item) { return item.id === id; })[0];
+                addItem(known || { id: id, title: id });
+            });
+            MetaTubeExternalPlayers.forEach(addItem);
             host.innerHTML = "";
 
             var selectAllLabel = document.createElement("label");
@@ -3376,9 +3659,21 @@ define([], function () {
             selectAllLabel.appendChild(selectAllText);
             host.appendChild(selectAllLabel);
 
-            MetaTubeExternalPlayers.forEach(function (item) {
+            ordered.forEach(function (item) {
                 var label = document.createElement("label");
-                label.className = "metaTubeProviderFilterOption emby-checkbox-label";
+                label.className = "metaTubeProviderFilterOption metaTubeProviderRow metaTubeExternalPlayerRow emby-checkbox-label";
+
+                var handle = document.createElement("i");
+                handle.className = "metaTubeProviderDragHandle";
+                handle.setAttribute("role", "button");
+                handle.setAttribute("tabindex", "0");
+                handle.setAttribute("aria-label", "拖动调整播放器顺序");
+                handle.title = "拖动调整顺序（也可聚焦后按 ↑/↓）";
+                handle.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" focusable="false">' +
+                    '<circle cx="2.5" cy="3" r="1.45"/><circle cx="7.5" cy="3" r="1.45"/>' +
+                    '<circle cx="2.5" cy="8" r="1.45"/><circle cx="7.5" cy="8" r="1.45"/>' +
+                    '<circle cx="2.5" cy="13" r="1.45"/><circle cx="7.5" cy="13" r="1.45"/></svg>';
+
                 var input = document.createElement("input", { is: "emby-checkbox" });
                 input.type = "checkbox";
                 input.className = "chkExternalPlayer";
@@ -3386,11 +3681,111 @@ define([], function () {
                 input.checked = selected.indexOf(item.id) !== -1;
                 var text = document.createElement("span");
                 text.textContent = item.title;
+                label.appendChild(handle);
                 label.appendChild(input);
                 label.appendChild(text);
                 host.appendChild(label);
             });
             metaTubeUpdateExternalPlayerState(page);
+            bindExternalPlayerDragReorder(host, page);
+        }
+
+        function bindExternalPlayerDragReorder(container, page) {
+            if (!container) {
+                return;
+            }
+            var $container = $(container);
+            var refresh = function () {
+                metaTubeUpdateExternalPlayerState(page);
+            };
+            $container.off(".metaTubeExternalPlayerDrag")
+                .on("pointerdown.metaTubeExternalPlayerDrag", ".metaTubeProviderDragHandle", function (e) {
+                    if (e.button !== undefined && e.button !== 0) {
+                        return;
+                    }
+                    var handle = this;
+                    var row = handle.closest ? handle.closest(".metaTubeProviderRow") : null;
+                    if (!row) {
+                        return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                        handle.focus({ preventScroll: true });
+                    } catch (ignore) {
+                        handle.focus();
+                    }
+                    row.classList.add("isDragging");
+                    container.classList.add("isSorting");
+
+                    var move = function (ev) {
+                        ev.preventDefault();
+                        var y = ev.clientY;
+                        var rect = container.getBoundingClientRect();
+                        if (y < rect.top + 30) {
+                            container.scrollTop -= 14;
+                        } else if (y > rect.bottom - 30) {
+                            container.scrollTop += 14;
+                        }
+                        var rows = Array.prototype.slice.call(container.querySelectorAll(".metaTubeProviderRow"));
+                        var target = null;
+                        for (var i = 0; i < rows.length; i++) {
+                            var candidate = rows[i];
+                            if (candidate === row) {
+                                continue;
+                            }
+                            var candidateRect = candidate.getBoundingClientRect();
+                            if (y < candidateRect.top + candidateRect.height / 2) {
+                                target = candidate;
+                                break;
+                            }
+                        }
+                        if (target) {
+                            if (row.nextElementSibling !== target) {
+                                container.insertBefore(row, target);
+                            }
+                        } else if (container.lastElementChild !== row) {
+                            container.appendChild(row);
+                        }
+                        refresh();
+                    };
+                    var up = function () {
+                        $(document).off(".metaTubeExternalPlayerDragMove");
+                        row.classList.remove("isDragging");
+                        container.classList.remove("isSorting");
+                        refresh();
+                    };
+                    $(document).off(".metaTubeExternalPlayerDragMove")
+                        .on("pointermove.metaTubeExternalPlayerDragMove", move)
+                        .on("pointerup.metaTubeExternalPlayerDragMove pointercancel.metaTubeExternalPlayerDragMove", up);
+                })
+                .on("click.metaTubeExternalPlayerDrag", ".metaTubeProviderDragHandle", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                })
+                .on("keydown.metaTubeExternalPlayerDrag", ".metaTubeProviderDragHandle", function (e) {
+                    var key = e.key;
+                    if (key !== "ArrowUp" && key !== "ArrowDown") {
+                        return;
+                    }
+                    var row = this.closest ? this.closest(".metaTubeProviderRow") : null;
+                    if (!row) {
+                        return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var rows = Array.prototype.slice.call(container.querySelectorAll(".metaTubeProviderRow"));
+                    var index = rows.indexOf(row);
+                    if (index < 0) {
+                        return;
+                    }
+                    if (key === "ArrowUp" && index > 0) {
+                        container.insertBefore(row, rows[index - 1]);
+                    } else if (key === "ArrowDown" && index < rows.length - 1) {
+                        container.insertBefore(rows[index + 1], row);
+                    }
+                    refresh();
+                });
         }
 
         function metaTubeRenderCustomList(page, type) {
@@ -4105,6 +4500,24 @@ define([], function () {
             });
         }
 
+        window.metaTubeEnsureDockVisible = function (page) {
+            if (!page) { return; }
+            var dock = page.querySelector(".metaTubeDockWrap");
+            var header = document.querySelector(".skinHeader");
+            if (!dock || !header) { return; }
+            dock.style.marginTop = "";
+            var headerRect = header.getBoundingClientRect();
+            var zoom = parseFloat(window.getComputedStyle(page).zoom) || 1;
+            if (!(zoom > 0)) { zoom = 1; }
+            for (var i = 0; i < 3; i++) {
+                var dockRect = dock.getBoundingClientRect();
+                var delta = headerRect.bottom + 8 - dockRect.top;
+                if (delta <= 0) { break; }
+                var current = parseFloat(window.getComputedStyle(dock).marginTop) || 0;
+                dock.style.marginTop = (current + delta / zoom) + "px";
+            }
+        };
+
         window.metaTubeInitPage = function (page) {
             metaTubeEnhanceSecretInputs(page);
             Dashboard.showLoadingMsg();
@@ -4114,6 +4527,7 @@ define([], function () {
             } catch (e) {
             }
             activateMetaTubeTab(page, savedTab);
+            setTimeout(function () { window.metaTubeEnsureDockVisible(page); }, 0);
             ApiClient.getPluginConfiguration(MetaTubePluginConfig.pluginUniqueId).then(function (config) {
                 $('#txtServer', page).val(config.Server).change();
                 $('#txtToken', page).val(config.Token).change();
@@ -4229,7 +4643,8 @@ define([], function () {
                 $('#txtDeepLApiUrl', page).val(config.DeepLApiUrl).change();
                 $('#txtOpenAiApiKey', page).val(config.OpenAiApiKey).change();
                 $('#txtOpenAiApiUrl', page).val(config.OpenAiApiUrl).change();
-                $('#txtOpenAiModel', page).val(config.OpenAiModel).change();
+                $('#selectOpenAiApiFormat', page).val(config.OpenAiApiFormat || "ChatCompletions").change();
+                metaTubeOpenAiPopulateModels(page, config.OpenAiModel ? [config.OpenAiModel] : [], config.OpenAiModel || "");
                 $('#txtOpenAiPrompt', page).val(config.OpenAiPrompt).change();
                 page.querySelector('#chkEnableTitleSubstitution').checked = config.EnableTitleSubstitution;
                 $('#txtTitleRawSubstitutionTable', page).val(config.TitleRawSubstitutionTable).change();
@@ -4290,8 +4705,22 @@ define([], function () {
         }
 
         $(document).on("click", ".metaTubeDockTab", function () {
-            activateMetaTubeTab($(this).closest('.MetaTubeConfigurationPage')[0], $(this).attr("data-tab"));
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            activateMetaTubeTab(page, $(this).attr("data-tab"));
+            window.metaTubeEnsureDockVisible(page);
         });
+        if (!window.__metaTubeDockResizeBound) {
+            window.__metaTubeDockResizeBound = true;
+            var metaTubeDockResizeTimer = null;
+            window.addEventListener("resize", function () {
+                clearTimeout(metaTubeDockResizeTimer);
+                metaTubeDockResizeTimer = setTimeout(function () {
+                    Array.prototype.forEach.call(document.querySelectorAll('.MetaTubeConfigurationPage'), function (page) {
+                        window.metaTubeEnsureDockVisible(page);
+                    });
+                }, 100);
+            });
+        }
 
         var MetaTubeGenreCategoryLabels = {
             meta: "作品属性",
@@ -4606,6 +5035,8 @@ define([], function () {
                     '<span class="metaTubeGenreCount">×' + item.count + '</span>' +
                     '<select class="metaTubeGenreDecisionTag" is="emby-select">' + options.join("") + '</select>' +
                     '<input class="metaTubeGenreCustomTag" is="emby-input" type="text" placeholder="输入自定义标签" style="display:none"/>' +
+                    '<button class="raised button-submit metaTubeGenreAiSuggest" type="button" title="让 AI 从内置流派中选择最接近的目标，或给出自定义/抛弃建议">' +
+                    '<span class="metaTubeGenreAiLabel">AI建议</span>' + metaTubeAiSparkleSvg('metaTubeGenreAiIcon') + '</button>' +
                     '<button class="raised button-submit metaTubeGenreDecide" type="button">合并</button>' +
                     '<button class="raised button-submit metaTubeGenreExclude" type="button">抛弃</button>' +
                     '</div>');
@@ -4772,11 +5203,94 @@ define([], function () {
 
         $(document).on("change", ".metaTubeGenreDecisionTag", function () {
             var row = $(this).closest('.metaTubeGenreUnmappedRow');
+            row.removeAttr("data-ai-action");
+            row.find(".metaTubeGenreDecide, .metaTubeGenreExclude").removeClass("isAiSuggested");
             var isCustom = $(this).val() === "__custom__";
             row.find(".metaTubeGenreCustomTag").toggle(isCustom);
             if (isCustom) {
                 row.find(".metaTubeGenreCustomTag").trigger("focus");
             }
+        });
+
+        $(document).on("click", ".metaTubeGenreAiSuggest", function () {
+            var btn = $(this);
+            if (btn.prop("disabled")) {
+                return;
+            }
+            var page = btn.closest('.MetaTubeConfigurationPage')[0];
+            var row = btn.closest('.metaTubeGenreUnmappedRow');
+            var source = row.attr("data-source") || "";
+            if (!source) {
+                return;
+            }
+            var candidates = (MetaTubeGenreState.tags || []).map(function (tag) {
+                return tag && tag.name;
+            }).filter(Boolean);
+            if (!candidates.length) {
+                metaTubeUiToast("流派词表尚未加载");
+                return;
+            }
+            btn.prop("disabled", true).addClass("isLoading").attr("aria-busy", "true");
+            metaTubeActorApi("genres/suggest", {
+                method: "POST",
+                body: { source: source, candidates: candidates }
+            }).then(function (res) {
+                if (res && res.error) {
+                    throw new Error(res.error);
+                }
+                if (!res || !res.action) {
+                    throw new Error("AI 未返回有效建议");
+                }
+                var targetRow = $('#genreUnmappedList .metaTubeGenreUnmappedRow', page).filter(function () {
+                    return ($(this).attr("data-source") || "") === source;
+                }).first();
+                if (!targetRow.length) {
+                    return;
+                }
+                var select = targetRow.find(".metaTubeGenreDecisionTag");
+                var customInput = targetRow.find(".metaTubeGenreCustomTag");
+                targetRow.removeAttr("data-ai-action");
+                targetRow.find(".metaTubeGenreDecide, .metaTubeGenreExclude").removeClass("isAiSuggested");
+                var action = String(res.action || "").toLowerCase();
+                var tag = String(res.tag || "");
+                var reason = String(res.reason || "");
+                var aiBtn = targetRow.find(".metaTubeGenreAiSuggest");
+                var summary = action === "merge"
+                    ? "合并到「" + tag + "」"
+                    : (action === "custom" ? "自定义「" + tag + "」" : "抛弃");
+                aiBtn.attr("title", "AI 建议：" + summary + (reason ? "；" + reason : ""));
+                if (action === "merge") {
+                    var exists = select.find("option").filter(function () {
+                        return this.value === tag;
+                    }).length > 0;
+                    if (!exists) {
+                        throw new Error("内置流派中不存在：" + tag);
+                    }
+                    select.val(tag).trigger("change");
+                    customInput.val("");
+                    targetRow.attr("data-ai-action", "merge");
+                    targetRow.find(".metaTubeGenreDecide").addClass("isAiSuggested");
+                    metaTubeUiToast("AI 建议：合并到「" + tag + "」" + (reason ? "（" + reason + "）" : ""));
+                } else if (action === "custom") {
+                    select.val("__custom__").trigger("change");
+                    customInput.val(tag);
+                    targetRow.attr("data-ai-action", "custom");
+                    targetRow.find(".metaTubeGenreDecide").addClass("isAiSuggested");
+                    metaTubeUiToast("AI 建议自定义：「" + tag + "」" + (reason ? "（" + reason + "）" : ""));
+                } else {
+                    select.val("").trigger("change");
+                    customInput.val("");
+                    targetRow.attr("data-ai-action", "discard");
+                    targetRow.find(".metaTubeGenreExclude").addClass("isAiSuggested");
+                    metaTubeUiToast("AI 建议：抛弃" + (reason ? "（" + reason + "）" : ""));
+                }
+            }).catch(function (err) {
+                metaTubeUiToast("AI 建议失败：" + (err && err.message ? err.message : String(err)));
+            }).then(function () {
+                if (btn.closest("body").length) {
+                    btn.prop("disabled", false).removeClass("isLoading").removeAttr("aria-busy");
+                }
+            });
         });
 
         $(document).on("click", ".metaTubeGenreDecide", function () {
@@ -4999,6 +5513,7 @@ define([], function () {
                 config.DeepLApiUrl = $('#txtDeepLApiUrl', form).val();
                 config.OpenAiApiKey = $('#txtOpenAiApiKey', form).val();
                 config.OpenAiApiUrl = $('#txtOpenAiApiUrl', form).val();
+                config.OpenAiApiFormat = $('#selectOpenAiApiFormat', form).val() || "ChatCompletions";
                 config.OpenAiModel = $('#txtOpenAiModel', form).val();
                 config.OpenAiPrompt = $('#txtOpenAiPrompt', form).val();
                 config.EnableTitleSubstitution = $('#chkEnableTitleSubstitution', form).prop('checked');
