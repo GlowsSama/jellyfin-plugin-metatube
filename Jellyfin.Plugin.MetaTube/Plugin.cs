@@ -50,9 +50,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage, IHasWebPa
         LibraryCacheService.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.Info(message));
         LibraryCacheService.Start();
         ActorMergeService.Initialize(libraryManager, message => logger.Info(message));
-        libraryManager.ItemAdded += OnLibraryItemChanged;
-        libraryManager.ItemUpdated += OnLibraryItemChanged;
-        libraryManager.ItemRemoved += OnLibraryItemChanged;
+        libraryManager.ItemAdded += OnLibraryItemAdded;
+        libraryManager.ItemUpdated += OnLibraryItemUpdated;
+        libraryManager.ItemRemoved += OnLibraryItemRemoved;
         userDataManager.UserDataSaved += OnUserDataSaved;
     }
 
@@ -118,9 +118,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         ActorMappingStore.Initialize(applicationPaths.PluginConfigurationsPath, message => logger.LogInformation("{Message}", message));
         ActorMappingStore.RefreshInBackground(null, false);
         ActorMergeService.Initialize(libraryManager, message => logger.LogInformation("{Message}", message));
-        libraryManager.ItemAdded += OnLibraryItemChanged;
-        libraryManager.ItemUpdated += OnLibraryItemChanged;
-        libraryManager.ItemRemoved += OnLibraryItemChanged;
+        libraryManager.ItemAdded += OnLibraryItemAdded;
+        libraryManager.ItemUpdated += OnLibraryItemUpdated;
+        libraryManager.ItemRemoved += OnLibraryItemRemoved;
     }
 #endif
 
@@ -164,13 +164,28 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 #endif
     }
 
-    private static void OnLibraryItemChanged(object sender, ItemChangeEventArgs args)
+    private static void OnLibraryItemAdded(object sender, ItemChangeEventArgs args)
+    {
+        HandleLibraryItemChanged(args, true);
+    }
+
+    private static void OnLibraryItemRemoved(object sender, ItemChangeEventArgs args)
+    {
+        HandleLibraryItemChanged(args, true);
+    }
+
+    private static void OnLibraryItemUpdated(object sender, ItemChangeEventArgs args)
+    {
+        HandleLibraryItemChanged(args, false);
+    }
+
+    private static void HandleLibraryItemChanged(ItemChangeEventArgs args, bool structural)
     {
         try
         {
             if (args?.Item is Video)
             {
-                SmartCollectionEngine.OnLibraryChanged();
+                SmartCollectionEngine.OnLibraryChanged(structural);
             }
 #if __EMBY__
             if (args?.Item is Video || args?.Item is Person)

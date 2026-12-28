@@ -1155,7 +1155,7 @@ define([], function () {
             var known = ops.some(function (item) { return item[0] === op; });
             if (!known) { op = ops[0][0]; }
             var valueless = field.kind === "bool" || op === "isempty" || op === "isnotempty";
-            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : (field.value === "mediaType" ? "Movie / Series / Episode / Video" : "文本")));
+            var placeholder = field.kind === "date" ? "YYYY-MM-DD" : (field.kind === "number" ? "数字" : (op === "regex" || op === "notregex" ? "正则表达式" : (field.value === "mediaType" ? "Movie / Series / Episode / MusicVideo / Video" : "文本")));
             var fieldList = MetaTubeSmartFields;
             if (field.value === "name") {
                 fieldList = [{ value: "name", label: "标题（旧）", kind: "string" }].concat(MetaTubeSmartFields);
@@ -1198,7 +1198,7 @@ define([], function () {
                 '<div class="metaTubeSmartAiBox">' +
                 '<div class="metaTubeSmartAiHeader"><span class="metaTubeSmartAiTitle">AI 自然语言生成</span></div>' +
                 '<div class="metaTubeSmartAiRow">' +
-                '<textarea class="metaTubeSmartInput metaTubeSmartAiInput" rows="2" placeholder="用一句话描述筛选、排序和数量，AI 会自动填入下方规则，生成后可继续手动调整。例如：2020 年以后、评分高于 7.5 的电影，按评分从高到低，最多 20 部；也可以说：把评分条件改成 8 分以上">' +
+                '<textarea class="metaTubeSmartInput metaTubeSmartAiInput" rows="2" maxlength="1000" placeholder="用一句话描述筛选、排序和数量，AI 会自动填入下方规则，生成后可继续手动调整。例如：2020 年以后、评分高于 7.5 的电影，按评分从高到低，最多 20 部；也可以说：把评分条件改成 8 分以上">' +
                 metaTubeSmartEsc(draft.aiText || "") + '</textarea>' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartAiGenerate" title="用自然语言生成智能收藏规则">' +
                 '<span class="metaTubeSmartAiLabel">AI生成规则</span>' + metaTubeAiSparkleSvg('metaTubeSmartAiIcon') +
@@ -2087,8 +2087,8 @@ define([], function () {
             }).then(function (res) {
                 if (!res || !res.ok) { throw new Error((res && res.error) || "连接失败"); }
                 var latency = res.latencyMs != null ? res.latencyMs : 0;
-                metaTubeOpenAiSetStatus(page, "连接成功（" + latency + " ms）", "ok");
-                metaTubeUiToast("AI 服务连接成功");
+                metaTubeOpenAiSetStatus(page, res.message || ("连接成功（" + latency + " ms，仅验证地址与密钥）"), "ok");
+                metaTubeUiToast("AI 服务地址与密钥连接成功");
             }).catch(function (error) {
                 var message = error && error.message ? error.message : String(error);
                 metaTubeOpenAiSetStatus(page, "连接失败：" + message, "error");

@@ -96,12 +96,35 @@ public static class SmartRuleEvaluator
             }
 
             var any = string.Equals(node.Match, "any", StringComparison.OrdinalIgnoreCase);
-            return any
-                ? children.Any(child => Matches(child, context))
-                : children.All(child => Matches(child, context));
+            if (any)
+            {
+                var negativeLeaves = children.Where(IsNegativeLeaf).ToList();
+                if (negativeLeaves.Count > 0)
+                {
+                    // any 组里的否定条件按“排除条件”处理：否定条件必须全部满足，正向条件任一满足。
+                    if (!negativeLeaves.All(child => Matches(child, context)))
+                    {
+                        return false;
+                    }
+                    var positiveLeaves = children.Where(child => !IsNegativeLeaf(child)).ToList();
+                    return positiveLeaves.Count == 0 || positiveLeaves.Any(child => Matches(child, context));
+                }
+                return children.Any(child => Matches(child, context));
+            }
+            return children.All(child => Matches(child, context));
         }
 
         return MatchesRule(node, context);
+    }
+
+    private static bool IsNegativeLeaf(SmartRuleNode node)
+    {
+        if (node == null || node.IsGroup)
+        {
+            return false;
+        }
+        var op = (node.Op ?? string.Empty).Trim().ToLowerInvariant();
+        return op == "notcontains" || op == "notequals" || op == "notregex" || op == "isfalse";
     }
 
     private static bool MatchesRule(SmartRuleNode rule, SmartRuleContext context)

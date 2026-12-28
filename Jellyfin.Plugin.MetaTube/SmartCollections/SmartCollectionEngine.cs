@@ -48,6 +48,7 @@ public static class SmartCollectionEngine
     private static int _writingState;
     private static int _syncDepth;
     private static long _libraryEventSuppressUntilTicks;
+    private static DateTimeOffset _lastMetadataRealtimeQueueUtc = DateTimeOffset.MinValue;
 
     public static void Initialize(ILibraryManager libraryManager, ICollectionManager collectionManager,
         IUserManager userManager, IUserDataManager userDataManager, string dataPath, Action<string> log)
@@ -154,7 +155,7 @@ public static class SmartCollectionEngine
     {
         if (node == null)
         {
-            sb.Append("L(name,contains,,)");
+            sb.Append("L(movieName,contains,,)");
             return;
         }
 
@@ -170,7 +171,7 @@ public static class SmartCollectionEngine
             return;
         }
 
-        sb.Append("L(").Append(string.IsNullOrEmpty(node.Field) ? "name" : node.Field)
+        sb.Append("L(").Append(string.IsNullOrEmpty(node.Field) ? "movieName" : node.Field)
             .Append(',').Append(string.IsNullOrEmpty(node.Op) ? "contains" : node.Op)
             .Append(',').Append(node.Value ?? string.Empty)
             .Append(',').Append(node.Value2 ?? string.Empty).Append(')');
@@ -286,7 +287,7 @@ public static class SmartCollectionEngine
         Log($"检测到 {toQueue.Count} 个智能收藏定义变更，已加入即时同步队列");
     }
 
-    public static void OnLibraryChanged()
+    public static void OnLibraryChanged(bool structural = true)
     {
         // 合集同步本身会写库并触发 ItemUpdated/Added 事件，忽略这类自回声避免二次连锁同步。
         if (Volatile.Read(ref _syncDepth) > 0 ||
@@ -295,15 +296,28 @@ public static class SmartCollectionEngine
             return;
         }
 
-        QueueRealtimeDebounce();
+        var now = DateTimeOffset.UtcNow;
+        lock (ScheduleLock)
+        {
+            // 元数据/图片保存会持续触发 ItemUpdated；限制非结构性变更为最多每 2 分钟排队一次，
+            // 避免刮削/播放进度期间 19 条智能收藏反复全量重算和写配置。
+            if (!structural && now - _lastMetadataRealtimeQueueUtc < TimeSpan.FromMinutes(2))
+            {
+                return;
+            }
+            _lastMetadataRealtimeQueueUtc = now;
+        }
+
+        QueueRealtimeDebounce(requireUserData: false);
     }
 
     public static void OnUserDataChanged()
     {
-        QueueRealtimeDebounce();
+        // 播放进度/已看状态保存频繁发生；只有规则真正使用用户数据字段时才触发实时同步。
+        QueueRealtimeDebounce(requireUserData: true);
     }
 
-    private static void QueueRealtimeDebounce()
+    private static void QueueRealtimeDebounce(bool requireUserData)
     {
         var state = Parse(Plugin.Instance?.Configuration?.SmartCollections);
         if (state.Items == null)
@@ -313,7 +327,8 @@ public static class SmartCollectionEngine
 
         var realtimeIds = state.Items
             .Where(item => item.Enabled && NormalizeSyncMode(item.SyncMode) == "realtime" &&
-                !string.IsNullOrWhiteSpace(item.Id))
+                !string.IsNullOrWhiteSpace(item.Id) &&
+                (!requireUserData || SmartRuleEvaluator.NeedsUserData(item.Rules)))
             .Select(item => item.Id)
             .ToList();
         if (realtimeIds.Count == 0)
@@ -334,6 +349,16 @@ public static class SmartCollectionEngine
                 }
             }
         }
+    }
+
+    public static bool WaitForSyncGate(TimeSpan timeout)
+    {
+        return SyncGate.Wait(timeout);
+    }
+
+    public static void ReleaseSyncGate()
+    {
+        SyncGate.Release();
     }
 
     public static void ScheduleSync(TimeSpan delay)
@@ -891,6 +916,9 @@ public static class SmartCollectionEngine
                     break;
                 case "ratingdesc":
                     sorted = matched.OrderByDescending(c => c.Item.CommunityRating ?? -1);
+                    break;
+                case "ratingasc":
+                    sorted = matched.OrderBy(c => c.Item.CommunityRating ?? double.MaxValue);
                     break;
                 case "random":
                     sorted = matched.OrderBy(_ => Random.Shared.Next());

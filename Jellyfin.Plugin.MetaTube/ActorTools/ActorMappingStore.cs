@@ -89,6 +89,56 @@ public static class ActorMappingStore
         return string.IsNullOrWhiteSpace(url) ? DefaultMappingUrl : url.Trim();
     }
 
+    private static bool IsSafeMappingUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+        {
+            return false;
+        }
+        var host = uri.Host.Trim('[', ']');
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        if (System.Net.IPAddress.TryParse(host, out var address))
+        {
+            if (System.Net.IPAddress.IsLoopback(address) ||
+                address.Equals(System.Net.IPAddress.Any) ||
+                address.Equals(System.Net.IPAddress.IPv6Any) ||
+                address.IsIPv6LinkLocal ||
+                address.IsIPv6SiteLocal)
+            {
+                return false;
+            }
+            var bytes = address.GetAddressBytes();
+            if (bytes.Length == 4 &&
+                (bytes[0] == 10 ||
+                 (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+                 (bytes[0] == 192 && bytes[1] == 168) ||
+                 (bytes[0] == 169 && bytes[1] == 254) ||
+                 (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)))
+            {
+                return false;
+            }
+            if (bytes.Length == 16 && (bytes[0] & 0xFE) == 0xFC)
+            {
+                return false;
+            }
+            return true;
+        }
+        return host.IndexOf('.') > 0;
+    }
+
     public static void RefreshInBackground(string url, bool force)
     {
         if (string.IsNullOrWhiteSpace(_filePath))
@@ -97,6 +147,11 @@ public static class ActorMappingStore
         }
 
         url = NormalizeUrl(url);
+        if (!IsSafeMappingUrl(url))
+        {
+            WriteLog("忽略不安全的演员映射源地址");
+            return;
+        }
         _configuredUrl = url;
 
         if (!force && File.Exists(_filePath))
@@ -191,6 +246,10 @@ public static class ActorMappingStore
     public static (bool Ok, int Count, string Url, string Message) RefreshSync(string url)
     {
         url = NormalizeUrl(url);
+        if (!IsSafeMappingUrl(url))
+        {
+            return (false, Count, url, "映射源地址无效（仅支持公网 https 地址）");
+        }
         _configuredUrl = url;
         try
         {
@@ -214,6 +273,10 @@ public static class ActorMappingStore
         if (string.IsNullOrWhiteSpace(_filePath))
         {
             return;
+        }
+        if (!IsSafeMappingUrl(url))
+        {
+            throw new InvalidOperationException("映射源地址无效（仅支持公网 https 地址）");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);

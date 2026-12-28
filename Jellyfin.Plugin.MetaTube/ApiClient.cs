@@ -309,8 +309,29 @@ public static class ApiClient
     public static async Task<TranslationInfo> TranslateAsync(string q, string from, string to, string engine,
         NameValueCollection nv, CancellationToken cancellationToken)
     {
-        var apiUrl = ComposeTranslateApiUrl(TranslateApi, q, from, to, engine, nv);
-        return await GetDataAsync<TranslationInfo>(apiUrl, false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var payload = new Dictionary<string, string>
+        {
+            { "q", q ?? string.Empty },
+            { "from", from ?? string.Empty },
+            { "to", to ?? string.Empty },
+            { "engine", engine ?? string.Empty }
+        };
+        if (nv != null)
+        {
+            foreach (string key in nv)
+            {
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    payload[key] = nv[key] ?? string.Empty;
+                }
+            }
+        }
+        var request = new HttpRequestMessage(HttpMethod.Post, ComposeUrl(TranslateApi, new NameValueCollection()));
+        request.Content = JsonContent.Create(payload);
+        AddGeneralHeaders(request);
+        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadDataAsync<TranslationInfo>(response, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task ConfigureFlareSolverrAsync(CancellationToken cancellationToken)

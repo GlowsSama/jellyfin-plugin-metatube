@@ -20,12 +20,12 @@ public class GetActorListRequest : IReturn<object>
 {
     public string UserId { get; set; }
     public string Search { get; set; }
-    public bool OnlyMissingImage { get; set; }
-    public bool ActressOnly { get; set; }
+    public string OnlyMissingImage { get; set; }
+    public string ActressOnly { get; set; }
     public string Role { get; set; }
-    public int StartIndex { get; set; }
-    public int Limit { get; set; } = 48;
-    public bool Refresh { get; set; }
+    public string StartIndex { get; set; }
+    public string Limit { get; set; }
+    public string Refresh { get; set; }
     public string ParentId { get; set; }
     public string Sort { get; set; }
 }
@@ -35,7 +35,7 @@ public class GetLibraryGenreListRequest : IReturn<object>
 {
     public string UserId { get; set; }
     public string ParentId { get; set; }
-    public bool Refresh { get; set; }
+    public string Refresh { get; set; }
 }
 
 [Route("/MetaTube/library/genres/sync", "POST")]
@@ -43,7 +43,7 @@ public class SyncLibraryGenresRequest : IReturn<object>
 {
     public string UserId { get; set; }
     public string ParentId { get; set; }
-    public bool DryRun { get; set; }
+    public string DryRun { get; set; }
 }
 
 [Route("/MetaTube/genres/suggest", "POST")]
@@ -92,8 +92,8 @@ public class GetLibraryMetaItemsRequest : IReturn<object>
     public string Value { get; set; }
     public string Values { get; set; }
     public string ParentId { get; set; }
-    public int StartIndex { get; set; }
-    public int Limit { get; set; } = 120;
+    public string StartIndex { get; set; }
+    public string Limit { get; set; }
 }
 
 [Route("/MetaTube/library/tags", "GET")]
@@ -101,7 +101,7 @@ public class GetLibraryTagListRequest : IReturn<object>
 {
     public string UserId { get; set; }
     public string ParentId { get; set; }
-    public bool Refresh { get; set; }
+    public string Refresh { get; set; }
 }
 
 [Route("/MetaTube/library/cache/status", "GET")]
@@ -112,15 +112,15 @@ public class GetLibraryCacheStatusRequest : IReturn<object>
 [Route("/MetaTube/library/cache/refresh", "POST")]
 public class RefreshLibraryCacheRequest : IReturn<object>
 {
-    public bool Sync { get; set; }
+    public string Sync { get; set; }
 }
 
 [Route("/MetaTube/persons", "GET")]
 public class GetPersonListRequest : IReturn<object>
 {
     public string UserId { get; set; }
-    public bool ActressOnly { get; set; }
-    public bool Refresh { get; set; }
+    public string ActressOnly { get; set; }
+    public string Refresh { get; set; }
 }
 
 [Route("/MetaTube/actors/mapping", "GET")]
@@ -342,6 +342,28 @@ public class ActorApiService : IService, IRequiresRequest
         return RequireAdmin(out _);
     }
 
+    private static bool ParseBoolParam(string value, bool fallback = false)
+    {
+        if (string.IsNullOrWhiteSpace(value)) { return fallback; }
+        if (bool.TryParse(value.Trim(), out var parsed)) { return parsed; }
+        var text = value.Trim().ToLowerInvariant();
+        if (text == "1" || text == "yes" || text == "on") { return true; }
+        if (text == "0" || text == "no" || text == "off") { return false; }
+        return fallback;
+    }
+
+    private static int ParseIntParam(string value, int fallback, int min = 0, int max = 10000)
+    {
+        if (string.IsNullOrWhiteSpace(value)) { return fallback; }
+        if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+        {
+            return fallback;
+        }
+        if (parsed < min) { return min; }
+        if (parsed > max) { return max; }
+        return parsed;
+    }
+
     public object Get(GetActorListRequest request)
     {
         try
@@ -369,9 +391,9 @@ public class ActorApiService : IService, IRequiresRequest
             List<ActorEntry> actors;
             if (isRoleMode)
             {
-                actors = LoadRoleFilteredActors(libraryManager, user, parentId, roleParam, request?.Refresh == true);
+                actors = LoadRoleFilteredActors(libraryManager, user, parentId, roleParam, ParseBoolParam(request?.Refresh));
             }
-            else if (request != null && request.Refresh)
+            else if (ParseBoolParam(request?.Refresh))
             {
                 actors = BuildActorIndex(libraryManager, user, parentId);
                 StoreCache(cacheKey, actors);
@@ -400,7 +422,7 @@ public class ActorApiService : IService, IRequiresRequest
             }
 
             IEnumerable<ActorEntry> filtered = actors;
-            if (!isRoleMode && request?.ActressOnly == true)
+            if (!isRoleMode && ParseBoolParam(request?.ActressOnly))
             {
                 ActorMappingStore.EnsureLoaded();
                 if (ActorMappingStore.IsLoaded)
@@ -416,7 +438,7 @@ public class ActorApiService : IService, IRequiresRequest
                     a.Name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
-            if (request?.OnlyMissingImage == true)
+            if (ParseBoolParam(request?.OnlyMissingImage))
             {
                 filtered = filtered.Where(a => !a.HasImage);
             }
@@ -455,8 +477,8 @@ public class ActorApiService : IService, IRequiresRequest
 
             var list = ordered.ToList();
 
-            var limit = request != null && request.Limit > 0 ? request.Limit : 48;
-            var start = request != null && request.StartIndex > 0 ? request.StartIndex : 0;
+            var limit = ParseIntParam(request?.Limit, 48, 1, 500);
+            var start = ParseIntParam(request?.StartIndex, 0, 0, int.MaxValue);
             var page = list.Skip(start).Take(limit).Select(a => new
             {
                 id = a.Id.ToString(CultureInfo.InvariantCulture),
@@ -471,7 +493,7 @@ public class ActorApiService : IService, IRequiresRequest
             {
                 total = list.Count,
                 totalAll = actors.Count,
-                role = isRoleMode ? roleParam : (request?.ActressOnly == true ? "actress" : "actorOnly"),
+                role = isRoleMode ? roleParam : (ParseBoolParam(request?.ActressOnly) ? "actress" : "actorOnly"),
                 startIndex = start,
                 items = page
             };
@@ -502,7 +524,7 @@ public class ActorApiService : IService, IRequiresRequest
             var user = Guid.TryParse(userId, out userGuid) ? userManager.GetUserById(userGuid) : null;
 
             List<ActorEntry> actors;
-            if (request?.Refresh == true)
+            if (ParseBoolParam(request?.Refresh))
             {
                 actors = BuildActorIndex(libraryManager, user, string.Empty);
                 StoreCache(userId, actors);
@@ -520,7 +542,7 @@ public class ActorApiService : IService, IRequiresRequest
                 countByName[actor.Name] = actor.Count;
             }
 
-            var actressOnly = request?.ActressOnly == true;
+            var actressOnly = ParseBoolParam(request?.ActressOnly);
             if (actressOnly)
             {
                 ActorMappingStore.EnsureLoaded();
@@ -613,12 +635,12 @@ public class ActorApiService : IService, IRequiresRequest
                 ok = result.Ok,
                 count = result.Count,
                 url = result.Url,
-                message = result.Message
+                message = TrimForMessage(result.Message)
             };
         }
         catch (Exception exception)
         {
-            return new { ok = false, message = exception.Message };
+            return new { ok = false, message = TrimForMessage(exception.Message) };
         }
     }
 
@@ -1418,7 +1440,7 @@ public class ActorApiService : IService, IRequiresRequest
             var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
 
             List<GenreEntry> genres;
-            if (request?.Refresh != true && LibraryCacheService.IsEnabled &&
+            if (!ParseBoolParam(request?.Refresh) && LibraryCacheService.IsEnabled &&
                 LibraryCacheService.TryGetGenres(cacheKey, out var cachedGenres))
             {
                 genres = cachedGenres;
@@ -1428,7 +1450,7 @@ public class ActorApiService : IService, IRequiresRequest
                 lock (GenreCacheLock)
                 {
                     GenreCacheEntry cached;
-                    if (request?.Refresh != true && GenreCache.TryGetValue(cacheKey, out cached) &&
+                    if (!ParseBoolParam(request?.Refresh) && GenreCache.TryGetValue(cacheKey, out cached) &&
                         DateTime.UtcNow - cached.CreatedAt < CacheDuration)
                     {
                         genres = cached.Genres;
@@ -1623,8 +1645,8 @@ public class ActorApiService : IService, IRequiresRequest
             var ordered = matched
                 .OrderBy(item => item.Name ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
-            var start = Math.Max(0, request?.StartIndex ?? 0);
-            var limit = request?.Limit ?? 120;
+            var start = ParseIntParam(request?.StartIndex, 0, 0, int.MaxValue);
+            var limit = ParseIntParam(request?.Limit, 120, 1, 500);
             if (limit <= 0 || limit > 500)
             {
                 return new { error = "invalid limit: must be between 1 and 500" };
@@ -1684,7 +1706,7 @@ public class ActorApiService : IService, IRequiresRequest
             var cacheKey = LibraryCacheService.CacheKey(userId, parentId);
 
             List<GenreEntry> tags;
-            if (request?.Refresh != true && LibraryCacheService.IsEnabled &&
+            if (!ParseBoolParam(request?.Refresh) && LibraryCacheService.IsEnabled &&
                 LibraryCacheService.TryGetTags(cacheKey, out var cachedTags))
             {
                 tags = cachedTags;
@@ -1694,7 +1716,7 @@ public class ActorApiService : IService, IRequiresRequest
                 lock (GenreCacheLock)
                 {
                     GenreCacheEntry cached;
-                    if (request?.Refresh != true && TagCache.TryGetValue(cacheKey, out cached) &&
+                    if (!ParseBoolParam(request?.Refresh) && TagCache.TryGetValue(cacheKey, out cached) &&
                         DateTime.UtcNow - cached.CreatedAt < CacheDuration)
                     {
                         tags = cached.Genres;
@@ -2040,9 +2062,11 @@ public class ActorApiService : IService, IRequiresRequest
             using var buffer = new MemoryStream();
             var chunk = new byte[8192];
             var total = 0;
-            while (total < 8 * 1024 * 1024)
+            const int maxStillBytes = 8 * 1024 * 1024;
+            while (total < maxStillBytes)
             {
-                var read = await stream.ReadAsync(chunk, 0, chunk.Length).ConfigureAwait(false);
+                var toRead = Math.Min(chunk.Length, maxStillBytes - total);
+                var read = await stream.ReadAsync(chunk, 0, toRead).ConfigureAwait(false);
                 if (read <= 0)
                 {
                     break;
@@ -2262,6 +2286,9 @@ public class ActorApiService : IService, IRequiresRequest
         }
         if (decoded.IndexOf("..", StringComparison.Ordinal) >= 0 ||
             decoded.IndexOf('\\') >= 0 ||
+            decoded.IndexOf("%2e", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            decoded.IndexOf("%2f", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            decoded.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0 ||
             path.IndexOf("%2e", StringComparison.OrdinalIgnoreCase) >= 0 ||
             path.IndexOf("%2f", StringComparison.OrdinalIgnoreCase) >= 0 ||
             path.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -2301,7 +2328,7 @@ public class ActorApiService : IService, IRequiresRequest
         {
             var authError = AuthorizeAdminRequest();
             if (authError != null) { return authError; }
-            if (request?.Sync == true)
+            if (ParseBoolParam(request?.Sync))
             {
                 LibraryCacheService.RefreshSync();
             }
@@ -2586,6 +2613,15 @@ public class ActorApiService : IService, IRequiresRequest
                 {
                     rules = EnsureMediaType(rules, "Series");
                 }
+                else if (!wantsMovie && !wantsSeries && !wantsEpisode &&
+                         HasNegatedTerm(text, SmartMoviePattern) && HasNegatedTerm(text, SmartSeriesPattern))
+                {
+                    rules = StripSmartRuleField(rules, "mediaType") as Dictionary<string, object>;
+                    if (rules == null)
+                    {
+                        return new { error = "AI 生成的规则与媒体类型要求不匹配，请重试" };
+                    }
+                }
 
                 var orderRaw = ReadJsonString(root, "orderBy").Trim();
                 var orderBy = NormalizeSmartOrder(orderRaw);
@@ -2656,25 +2692,44 @@ public class ActorApiService : IService, IRequiresRequest
             {
                 return new { error = "媒体库尚未就绪" };
             }
-            if (!SmartCollectionEngine.IsManagedCollectionId(raw))
+            if (!SmartCollectionEngine.WaitForSyncGate(TimeSpan.FromSeconds(15)))
             {
-                return new { error = "只能删除智能收藏生成的合集" };
+                return new { error = "智能收藏同步进行中，请稍后重试" };
             }
-            if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var internalId))
+            try
             {
-                return new { error = "收藏 ID 格式无效" };
+                if (!SmartCollectionEngine.IsManagedCollectionId(raw))
+                {
+                    return new { error = "只能删除智能收藏生成的合集" };
+                }
+#if __EMBY__
+                if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var internalId))
+                {
+                    return new { error = "收藏 ID 格式无效" };
+                }
+                var boxSet = libraryManager.GetItemById(internalId) as BoxSet;
+#else
+                if (!Guid.TryParse(raw, out var internalId))
+                {
+                    return new { error = "收藏 ID 格式无效" };
+                }
+                var boxSet = libraryManager.GetItemById(internalId) as BoxSet;
+#endif
+                if (boxSet == null)
+                {
+                    return new { ok = true, deleted = false, notFound = true, message = "生成的收藏不存在或已删除" };
+                }
+                libraryManager.DeleteItem(boxSet, new DeleteOptions
+                {
+                    DeleteFileLocation = false,
+                    DeleteFromExternalProvider = false
+                });
+                return new { ok = true, deleted = true, notFound = false, message = "已同步删除生成的收藏" };
             }
-            var boxSet = libraryManager.GetItemById(internalId) as BoxSet;
-            if (boxSet == null)
+            finally
             {
-                return new { ok = true, deleted = false, notFound = true, message = "生成的收藏不存在或已删除" };
+                SmartCollectionEngine.ReleaseSyncGate();
             }
-            libraryManager.DeleteItem(boxSet, new DeleteOptions
-            {
-                DeleteFileLocation = false,
-                DeleteFromExternalProvider = false
-            });
-            return new { ok = true, deleted = true, notFound = false, message = "已同步删除生成的收藏" };
         }
         catch (Exception exception)
         {
@@ -2697,7 +2752,8 @@ public class ActorApiService : IService, IRequiresRequest
         if (value.Equals("AnthropicMessages", StringComparison.OrdinalIgnoreCase) ||
             value.Equals("Anthropic", StringComparison.OrdinalIgnoreCase) ||
             value.Equals("Messages", StringComparison.OrdinalIgnoreCase) ||
-            value.Equals("Anthropic_Messages", StringComparison.OrdinalIgnoreCase))
+            value.Equals("Anthropic_Messages", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Anthropic-Messages", StringComparison.OrdinalIgnoreCase))
         {
             return OpenAiFormatAnthropicMessages;
         }
@@ -2725,7 +2781,12 @@ public class ActorApiService : IService, IRequiresRequest
         }
         if (!IPAddress.TryParse(value, out var address))
         {
-            return false;
+            // 单标签主机名通常是内网/容器短名；拒绝以避免认证后探测内网服务。
+            return value.IndexOf('.') < 0 && value.IndexOf(':') < 0;
+        }
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
         }
         if (IPAddress.IsLoopback(address) ||
             address.Equals(IPAddress.Any) ||
@@ -2736,8 +2797,20 @@ public class ActorApiService : IService, IRequiresRequest
             return true;
         }
         var bytes = address.GetAddressBytes();
-        if (bytes.Length == 4 && bytes[0] == 169 && bytes[1] == 254)
+        if (bytes.Length == 4)
         {
+            if (bytes[0] == 10 ||
+                (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+                (bytes[0] == 192 && bytes[1] == 168) ||
+                (bytes[0] == 169 && bytes[1] == 254) ||
+                (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127))
+            {
+                return true;
+            }
+        }
+        else if (bytes.Length == 16 && (bytes[0] & 0xFE) == 0xFC)
+        {
+            // IPv6 唯一本地地址 fc00::/7
             return true;
         }
         return false;
@@ -2769,9 +2842,15 @@ public class ActorApiService : IService, IRequiresRequest
             error = "API 地址不能包含查询参数或片段";
             return false;
         }
+        var rawHost = uri.Host.Trim('[', ']');
+        if (rawHost.IndexOf('.') < 0 && rawHost.IndexOf(':') < 0)
+        {
+            error = "API 地址无效，请填写公网可访问的完整地址";
+            return false;
+        }
         if (IsBlockedOpenAiHost(uri.Host))
         {
-            error = "API 地址不能指向本机或链路本地地址";
+            error = "API 地址不能指向本机、内网或链路本地地址";
             return false;
         }
         var path = (uri.AbsolutePath ?? string.Empty).TrimEnd('/');
@@ -2792,6 +2871,18 @@ public class ActorApiService : IService, IRequiresRequest
         }
         normalized = uri.GetLeftPart(UriPartial.Authority) + path;
         return true;
+    }
+
+    private static string FormatOpenAiHttpFailure(int statusCode, string prefix)
+    {
+        var hint = statusCode == 401 || statusCode == 403
+            ? "，请检查 API 密钥与接口格式"
+            : statusCode == 404
+                ? "，请检查 API 地址与接口格式"
+                : statusCode == 429
+                    ? "，请求过于频繁，请稍后重试"
+                    : "，请查看服务商状态或稍后重试";
+        return prefix + "（HTTP " + statusCode + "）" + hint;
     }
 
     private static string ResolveOpenAiApiUrl(string requestUrl)
@@ -2897,7 +2988,7 @@ public class ActorApiService : IService, IRequiresRequest
             var responseBody = await ReadResponseTextLimitedAsync(response, 2 * 1024 * 1024).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                return new { error = "获取模型列表失败（HTTP " + (int)response.StatusCode + "）：" + TrimForMessage(responseBody) };
+                return new { error = FormatOpenAiHttpFailure((int)response.StatusCode, "获取模型列表失败") };
             }
             var models = new List<string>();
             try
@@ -2915,7 +3006,11 @@ public class ActorApiService : IService, IRequiresRequest
                                  idElement.ValueKind == JsonValueKind.String
                             ? (idElement.GetString() ?? string.Empty).Trim()
                             : string.Empty;
-                        if (!string.IsNullOrWhiteSpace(id) && !models.Contains(id, StringComparer.OrdinalIgnoreCase))
+                        if (!string.IsNullOrWhiteSpace(id) && id.Length > 128)
+                        {
+                            id = id.Substring(0, 128);
+                        }
+                        if (!string.IsNullOrWhiteSpace(id) && !models.Contains(id, StringComparer.OrdinalIgnoreCase) && models.Count < 500)
                         {
                             models.Add(id);
                         }
@@ -2928,7 +3023,11 @@ public class ActorApiService : IService, IRequiresRequest
                         var id = item.ValueKind == JsonValueKind.String
                             ? (item.GetString() ?? string.Empty).Trim()
                             : string.Empty;
-                        if (!string.IsNullOrWhiteSpace(id) && !models.Contains(id, StringComparer.OrdinalIgnoreCase))
+                        if (!string.IsNullOrWhiteSpace(id) && id.Length > 128)
+                        {
+                            id = id.Substring(0, 128);
+                        }
+                        if (!string.IsNullOrWhiteSpace(id) && !models.Contains(id, StringComparer.OrdinalIgnoreCase) && models.Count < 500)
                         {
                             models.Add(id);
                         }
@@ -2980,7 +3079,7 @@ public class ActorApiService : IService, IRequiresRequest
                 {
                     ok = false,
                     latencyMs = startedAt.ElapsedMilliseconds,
-                    error = "连接失败（HTTP " + (int)response.StatusCode + "）：" + TrimForMessage(responseBody)
+                    error = FormatOpenAiHttpFailure((int)response.StatusCode, "连接失败")
                 };
             }
             try
@@ -3014,7 +3113,7 @@ public class ActorApiService : IService, IRequiresRequest
             {
                 ok = true,
                 latencyMs = startedAt.ElapsedMilliseconds,
-                message = "连接成功（" + startedAt.ElapsedMilliseconds + " ms）"
+                message = "连接成功（" + startedAt.ElapsedMilliseconds + " ms，仅验证地址与密钥）"
             };
         }
         catch (Exception exception)
@@ -3102,7 +3201,7 @@ public class ActorApiService : IService, IRequiresRequest
             }
 
             int scanned = 0, matched = 0, updated = 0, errors = 0;
-            var dryRun = request?.DryRun == true;
+            var dryRun = ParseBoolParam(request?.DryRun);
             foreach (var item in scoped)
             {
                 if (item == null) { continue; }
@@ -3650,21 +3749,53 @@ public class ActorApiService : IService, IRequiresRequest
     private const string SmartMoviePattern = "电影|影片|片子|视频|movie";
     private const string SmartSeriesPattern = "电视剧|剧集|连续剧|动漫|番剧|动画|综艺|纪录片|series";
     private const string SmartEpisodePattern = "单集|分集|集标题|某一集|第\\s*[0-9一二三四五六七八九十百]+\\s*集|episode";
-    private const string SmartNegationPattern = "(不要|别|不用|无需|不需要|不加|排除|去掉|禁止|不看|不想|不要看)";
+    private const string SmartNegationPattern = "(不要|别|不用|无需|不需要|不加|排除|去掉|禁止|不看|不想|不要看|非(?!常))";
+
+    private static bool IsNegatedTermAt(string text, int matchIndex)
+    {
+        if (string.IsNullOrEmpty(text) || matchIndex <= 0)
+        {
+            return false;
+        }
+        var start = Math.Max(0, matchIndex - 16);
+        for (var i = matchIndex - 1; i >= start; i--)
+        {
+            var ch = text[i];
+            if (ch == '，' || ch == '。' || ch == '；' || ch == ';' || ch == ',' || ch == '.' ||
+                ch == '!' || ch == '?' || ch == '！' || ch == '？' || ch == '\n' || ch == '\r')
+            {
+                start = i + 1;
+                break;
+            }
+        }
+        var window = text.Substring(start, matchIndex - start);
+        return Regex.IsMatch(window, SmartNegationPattern, RegexOptions.IgnoreCase);
+    }
 
     private static bool HasPositiveTerm(string text, string termPattern)
     {
         var value = text ?? string.Empty;
-        var negated = SmartNegationPattern + "[^，。；;,.!?！？\\n]{0,10}(?:" + termPattern + ")";
-        var cleaned = Regex.Replace(value, negated, " ", RegexOptions.IgnoreCase);
-        return Regex.IsMatch(cleaned, termPattern, RegexOptions.IgnoreCase);
+        foreach (Match match in Regex.Matches(value, termPattern, RegexOptions.IgnoreCase))
+        {
+            if (!IsNegatedTermAt(value, match.Index))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static bool HasNegatedTerm(string text, string termPattern)
     {
         var value = text ?? string.Empty;
-        var negated = SmartNegationPattern + "[^，。；;,.!?！？\\n]{0,10}(?:" + termPattern + ")";
-        return Regex.IsMatch(value, negated, RegexOptions.IgnoreCase);
+        foreach (Match match in Regex.Matches(value, termPattern, RegexOptions.IgnoreCase))
+        {
+            if (IsNegatedTermAt(value, match.Index))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static string BuildSmartLibraryContext(SmartLibrarySnapshot snapshot, string queryText)
@@ -3767,8 +3898,9 @@ public class ActorApiService : IService, IRequiresRequest
     private static string BuildSmartLibraryNote(SmartLibrarySnapshot snapshot, string queryText)
     {
         var parts = new List<string>();
+        var allowTags = HasPositiveTerm(queryText, SmartTagsPattern);
         var matchedGenres = MatchValues(snapshot.Genres, queryText);
-        var matchedTags = MatchValues(snapshot.Tags, queryText);
+        var matchedTags = allowTags ? MatchValues(snapshot.Tags, queryText) : new List<KeyValuePair<string, int>>();
         var matchedActors = MatchValues(snapshot.Actors, queryText);
         if (matchedGenres.Count > 0)
         {
@@ -3782,7 +3914,7 @@ public class ActorApiService : IService, IRequiresRequest
         {
             parts.Add("演员 " + FormatValueList(matchedActors.Take(3)));
         }
-        if (snapshot.Tags.Count == 0)
+        if (allowTags && snapshot.Tags.Count == 0)
         {
             parts.Add("本地标签为空");
         }
@@ -3887,7 +4019,7 @@ public class ActorApiService : IService, IRequiresRequest
         var responseBody = await ReadResponseTextLimitedAsync(response, 2 * 1024 * 1024).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            return (false, string.Empty, "AI 服务返回 HTTP " + (int)response.StatusCode + "：" + TrimForMessage(responseBody));
+            return (false, string.Empty, FormatOpenAiHttpFailure((int)response.StatusCode, "AI 服务返回错误"));
         }
 
         string content = string.Empty;
@@ -4036,12 +4168,16 @@ public class ActorApiService : IService, IRequiresRequest
             return (false, string.Empty, "AI 服务返回格式无法解析");
         }
 
+        var wasTruncated = string.Equals(finishReason, "length", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(finishReason, "max_tokens", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(finishReason, "max_output_tokens", StringComparison.OrdinalIgnoreCase);
+        if (wasTruncated)
+        {
+            return (false, string.Empty, "AI 响应被截断，请重试");
+        }
         if (string.IsNullOrWhiteSpace(content))
         {
-            var truncated = string.Equals(finishReason, "length", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(finishReason, "max_tokens", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(finishReason, "max_output_tokens", StringComparison.OrdinalIgnoreCase);
-            return (false, string.Empty, truncated ? "AI 未返回建议（响应被截断），请重试" : "AI 未返回建议，请重试");
+            return (false, string.Empty, "AI 未返回建议，请重试");
         }
         return (true, content, string.Empty);
     }
@@ -4288,6 +4424,23 @@ public class ActorApiService : IService, IRequiresRequest
         return Convert.ToString(node, CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
+    private static bool SmartRuleNodeHasNegativeOp(object node)
+    {
+        if (node is IDictionary<string, object> dict)
+        {
+            if (dict.TryGetValue("children", out var childrenObj) && childrenObj is IEnumerable<object> children)
+            {
+                return children.Any(SmartRuleNodeHasNegativeOp);
+            }
+            if (dict.TryGetValue("op", out var opObj))
+            {
+                var op = (Convert.ToString(opObj, CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToLowerInvariant();
+                return op == "notcontains" || op == "notequals" || op == "notregex" || op == "isfalse";
+            }
+        }
+        return false;
+    }
+
     private static object NormalizeSmartRuleForOutput(JsonElement element, int depth, SmartLibrarySnapshot snapshot, ref string error)
     {
         if (depth > 6)
@@ -4339,6 +4492,11 @@ public class ActorApiService : IService, IRequiresRequest
                 error = "AI 生成的条件过多";
                 return null;
             }
+            if (match == "any" && uniqueChildren.Any(SmartRuleNodeHasNegativeOp))
+            {
+                error = "match=any 分组不能使用否定条件（notcontains/notequals/notregex/isfalse），请改用 match=all 或正向条件";
+                return null;
+            }
             return new Dictionary<string, object>
             {
                 ["match"] = match,
@@ -4363,6 +4521,18 @@ public class ActorApiService : IService, IRequiresRequest
         }
         var value = ReadJsonString(element, "value").Trim();
         var value2 = ReadJsonString(element, "value2").Trim();
+        if (op == "regex" || op == "notregex")
+        {
+            try
+            {
+                _ = new Regex(value, RegexOptions.None, TimeSpan.FromMilliseconds(200));
+            }
+            catch (ArgumentException)
+            {
+                error = "AI 返回了无效正则：" + TrimForMessage(value);
+                return null;
+            }
+        }
         if (kind == "list" && op != "isempty" && op != "isnotempty")
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -4615,6 +4785,10 @@ public class ActorApiService : IService, IRequiresRequest
             return "空响应";
         }
         var value = Regex.Replace(text, "<[^>]*>", " ");
+        value = Regex.Replace(value, @"(?i)\bsk-[A-Za-z0-9_-]{4,}\b", "sk-***");
+        value = Regex.Replace(value, @"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+", "Bearer ***");
+        value = Regex.Replace(value, @"(?i)\b(api[_-]?key|token|secret)\s*[:=]\s*[^\s,;]+", "$1=***");
+        value = Regex.Replace(value, @"https?://[^\s""']+", "[url]");
         var builder = new StringBuilder();
         foreach (var ch in value)
         {
