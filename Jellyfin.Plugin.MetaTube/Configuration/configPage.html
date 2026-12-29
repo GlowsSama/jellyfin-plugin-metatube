@@ -293,6 +293,46 @@
         .MetaTubeConfigurationPage .metaTubeSecretInputWrap.metaTubeAiUrlWrap input {
             padding-right: 6.2em !important;
         }
+        .MetaTubeConfigurationPage .metaTubeSecretInputWrap.metaTubeAiModelWrap input {
+            padding-right: 6em !important;
+        }
+        .MetaTubeConfigurationPage .metaTubeAiModelPicker {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 100;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 4px;
+            border: 1px solid rgba(128, 128, 128, 0.4);
+            border-radius: 6px;
+            background: var(--theme-background-color, #202124);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+        .MetaTubeConfigurationPage .metaTubeAiModelPicker[hidden] {
+            display: none;
+        }
+        .MetaTubeConfigurationPage .metaTubeAiModelOption {
+            display: block;
+            width: 100%;
+            margin: 0;
+            padding: 7px 10px;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font: inherit;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .MetaTubeConfigurationPage .metaTubeAiModelOption:hover,
+        .MetaTubeConfigurationPage .metaTubeAiModelOption.isSelected {
+            background: rgba(128, 128, 128, 0.25);
+        }
         .MetaTubeConfigurationPage .metaTubeSecretToggle {
             position: absolute;
             right: 0.5em;
@@ -2266,11 +2306,12 @@
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="txtOpenAiModel">模型：</label>
-                            <div class="metaTubeSecretInputWrap">
-                                <select class="emby-select-withcolor emby-select" id="txtOpenAiModel" is="emby-select" name="txtOpenAiModel"></select>
+                            <div class="metaTubeSecretInputWrap metaTubeAiModelWrap">
+                                <input id="txtOpenAiModel" is="emby-input" name="txtOpenAiModel" type="text" autocomplete="off" placeholder="例如 deepseek-flash（可手动输入）"/>
                                 <button type="button" id="btnOpenAiFetchModels" class="metaTubeSecretToggle" aria-label="获取模型列表">获取模型</button>
+                                <div id="openAiModelPicker" class="metaTubeAiModelPicker" role="listbox" hidden></div>
                             </div>
-                            <div class="fieldDescription">点击右侧「获取模型」拉取可用模型列表；保存后用于翻译与智能收藏。</div>
+                            <div class="fieldDescription">点击右侧「获取模型」拉取可用模型列表，在列表中选择或直接手动输入模型名；保存后用于翻译与智能收藏。</div>
                             <div id="openAiModelsStatus" class="fieldDescription metaTubeAiTestStatus"></div>
                         </div>
                         <div class="inputContainer">
@@ -4815,27 +4856,87 @@
             el.toggleClass("isOk", kind === "ok").toggleClass("isError", kind === "error");
         }
 
+        function metaTubeOpenAiClosePicker(page) {
+            var picker = $('#openAiModelPicker', page);
+            if (picker.length) {
+                picker.prop("hidden", true);
+            }
+        }
+
+        function metaTubeOpenAiMarkSelectedModel(page) {
+            var current = String($('#txtOpenAiModel', page).val() || "").trim();
+            $('#openAiModelPicker .metaTubeAiModelOption', page).each(function () {
+                var option = $(this);
+                option.toggleClass("isSelected", String(option.attr("data-model") || "") === current);
+            });
+        }
+
+        function metaTubeOpenAiOpenPicker(page) {
+            var picker = $('#openAiModelPicker', page);
+            if (!picker.length || picker.children().length === 0) { return; }
+            metaTubeOpenAiMarkSelectedModel(page);
+            picker.prop("hidden", false);
+        }
+
         function metaTubeOpenAiPopulateModels(page, models, selected) {
-            var sel = $('#txtOpenAiModel', page);
-            if (!sel.length) { return; }
-            var current = selected == null ? String(sel.val() || "") : String(selected || "");
+            var input = $('#txtOpenAiModel', page);
+            if (!input.length) { return; }
+            var current = selected == null ? String(input.val() || "") : String(selected || "");
             var list = [];
             (models || []).forEach(function (model) {
                 var value = String(model == null ? "" : model).trim();
                 if (value && list.indexOf(value) < 0) { list.push(value); }
             });
-            if (current && list.indexOf(current) < 0) { list.unshift(current); }
-            if (!current && list.length > 0) { current = list[0]; }
-            if (list.length === 0) {
-                sel.html('<option value="">（未设置，使用默认模型）</option>');
-            } else {
-                sel.html(list.map(function (model) {
-                    return '<option value="' + metaTubeSmartEsc(model) + '">' + metaTubeSmartEsc(model) + '</option>';
-                }).join(""));
+            if (selected != null) {
+                input.val(current || "");
             }
-            sel.val(current || "");
-            sel.trigger("change");
+            var picker = $('#openAiModelPicker', page);
+            if (!picker.length) {
+                input.trigger("change");
+                return;
+            }
+            if (list.length === 0) {
+                picker.empty().prop("hidden", true);
+            } else {
+                picker.html(list.map(function (model) {
+                    var escaped = metaTubeSmartEsc(model);
+                    return '<button type="button" class="metaTubeAiModelOption" role="option" data-model="' +
+                        escaped + '" title="' + escaped + '">' + escaped + '</button>';
+                }).join(""));
+                metaTubeOpenAiMarkSelectedModel(page);
+            }
+            input.trigger("change");
         }
+
+        $(document).on("click", ".metaTubeAiModelOption", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var model = String($(this).attr("data-model") || "");
+            if (!page) { return; }
+            $('#txtOpenAiModel', page).val(model).trigger("input").trigger("change");
+            metaTubeOpenAiClosePicker(page);
+        });
+
+        $(document).on("focus", "#txtOpenAiModel", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            if (page) { metaTubeOpenAiOpenPicker(page); }
+        });
+
+        $(document).on("input", "#txtOpenAiModel", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            if (page) { metaTubeOpenAiMarkSelectedModel(page); }
+        });
+
+        $(document).on("click", function (event) {
+            var target = $(event.target);
+            if (target.closest(".metaTubeAiModelWrap").length) { return; }
+            $(".metaTubeAiModelPicker").prop("hidden", true);
+        });
+
+        $(document).on("keydown", function (event) {
+            if (event.key === "Escape") {
+                $(".metaTubeAiModelPicker").prop("hidden", true);
+            }
+        });
 
         function metaTubeOpenAiFormValues(page) {
             return {
@@ -4894,11 +4995,12 @@
                 if (!models.length) { throw new Error("接口未返回可用模型"); }
                 var current = String($('#txtOpenAiModel', page).val() || "").trim();
                 metaTubeOpenAiPopulateModels(page, models, current);
-                metaTubeOpenAiSetModelsStatus(page, "已获取 " + models.length + " 个模型", "ok");
-                metaTubeUiToast("已获取 " + models.length + " 个模型");
+                metaTubeOpenAiOpenPicker(page);
+                metaTubeOpenAiSetModelsStatus(page, "已获取 " + models.length + " 个模型，请在列表中选择或手动输入", "ok");
             }).catch(function (error) {
                 var message = error && error.message ? error.message : String(error);
                 metaTubeOpenAiSetModelsStatus(page, "获取失败：" + message, "error");
+                metaTubeOpenAiClosePicker(page);
                 metaTubeUiToast("获取模型失败：" + message);
             }).then(function () {
                 btn.prop("disabled", false).removeClass("isLoading");
@@ -8139,10 +8241,9 @@
             MetaTubeGenreAutoSyncChain = metaTubeActorApi("library/genres/sync", { method: "POST", body: {} })
                 .then(function (res) {
                     if (res && res.error) {
-                        metaTubeUiToast("设置已保存，但流派自动同步失败：" + res.error);
+                        console.warn("MetaTube genre auto sync failed:", res.error);
                         return;
                     }
-                    metaTubeUiToast("流派已自动同步到媒体库（更新 " + Number(res && res.updated || 0) + " 部）");
                     try {
                         if (page && $.contains(document.documentElement, page)) {
                             loadGenreSection(page);
@@ -8150,12 +8251,11 @@
                     } catch (e) { }
                 })
                 .catch(function (err) {
-                    metaTubeUiToast("设置已保存，但流派自动同步失败：" + (err && err.message ? err.message : String(err)));
+                    console.warn("MetaTube genre auto sync failed:", err && err.message ? err.message : err);
                 })
                 .then(function () {
                     MetaTubeGenreAutoSyncChain = null;
                 });
-            metaTubeUiToast("已保存设置，正在自动同步流派到媒体库…");
             return MetaTubeGenreAutoSyncChain;
         }
 
@@ -8306,9 +8406,15 @@
                         localStorage.setItem("metatube.config.updated", String(Date.now()));
                     } catch (e) {
                     }
-                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
+                        Dashboard.hideLoadingMsg();
+                    }
                     var pageForSync = form.closest ? form.closest('.MetaTubeConfigurationPage')[0] : null;
                     metaTubeQueueGenreAutoSync(pageForSync);
+                }).catch(function () {
+                    if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
+                        Dashboard.hideLoadingMsg();
+                    }
                 });
             });
             // Disable default form submission

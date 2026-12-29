@@ -2039,27 +2039,87 @@ define([], function () {
             el.toggleClass("isOk", kind === "ok").toggleClass("isError", kind === "error");
         }
 
+        function metaTubeOpenAiClosePicker(page) {
+            var picker = $('#openAiModelPicker', page);
+            if (picker.length) {
+                picker.prop("hidden", true);
+            }
+        }
+
+        function metaTubeOpenAiMarkSelectedModel(page) {
+            var current = String($('#txtOpenAiModel', page).val() || "").trim();
+            $('#openAiModelPicker .metaTubeAiModelOption', page).each(function () {
+                var option = $(this);
+                option.toggleClass("isSelected", String(option.attr("data-model") || "") === current);
+            });
+        }
+
+        function metaTubeOpenAiOpenPicker(page) {
+            var picker = $('#openAiModelPicker', page);
+            if (!picker.length || picker.children().length === 0) { return; }
+            metaTubeOpenAiMarkSelectedModel(page);
+            picker.prop("hidden", false);
+        }
+
         function metaTubeOpenAiPopulateModels(page, models, selected) {
-            var sel = $('#txtOpenAiModel', page);
-            if (!sel.length) { return; }
-            var current = selected == null ? String(sel.val() || "") : String(selected || "");
+            var input = $('#txtOpenAiModel', page);
+            if (!input.length) { return; }
+            var current = selected == null ? String(input.val() || "") : String(selected || "");
             var list = [];
             (models || []).forEach(function (model) {
                 var value = String(model == null ? "" : model).trim();
                 if (value && list.indexOf(value) < 0) { list.push(value); }
             });
-            if (current && list.indexOf(current) < 0) { list.unshift(current); }
-            if (!current && list.length > 0) { current = list[0]; }
-            if (list.length === 0) {
-                sel.html('<option value="">（未设置，使用默认模型）</option>');
-            } else {
-                sel.html(list.map(function (model) {
-                    return '<option value="' + metaTubeSmartEsc(model) + '">' + metaTubeSmartEsc(model) + '</option>';
-                }).join(""));
+            if (selected != null) {
+                input.val(current || "");
             }
-            sel.val(current || "");
-            sel.trigger("change");
+            var picker = $('#openAiModelPicker', page);
+            if (!picker.length) {
+                input.trigger("change");
+                return;
+            }
+            if (list.length === 0) {
+                picker.empty().prop("hidden", true);
+            } else {
+                picker.html(list.map(function (model) {
+                    var escaped = metaTubeSmartEsc(model);
+                    return '<button type="button" class="metaTubeAiModelOption" role="option" data-model="' +
+                        escaped + '" title="' + escaped + '">' + escaped + '</button>';
+                }).join(""));
+                metaTubeOpenAiMarkSelectedModel(page);
+            }
+            input.trigger("change");
         }
+
+        $(document).on("click", ".metaTubeAiModelOption", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            var model = String($(this).attr("data-model") || "");
+            if (!page) { return; }
+            $('#txtOpenAiModel', page).val(model).trigger("input").trigger("change");
+            metaTubeOpenAiClosePicker(page);
+        });
+
+        $(document).on("focus", "#txtOpenAiModel", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            if (page) { metaTubeOpenAiOpenPicker(page); }
+        });
+
+        $(document).on("input", "#txtOpenAiModel", function () {
+            var page = $(this).closest('.MetaTubeConfigurationPage')[0];
+            if (page) { metaTubeOpenAiMarkSelectedModel(page); }
+        });
+
+        $(document).on("click", function (event) {
+            var target = $(event.target);
+            if (target.closest(".metaTubeAiModelWrap").length) { return; }
+            $(".metaTubeAiModelPicker").prop("hidden", true);
+        });
+
+        $(document).on("keydown", function (event) {
+            if (event.key === "Escape") {
+                $(".metaTubeAiModelPicker").prop("hidden", true);
+            }
+        });
 
         function metaTubeOpenAiFormValues(page) {
             return {
@@ -2118,11 +2178,12 @@ define([], function () {
                 if (!models.length) { throw new Error("接口未返回可用模型"); }
                 var current = String($('#txtOpenAiModel', page).val() || "").trim();
                 metaTubeOpenAiPopulateModels(page, models, current);
-                metaTubeOpenAiSetModelsStatus(page, "已获取 " + models.length + " 个模型", "ok");
-                metaTubeUiToast("已获取 " + models.length + " 个模型");
+                metaTubeOpenAiOpenPicker(page);
+                metaTubeOpenAiSetModelsStatus(page, "已获取 " + models.length + " 个模型，请在列表中选择或手动输入", "ok");
             }).catch(function (error) {
                 var message = error && error.message ? error.message : String(error);
                 metaTubeOpenAiSetModelsStatus(page, "获取失败：" + message, "error");
+                metaTubeOpenAiClosePicker(page);
                 metaTubeUiToast("获取模型失败：" + message);
             }).then(function () {
                 btn.prop("disabled", false).removeClass("isLoading");
@@ -5363,10 +5424,9 @@ define([], function () {
             MetaTubeGenreAutoSyncChain = metaTubeActorApi("library/genres/sync", { method: "POST", body: {} })
                 .then(function (res) {
                     if (res && res.error) {
-                        metaTubeUiToast("设置已保存，但流派自动同步失败：" + res.error);
+                        console.warn("MetaTube genre auto sync failed:", res.error);
                         return;
                     }
-                    metaTubeUiToast("流派已自动同步到媒体库（更新 " + Number(res && res.updated || 0) + " 部）");
                     try {
                         if (page && $.contains(document.documentElement, page)) {
                             loadGenreSection(page);
@@ -5374,12 +5434,11 @@ define([], function () {
                     } catch (e) { }
                 })
                 .catch(function (err) {
-                    metaTubeUiToast("设置已保存，但流派自动同步失败：" + (err && err.message ? err.message : String(err)));
+                    console.warn("MetaTube genre auto sync failed:", err && err.message ? err.message : err);
                 })
                 .then(function () {
                     MetaTubeGenreAutoSyncChain = null;
                 });
-            metaTubeUiToast("已保存设置，正在自动同步流派到媒体库…");
             return MetaTubeGenreAutoSyncChain;
         }
 
@@ -5530,9 +5589,15 @@ define([], function () {
                         localStorage.setItem("metatube.config.updated", String(Date.now()));
                     } catch (e) {
                     }
-                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
+                        Dashboard.hideLoadingMsg();
+                    }
                     var pageForSync = form.closest ? form.closest('.MetaTubeConfigurationPage')[0] : null;
                     metaTubeQueueGenreAutoSync(pageForSync);
+                }).catch(function () {
+                    if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
+                        Dashboard.hideLoadingMsg();
+                    }
                 });
             });
             // Disable default form submission
