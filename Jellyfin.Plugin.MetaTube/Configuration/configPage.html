@@ -2775,6 +2775,12 @@
         .MetaTubeConfigurationPage .metaTubeTabPanel .metaTubeSecretInputWrap .metaTubeSecretToggle {
             border-radius: 8px;
         }
+        .MetaTubeConfigurationPage .metaTubeTabPanel > .verticalSection > h2 .metaTubeGenreCount {
+            font-size: 0.82em;
+            font-weight: 400;
+            margin-left: 0.25em;
+            opacity: 0.62;
+        }
     </style>
     <div data-role="content">
         <div class="content-primary">
@@ -3086,12 +3092,11 @@
                 </div>
                 <div class="metaTubeTabPanel" data-tab="tag">
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">流派</h2>
+                    <h2 class="sectionTitle">选择来源</h2>
                     <div class="inputContainer">
                         <details class="metaTubeProviderFilter" id="genreMergeProviders">
                             <summary>
                                 <span class="metaTubeProviderFilterSummaryText">
-                                    <span class="inputLabel inputLabelUnfocused">选择额外来源：</span>
                                     <span id="genreMergeProviderSummary">未选择来源</span>
                                 </span>
                                 <span class="metaTubeProviderFilterCount" id="genreMergeProviderCount">已选择 0 / 5 个</span>
@@ -3100,7 +3105,10 @@
                             <div class="metaTubeProviderFilterOptions" id="genreMergeProviderOptions" role="group" aria-label="流派合并来源"></div>
                         </details>
                     </div>
+                </div>
 
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">内置的流派标签</h2>
                     <div class="metaTubeGenreToolbar">
                         <div class="metaTubeGenreToolbarLeft">
                             <input id="txtGenreSearch" is="emby-input" type="text" placeholder="查找"/>
@@ -3126,18 +3134,28 @@
                     </div>
 
                     <div id="genreList"></div>
+                </div>
 
-                    <h3 class="sectionTitle">自定义流派</h3>
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">自定义流派</h2>
                     <div class="fieldDescription" style="margin-bottom:.5em">自定义流派来自下方「未收录流派」里的「合并 → 自定义」，或在「合并」目标里输入新词。合并、忽略与自定义流派设置会在点击页面底部「保存」后自动同步写入影片流派（保留「中文字幕」标记，无需重新刮削），刷新媒体库即可看到。</div>
                     <div id="genreCustomList"></div>
-
                 </div>
 
                 <div class="verticalSection">
                     <h2 class="sectionTitle">未收录流派</h2>
                     <div class="fieldDescription">来源给出、但词表和用户决定都没有收录的原文。</div>
                     <div id="genreUnmappedList"></div>
-                    <div id="genreDecisionsList"></div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">已合并<span class="metaTubeGenreCount" id="genreMergedCount"></span></h2>
+                    <div id="genreMergedList"></div>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">已抛弃<span class="metaTubeGenreCount" id="genreDiscardedCount"></span></h2>
+                    <div id="genreDiscardedList"></div>
                 </div>
 
                 <div class="verticalSection" style="display: none;">
@@ -8534,9 +8552,9 @@
             function escapeAttr(value) {
                 return metaTubeGenreEscape(value).replace(/"/g, "&quot;");
             }
-            function decisionSectionHtml(kind, title, items, searchValue, placeholder) {
+            function decisionSectionHtml(kind, items, searchValue, placeholder) {
                 if (!items.length) {
-                    return "";
+                    return '<div class="fieldDescription">' + (kind === "merged" ? "暂无已合并记录" : "暂无已抛弃记录") + '</div>';
                 }
                 var rows = items.map(function (item) {
                     var target = kind === "merged" ? item.tag : "抛弃";
@@ -8550,8 +8568,6 @@
                         '</div>';
                 });
                 return '<div class="metaTubeGenreDecisionGroup" data-decision-kind="' + kind + '">' +
-                    '<div class="metaTubeGenreGroupTitle">' + metaTubeGenreEscape(title) +
-                    ' <span class="metaTubeGenreCount">(' + items.length + ')</span></div>' +
                     '<input class="metaTubeGenreDecisionSearch emby-input" is="emby-input" type="text" placeholder="' +
                     escapeAttr(placeholder) + '" value="' + escapeAttr(searchValue || "") + '" />' +
                     '<div class="metaTubeGenreDecisionList">' + rows.join("") + '</div>' +
@@ -8568,11 +8584,15 @@
                     discardedDecisions.push(item);
                 }
             });
-            $('#genreDecisionsList', page).html(
-                decisionSectionHtml("merged", "已合并", mergedDecisions, MetaTubeGenreMergeSearch, "搜索原流派或目标标签") +
-                decisionSectionHtml("discarded", "已抛弃", discardedDecisions, MetaTubeGenreDiscardSearch, "搜索已抛弃的流派")
+            $('#genreMergedCount', page).text(' (' + mergedDecisions.length + ')');
+            $('#genreDiscardedCount', page).text(' (' + discardedDecisions.length + ')');
+            $('#genreMergedList', page).html(
+                decisionSectionHtml("merged", mergedDecisions, MetaTubeGenreMergeSearch, "搜索原流派或目标标签")
             );
-            $('#genreDecisionsList .metaTubeGenreDecisionGroup', page).each(function () {
+            $('#genreDiscardedList', page).html(
+                decisionSectionHtml("discarded", discardedDecisions, MetaTubeGenreDiscardSearch, "搜索已抛弃的流派")
+            );
+            $('#genreMergedList .metaTubeGenreDecisionGroup, #genreDiscardedList .metaTubeGenreDecisionGroup', page).each(function () {
                 applyGenreDecisionSearch(this);
             });
         }
@@ -8627,7 +8647,10 @@
                 $('#genreList', page).html('<div class="fieldDescription">无法加载流派词表：' +
                     metaTubeGenreEscape(error.message || String(error)) + '</div>');
                 $('#genreUnmappedList', page).html("");
-                $('#genreDecisionsList', page).html("");
+                $('#genreMergedList', page).html("");
+                $('#genreDiscardedList', page).html("");
+                $('#genreMergedCount', page).text("");
+                $('#genreDiscardedCount', page).text("");
                 $('#genreCustomList', page).html("");
             });
         }

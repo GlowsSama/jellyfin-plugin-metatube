@@ -5159,9 +5159,9 @@ define([], function () {
             function escapeAttr(value) {
                 return metaTubeGenreEscape(value).replace(/"/g, "&quot;");
             }
-            function decisionSectionHtml(kind, title, items, searchValue, placeholder) {
+            function decisionSectionHtml(kind, items, searchValue, placeholder) {
                 if (!items.length) {
-                    return "";
+                    return '<div class="fieldDescription">' + (kind === "merged" ? "暂无已合并记录" : "暂无已抛弃记录") + '</div>';
                 }
                 var rows = items.map(function (item) {
                     var target = kind === "merged" ? item.tag : "抛弃";
@@ -5175,8 +5175,6 @@ define([], function () {
                         '</div>';
                 });
                 return '<div class="metaTubeGenreDecisionGroup" data-decision-kind="' + kind + '">' +
-                    '<div class="metaTubeGenreGroupTitle">' + metaTubeGenreEscape(title) +
-                    ' <span class="metaTubeGenreCount">(' + items.length + ')</span></div>' +
                     '<input class="metaTubeGenreDecisionSearch emby-input" is="emby-input" type="text" placeholder="' +
                     escapeAttr(placeholder) + '" value="' + escapeAttr(searchValue || "") + '" />' +
                     '<div class="metaTubeGenreDecisionList">' + rows.join("") + '</div>' +
@@ -5193,11 +5191,15 @@ define([], function () {
                     discardedDecisions.push(item);
                 }
             });
-            $('#genreDecisionsList', page).html(
-                decisionSectionHtml("merged", "已合并", mergedDecisions, MetaTubeGenreMergeSearch, "搜索原流派或目标标签") +
-                decisionSectionHtml("discarded", "已抛弃", discardedDecisions, MetaTubeGenreDiscardSearch, "搜索已抛弃的流派")
+            $('#genreMergedCount', page).text(' (' + mergedDecisions.length + ')');
+            $('#genreDiscardedCount', page).text(' (' + discardedDecisions.length + ')');
+            $('#genreMergedList', page).html(
+                decisionSectionHtml("merged", mergedDecisions, MetaTubeGenreMergeSearch, "搜索原流派或目标标签")
             );
-            $('#genreDecisionsList .metaTubeGenreDecisionGroup', page).each(function () {
+            $('#genreDiscardedList', page).html(
+                decisionSectionHtml("discarded", discardedDecisions, MetaTubeGenreDiscardSearch, "搜索已抛弃的流派")
+            );
+            $('#genreMergedList .metaTubeGenreDecisionGroup, #genreDiscardedList .metaTubeGenreDecisionGroup', page).each(function () {
                 applyGenreDecisionSearch(this);
             });
         }
@@ -5252,7 +5254,10 @@ define([], function () {
                 $('#genreList', page).html('<div class="fieldDescription">无法加载流派词表：' +
                     metaTubeGenreEscape(error.message || String(error)) + '</div>');
                 $('#genreUnmappedList', page).html("");
-                $('#genreDecisionsList', page).html("");
+                $('#genreMergedList', page).html("");
+                $('#genreDiscardedList', page).html("");
+                $('#genreMergedCount', page).text("");
+                $('#genreDiscardedCount', page).text("");
                 $('#genreCustomList', page).html("");
             });
         }
