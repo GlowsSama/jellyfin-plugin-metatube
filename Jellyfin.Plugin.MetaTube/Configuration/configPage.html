@@ -2824,11 +2824,6 @@
                     </div>
                     -->
 
-                </div>
-
-
-                <div class="verticalSection">
-                    <h2>AVDB 写真</h2>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="txtAvdbApiBaseUrl">AVDB 服务地址：</label>
                         <input id="txtAvdbApiBaseUrl" is="emby-input" name="txtAvdbApiBaseUrl" type="text"/>
@@ -2839,6 +2834,7 @@
                         <input id="txtAvdbApiKey" is="emby-input" name="txtAvdbApiKey" type="password" autocomplete="off"/>
                         <div class="fieldDescription">访问 AVDB 演员写真索引的 API Key；可在 AVDB / Magic Tools 配置中获取。</div>
                     </div>
+
                 </div>
                 <div class="verticalSection">
                     <h2>AI 服务</h2>
@@ -2949,10 +2945,7 @@
                         <label class="inputLabel inputLabelUnfocused" for="txtDefaultImageQuality">默认图片质量：</label>
                         <input id="txtDefaultImageQuality" is="emby-input" max="100" min="0" name="txtDefaultImageQuality" placeholder="0-100" step="1" title="范围 0-100，默认 90" type="number"/>
                     </div>
-                </div>
 
-                <div class="verticalSection">
-                    <h2 class="sectionTitle">角标</h2>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="chkEnableBadges" is="emby-checkbox" name="chkEnableBadges" type="checkbox"/>
@@ -3138,7 +3131,10 @@
                     <div class="fieldDescription" style="margin-bottom:.5em">自定义流派来自下方「未收录流派」里的「合并 → 自定义」，或在「合并」目标里输入新词。合并、忽略与自定义流派设置会在点击页面底部「保存」后自动同步写入影片流派（保留「中文字幕」标记，无需重新刮削），刷新媒体库即可看到。</div>
                     <div id="genreCustomList"></div>
 
-                    <h3 class="sectionTitle">未收录流派</h3>
+                </div>
+
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">未收录流派</h2>
                     <div class="fieldDescription">来源给出、但词表和用户决定都没有收录的原文。</div>
                     <div id="genreUnmappedList"></div>
                     <div id="genreDecisionsList"></div>
