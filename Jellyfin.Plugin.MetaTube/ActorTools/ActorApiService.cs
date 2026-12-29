@@ -2566,6 +2566,13 @@ public class ActorApiService : IService, IRequiresRequest
                 var wantsMovie = HasPositiveTerm(text, SmartMoviePattern);
                 var wantsSeries = HasPositiveTerm(text, SmartSeriesPattern);
                 var wantsEpisode = HasPositiveTerm(text, SmartEpisodePattern);
+                var bothMovieSeriesNegated = HasNegatedTerm(text, SmartMoviePattern) && HasNegatedTerm(text, SmartSeriesPattern);
+                if (bothMovieSeriesNegated)
+                {
+                    // 用户同时明确排除电影与剧集时，不再把句尾的「影片/视频」当作正向媒体类型。
+                    wantsMovie = false;
+                    wantsSeries = false;
+                }
                 if (!wantsMovie && !wantsSeries && !wantsEpisode)
                 {
                     if (HasNegatedTerm(text, SmartSeriesPattern) && !HasNegatedTerm(text, SmartMoviePattern))
@@ -2613,8 +2620,7 @@ public class ActorApiService : IService, IRequiresRequest
                 {
                     rules = EnsureMediaType(rules, "Series");
                 }
-                else if (!wantsMovie && !wantsSeries && !wantsEpisode &&
-                         HasNegatedTerm(text, SmartMoviePattern) && HasNegatedTerm(text, SmartSeriesPattern))
+                else if (!wantsMovie && !wantsSeries && !wantsEpisode && bothMovieSeriesNegated)
                 {
                     rules = StripSmartRuleField(rules, "mediaType") as Dictionary<string, object>;
                     if (rules == null)
@@ -3688,28 +3694,35 @@ public class ActorApiService : IService, IRequiresRequest
     {
         '我', '你', '他', '她', '它', '的', '了', '是', '在', '有', '和', '或', '者', '一', '部', '个',
         '想', '要', '写', '看', '收', '藏', '夹', '题', '材', '影', '片', '视', '频', '系', '列', '最',
-        '多', '少', '按', '照', '排', '序', '评', '分', '高', '低', '年', '以', '后', '前', '里', '中',
+        '多', '少', '按', '照', '排', '序', '评', '分', '高', '低', '年', '以', '后', '前', '里',
         '那', '这', '些', '么', '吗', '吧', '呢', '把', '被', '给', '让', '用', '全', '都', '只', '不',
-        '没', '无', '与', '及', '等', '可', '能', '会', '就', '也', '还', '很', '太', '更', '再', '又',
+        '没', '与', '及', '等', '可', '能', '会', '就', '也', '还', '很', '太', '更', '再', '又',
         '每', '各', '某', '该', '本', '此', '其', '之', '为', '于', '而', '则', '但', '若', '如', '果',
         '生', '成', '电', '剧', '集', '连', '续', '帮', '请', '做', '弄', '搞', '找', '立', '建', '制', '作'
     };
 
     private static List<KeyValuePair<string, int>> FindLocalRelatedTerms(SmartLibrarySnapshot snapshot, string queryText)
     {
-        var queryChars = new HashSet<char>();
-        foreach (var ch in queryText ?? string.Empty)
+        var queryBigrams = new HashSet<string>(StringComparer.Ordinal);
+        var queryValue = queryText ?? string.Empty;
+        for (var i = 0; i + 1 < queryValue.Length; i++)
         {
-            if (IsCjkChar(ch) && !RelatedTermStopChars.Contains(ch))
+            var a = queryValue[i];
+            var b = queryValue[i + 1];
+            if (!IsCjkChar(a) || !IsCjkChar(b))
             {
-                var normalized = NormalizeCjkChar(ch);
-                if (IsCjkChar(normalized) && !RelatedTermStopChars.Contains(normalized))
-                {
-                    queryChars.Add(normalized);
-                }
+                continue;
             }
+            var na = NormalizeCjkChar(a);
+            var nb = NormalizeCjkChar(b);
+            if (!IsCjkChar(na) || !IsCjkChar(nb) ||
+                RelatedTermStopChars.Contains(na) || RelatedTermStopChars.Contains(nb))
+            {
+                continue;
+            }
+            queryBigrams.Add(new string(new[] { na, nb }));
         }
-        if (queryChars.Count == 0 || snapshot?.TextCorpus == null || snapshot.TextCorpus.Count == 0)
+        if (queryBigrams.Count == 0 || snapshot?.TextCorpus == null || snapshot.TextCorpus.Count == 0)
         {
             return new List<KeyValuePair<string, int>>();
         }
@@ -3720,17 +3733,27 @@ public class ActorApiService : IService, IRequiresRequest
             {
                 continue;
             }
+            var normalizedChars = new char[text.Length];
             for (var i = 0; i < text.Length; i++)
             {
-                var ch = text[i];
-                if (!IsCjkChar(ch) || !queryChars.Contains(NormalizeCjkChar(ch)))
+                normalizedChars[i] = NormalizeCjkChar(text[i]);
+            }
+            var normalizedText = new string(normalizedChars);
+            for (var i = 0; i + 1 < normalizedText.Length; i++)
+            {
+                var a = normalizedText[i];
+                var b = normalizedText[i + 1];
+                if (!IsCjkChar(a) || !IsCjkChar(b))
                 {
                     continue;
                 }
-                AddTermWindow(text, i - 1, 2, counts);
-                AddTermWindow(text, i, 2, counts);
-                AddTermWindow(text, i - 1, 3, counts);
-                AddTermWindow(text, i, 3, counts);
+                if (!queryBigrams.Contains(new string(new[] { a, b })))
+                {
+                    continue;
+                }
+                AddTermWindow(normalizedText, i, 2, counts);
+                AddTermWindow(normalizedText, i, 3, counts);
+                AddTermWindow(normalizedText, i - 1, 3, counts);
             }
         }
         return counts

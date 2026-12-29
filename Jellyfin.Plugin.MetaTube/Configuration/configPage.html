@@ -311,7 +311,8 @@
             color: rgba(0, 0, 0, 0.87);
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
         }
-        html.theme-dark .MetaTubeConfigurationPage .metaTubeAiModelPicker {
+        html.theme-dark .MetaTubeConfigurationPage .metaTubeAiModelPicker,
+        .MetaTubeConfigurationPage[data-mt-theme="dark"] .metaTubeAiModelPicker {
             border-color: rgba(255, 255, 255, 0.16);
             background: #202124;
             color: rgba(255, 255, 255, 0.87);
@@ -341,7 +342,9 @@
             background: rgba(0, 0, 0, 0.08);
         }
         html.theme-dark .MetaTubeConfigurationPage .metaTubeAiModelOption:hover,
-        html.theme-dark .MetaTubeConfigurationPage .metaTubeAiModelOption.isSelected {
+        html.theme-dark .MetaTubeConfigurationPage .metaTubeAiModelOption.isSelected,
+        .MetaTubeConfigurationPage[data-mt-theme="dark"] .metaTubeAiModelOption:hover,
+        .MetaTubeConfigurationPage[data-mt-theme="dark"] .metaTubeAiModelOption.isSelected {
             background: rgba(255, 255, 255, 0.12);
         }
         .MetaTubeConfigurationPage .metaTubeSecretToggle {
@@ -2318,7 +2321,7 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="txtOpenAiModel">模型：</label>
                             <div class="metaTubeSecretInputWrap metaTubeAiModelWrap">
-                                <input id="txtOpenAiModel" is="emby-input" name="txtOpenAiModel" type="text" autocomplete="off" placeholder="例如 deepseek-flash（可手动输入）"/>
+                                <input id="txtOpenAiModel" is="emby-input" name="txtOpenAiModel" type="text" maxlength="128" autocomplete="off" placeholder="例如 deepseek-flash（可手动输入）"/>
                                 <button type="button" id="btnOpenAiFetchModels" class="metaTubeSecretToggle" aria-label="获取模型列表">获取模型</button>
                                 <div id="openAiModelPicker" class="metaTubeAiModelPicker" role="listbox" hidden></div>
                             </div>
@@ -4934,7 +4937,10 @@
 
         $(document).on("input", "#txtOpenAiModel", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            if (page) { metaTubeOpenAiMarkSelectedModel(page); }
+            if (page) {
+                metaTubeOpenAiMarkSelectedModel(page);
+                metaTubeOpenAiClosePicker(page);
+            }
         });
 
         $(document).on("click", function (event) {
@@ -8422,7 +8428,8 @@
                     }
                     var pageForSync = form.closest ? form.closest('.MetaTubeConfigurationPage')[0] : null;
                     metaTubeQueueGenreAutoSync(pageForSync);
-                }).catch(function () {
+                }).catch(function (err) {
+                    console.warn("MetaTube save config failed:", err);
                     if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
                         Dashboard.hideLoadingMsg();
                     }

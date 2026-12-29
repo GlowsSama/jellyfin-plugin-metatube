@@ -2106,7 +2106,10 @@ define([], function () {
 
         $(document).on("input", "#txtOpenAiModel", function () {
             var page = $(this).closest('.MetaTubeConfigurationPage')[0];
-            if (page) { metaTubeOpenAiMarkSelectedModel(page); }
+            if (page) {
+                metaTubeOpenAiMarkSelectedModel(page);
+                metaTubeOpenAiClosePicker(page);
+            }
         });
 
         $(document).on("click", function (event) {
@@ -5594,7 +5597,8 @@ define([], function () {
                     }
                     var pageForSync = form.closest ? form.closest('.MetaTubeConfigurationPage')[0] : null;
                     metaTubeQueueGenreAutoSync(pageForSync);
-                }).catch(function () {
+                }).catch(function (err) {
+                    console.warn("MetaTube save config failed:", err);
                     if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
                         Dashboard.hideLoadingMsg();
                     }
