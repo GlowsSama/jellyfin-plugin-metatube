@@ -2267,6 +2267,11 @@ public class ActorApiService : IService, IRequiresRequest
             return false;
         }
         var trimmed = url.Trim();
+        if (trimmed.IndexOf('\\') >= 0 ||
+            trimmed.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return false;
+        }
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
             !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
             !string.IsNullOrEmpty(uri.UserInfo) ||
