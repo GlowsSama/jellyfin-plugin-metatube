@@ -1124,15 +1124,19 @@ define([], function () {
         function metaTubeSmartRenderGroup(group, path) {
             var html = '<div class="metaTubeSmartRuleGroup" data-match="' + metaTubeSmartEsc(group.match) + '">';
             html += '<div class="metaTubeSmartGroupHeader">' +
-                '<span>满足以下</span>' +
+                '<div class="metaTubeSmartGroupMatchWrap">' +
+                '<span class="metaTubeSmartGroupLabel">满足</span>' +
                 '<select class="metaTubeSmartInput metaTubeSmartGroupMatch" data-path="' + metaTubeSmartEsc(path) + '">' +
                 '<option value="all"' + (group.match !== "any" ? ' selected' : '') + '>全部</option>' +
                 '<option value="any"' + (group.match === "any" ? ' selected' : '') + '>任一</option>' +
                 '</select>' +
-                '<span>条件</span>' +
+                '<span class="metaTubeSmartGroupLabel">条件</span>' +
+                '</div>' +
+                '<div class="metaTubeSmartGroupActions">' +
                 '<button type="button" class="metaTubeSmartAction metaTubeSmartAddRule" data-path="' + metaTubeSmartEsc(path) + '">＋ 条件</button>' +
                 '<button type="button" class="metaTubeSmartAction metaTubeSmartAddGroup" data-path="' + metaTubeSmartEsc(path) + '">＋ 分组</button>' +
                 (path ? '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartRemoveNode" data-path="' + metaTubeSmartEsc(path) + '">删除分组</button>' : '') +
+                '</div>' +
                 '</div>';
             var children = group.children || [];
             for (var i = 0; i < children.length; i++) {
@@ -1166,16 +1170,16 @@ define([], function () {
             var opOptions = ops.map(function (item) {
                 return '<option value="' + metaTubeSmartEsc(item[0]) + '"' + (item[0] === op ? ' selected' : '') + '>' + metaTubeSmartEsc(item[1]) + '</option>';
             }).join("");
-            var html = '<div class="metaTubeSmartEditorRow metaTubeSmartRuleRow">' +
+            var html = '<div class="metaTubeSmartRuleRow">' +
                 '<select class="metaTubeSmartInput metaTubeSmartField" data-path="' + metaTubeSmartEsc(path) + '">' + fieldOptions + '</select>' +
                 '<select class="metaTubeSmartInput metaTubeSmartOp" data-path="' + metaTubeSmartEsc(path) + '">' + opOptions + '</select>';
             if (!valueless) {
                 html += '<input type="text" class="metaTubeSmartInput metaTubeSmartValue" data-path="' + metaTubeSmartEsc(path) + '" value="' + metaTubeSmartEsc(node.value || "") + '" placeholder="' + metaTubeSmartEsc(placeholder) + '"/>';
             }
             if (op === "between") {
-                html += '<span>~</span><input type="text" class="metaTubeSmartInput metaTubeSmartValue2" data-path="' + metaTubeSmartEsc(path) + '" value="' + metaTubeSmartEsc(node.value2 || "") + '" placeholder="' + metaTubeSmartEsc(placeholder) + '"/>';
+                html += '<span class="metaTubeSmartBetweenSep">~</span><input type="text" class="metaTubeSmartInput metaTubeSmartValue2" data-path="' + metaTubeSmartEsc(path) + '" value="' + metaTubeSmartEsc(node.value2 || "") + '" placeholder="' + metaTubeSmartEsc(placeholder) + '"/>';
             }
-            html += '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartRemoveNode" data-path="' + metaTubeSmartEsc(path) + '">删除</button>' +
+            html += '<button type="button" class="metaTubeSmartRuleRemove metaTubeSmartRemoveNode" data-path="' + metaTubeSmartEsc(path) + '" title="删除条件" aria-label="删除条件">×</button>' +
                 '</div>';
             return html;
         }
@@ -1193,45 +1197,87 @@ define([], function () {
             var shuffleOptions = MetaTubeSmartShuffles.map(function (item) {
                 return '<option value="' + metaTubeSmartEsc(item[0]) + '"' + (item[0] === (draft.shufflePeriod || "none") ? ' selected' : '') + '>' + metaTubeSmartEsc(item[1]) + '</option>';
             }).join("");
+            var syncModeOptions = MetaTubeSmartSyncModes.map(function (m) {
+                return '<option value="' + metaTubeSmartEsc(m[0]) + '"' + (m[0] === (draft.syncMode || "realtime") ? ' selected' : '') + '>' + metaTubeSmartEsc(m[1]) + '</option>';
+            }).join("");
             var html = '<div class="metaTubeSmartEditor">' +
+                '<div class="metaTubeSmartEditorHead">' +
+                '<div>' +
                 '<div class="metaTubeSmartEditorTitle">' + (draft.existing ? '编辑智能收藏' : '新建智能收藏') + '</div>' +
-                '<div class="metaTubeSmartAiBox">' +
-                '<div class="metaTubeSmartAiHeader"><span class="metaTubeSmartAiTitle">AI 自然语言生成</span></div>' +
+                '<div class="metaTubeSmartEditorSubtitle">用自然语言或手动条件定义合集，保存后自动同步到 Emby。</div>' +
+                '</div>' +
+                '</div>' +
+                '<div class="metaTubeSmartSection metaTubeSmartAiBox">' +
+                '<div class="metaTubeSmartAiHeader">' +
+                '<div class="metaTubeSmartAiTitleRow">' +
+                '<span class="metaTubeSmartAiBadge">AI</span>' +
+                '<div class="metaTubeSmartAiTitleText">' +
+                '<div class="metaTubeSmartAiTitle">AI 自然语言生成</div>' +
+                '<div class="metaTubeSmartAiHint">描述筛选、排序和数量，AI 会自动填入下方规则，生成后可继续手动调整。</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>' +
                 '<div class="metaTubeSmartAiRow">' +
-                '<textarea class="metaTubeSmartInput metaTubeSmartAiInput" rows="2" maxlength="1000" placeholder="用一句话描述筛选、排序和数量，AI 会自动填入下方规则，生成后可继续手动调整。例如：2020 年以后、评分高于 7.5 的电影，按评分从高到低，最多 20 部；也可以说：把评分条件改成 8 分以上">' +
+                '<textarea class="metaTubeSmartInput metaTubeSmartAiInput" rows="3" maxlength="1000" placeholder="例如：2020 年以后、评分高于 7.5 的电影，按评分从高到低，最多 20 部；也可以说：把评分条件改成 8 分以上">' +
                 metaTubeSmartEsc(draft.aiText || "") + '</textarea>' +
+                '</div>' +
+                '<div class="metaTubeSmartAiFooter">' +
+                '<div class="metaTubeSmartAiMeta">' + (draft.aiStatus ? '<span class="metaTubeSmartAiStatus">' + metaTubeSmartEsc(draft.aiStatus) + '</span>' : '生成后仍可在下方继续手动调整') + '</div>' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartAiGenerate" title="用自然语言生成智能收藏规则">' +
                 '<span class="metaTubeSmartAiLabel">AI生成规则</span>' + metaTubeAiSparkleSvg('metaTubeSmartAiIcon') +
-                '</button></div>' +
-                (draft.aiStatus ? '<div class="fieldDescription metaTubeSmartAiStatus">' + metaTubeSmartEsc(draft.aiStatus) + '</div>' : '') +
+                '</button>' +
                 '</div>' +
-                '<div class="metaTubeSmartEditorRow">' +
-                '<label>名称</label>' +
+                '</div>' +
+                '<div class="metaTubeSmartSection">' +
+                '<div class="metaTubeSmartSectionTitle">基本信息</div>' +
+                '<div class="metaTubeSmartFieldGroup">' +
+                '<label class="metaTubeSmartFieldLabel">名称</label>' +
                 '<input type="text" class="metaTubeSmartInput metaTubeSmartNameInput" value="' + metaTubeSmartEsc(draft.name || "") + '" placeholder="合集名称"/>' +
                 '</div>' +
-                '<div class="metaTubeSmartEditorRow"><label>规则</label><span class="fieldDescription">支持嵌套分组；分组内「全部/任一」决定子条件的关系。</span></div>' +
-                metaTubeSmartRenderGroup(draft.rules, "") +
-                '<div class="metaTubeSmartEditorRow">' +
-                '<label>排序</label>' +
-                '<select class="metaTubeSmartInput metaTubeSmartOrder">' + orderOptions + '</select>' +
-                '<label>随机</label>' +
-                '<select class="metaTubeSmartInput metaTubeSmartShuffle">' + shuffleOptions + '</select>' +
-                '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartHasLimit"' + (draft.hasLimit ? ' checked' : '') + '/> 限制数量</label>' +
-                '<input type="number" min="1" class="metaTubeSmartInput metaTubeSmartMaxItems" style="width:6em" value="' + metaTubeSmartEsc(draft.maxItems || "") + '"' + (draft.hasLimit ? '' : ' disabled') + '/>' +
                 '</div>' +
-                '<div class="metaTubeSmartEditorRow">' +
-                '<label>同步周期</label>' +
-                '<select class="metaTubeSmartInput metaTubeDraftSyncMode">' + MetaTubeSmartSyncModes.map(function (m) {
-                    return '<option value="' + m[0] + '"' + (m[0] === (draft.syncMode || "realtime") ? ' selected' : '') + '>' + m[1] + '</option>';
-                }).join("") + '</select>' +
+                '<div class="metaTubeSmartSection">' +
+                '<div class="metaTubeSmartSectionHead">' +
+                '<div>' +
+                '<div class="metaTubeSmartSectionTitle">筛选规则</div>' +
+                '<div class="metaTubeSmartSectionHint">支持嵌套分组；分组内「全部 / 任一」决定子条件的关系。</div>' +
+                '</div>' +
+                '</div>' +
+                metaTubeSmartRenderGroup(draft.rules, "") +
+                '</div>' +
+                '<div class="metaTubeSmartSection">' +
+                '<div class="metaTubeSmartSectionTitle">排序与同步</div>' +
+                '<div class="metaTubeSmartSettingsGrid">' +
+                '<div class="metaTubeSmartFieldGroup">' +
+                '<label class="metaTubeSmartFieldLabel">排序</label>' +
+                '<select class="metaTubeSmartInput metaTubeSmartOrder">' + orderOptions + '</select>' +
+                '</div>' +
+                '<div class="metaTubeSmartFieldGroup">' +
+                '<label class="metaTubeSmartFieldLabel">随机</label>' +
+                '<select class="metaTubeSmartInput metaTubeSmartShuffle">' + shuffleOptions + '</select>' +
+                '</div>' +
+                '<div class="metaTubeSmartFieldGroup metaTubeSmartEditorRow">' +
+                '<label class="metaTubeSmartFieldLabel">同步周期</label>' +
+                '<div class="metaTubeSmartInline">' +
+                '<select class="metaTubeSmartInput metaTubeDraftSyncMode">' + syncModeOptions + '</select>' +
                 metaTubeSmartDraftSyncParamHtml(draft) +
                 '</div>' +
-                '<div class="fieldDescription">「随机」开启时按所选周期重新随机排序与抽取（配合「限制数量」可实现每日随机推荐）；「已看 / 收藏 / 播放次数 / 用户评分 / 上次播放」按当前用户统计。</div>' +
+                '</div>' +
+                '<div class="metaTubeSmartFieldGroup">' +
+                '<label class="metaTubeSmartFieldLabel">数量上限</label>' +
+                '<div class="metaTubeSmartInline">' +
+                '<label class="metaTubeSmartToggle"><input type="checkbox" class="metaTubeSmartHasLimit"' + (draft.hasLimit ? ' checked' : '') + '/> 限制数量</label>' +
+                '<input type="number" min="1" class="metaTubeSmartInput metaTubeSmartMaxItems" value="' + metaTubeSmartEsc(draft.maxItems || "") + '"' + (draft.hasLimit ? '' : ' disabled') + '/>' +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+                '<div class="fieldDescription metaTubeSmartSettingsNote">「随机」开启时按所选周期重新随机排序与抽取（配合「限制数量」可实现每日随机推荐）；「已看 / 收藏 / 播放次数 / 用户评分 / 上次播放」按当前用户统计。</div>' +
+                '</div>' +
                 '<div class="metaTubeSmartEditorActions">' +
                 '<button type="button" class="metaTubeSmartAction isPrimary metaTubeSmartSave">保存规则</button>' +
                 '<button type="button" class="metaTubeSmartAction metaTubeSmartCancel">取消</button>' +
-                '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDeleteDraft" style="margin-left:auto">删除</button>' +
-                '</div></div>';
+                '<button type="button" class="metaTubeSmartAction isDanger metaTubeSmartDeleteDraft">删除</button>' +
+                '</div>' +
+                '</div>';
             wrap.html(html);
         }
 
