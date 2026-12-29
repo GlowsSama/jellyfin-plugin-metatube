@@ -2782,6 +2782,14 @@
             margin-left: 0.25em;
             opacity: 0.62;
         }
+        .MetaTubeConfigurationPage #txtLibraryProviderFilterRules {
+            box-sizing: border-box;
+            height: calc(5 * 1.5em + 1.3em + 2px);
+            line-height: 1.5;
+            min-height: 0;
+            overflow-y: auto;
+        }
+
     </style>
     <div data-role="content">
         <div class="content-primary">
@@ -2915,7 +2923,7 @@
                     -->
                     <div class="inputContainer">
                         <label class="inputLabel inputLabel-float inputLabelUnfocused" for="txtLibraryProviderFilterRules">自定义优先数据来源：</label>
-                        <textarea class="emby-input" id="txtLibraryProviderFilterRules" is="emby-input" name="txtLibraryProviderFilterRules" rows="8"></textarea>
+                        <textarea class="emby-input" id="txtLibraryProviderFilterRules" is="emby-input" name="txtLibraryProviderFilterRules" rows="5"></textarea>
                         <div class="fieldDescription">设置了自定义优先数据来源的媒体库优先使用对应来源，未命中优先来源时由默认数据来源兜底；留空或未设置时为默认来源。<br/>
 格式：媒体库名称:来源1,来源2（每行一个；使用英文冒号、英文逗号；冒号与逗号前后不要加空格；媒体库名称和来源名称本身可含空格；以 # 开头的行忽略）。<br/>
 参考如下：<br/>
