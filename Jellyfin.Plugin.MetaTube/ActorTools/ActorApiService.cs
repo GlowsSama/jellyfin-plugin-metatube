@@ -501,7 +501,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取演员列表失败: " + exception);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -611,7 +611,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取演员条目失败: " + exception);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -674,7 +674,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("查询演员映射失败: " + exception.Message);
-            return new { found = false, error = exception.Message };
+            return new { found = false, error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -795,7 +795,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("演员改名失败: " + exception);
-            return new { ok = false, message = exception.Message };
+            return new { ok = false, message = TrimForMessage(exception.Message) };
         }
     }
 
@@ -834,7 +834,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("保存演员别名失败: " + exception);
-            return new { ok = false, message = exception.Message };
+            return new { ok = false, message = TrimForMessage(exception.Message) };
         }
     }
 
@@ -1333,7 +1333,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("读取媒体库标签页异常: " + exception.Message);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -1498,7 +1498,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取流派列表失败: " + exception);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -1678,7 +1678,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取片商/标签影片失败: " + exception.Message);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -1747,7 +1747,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取标签列表失败: " + exception);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -2028,7 +2028,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取演员写真失败: " + exception);
-            return new { images = Array.Empty<string>(), source = "error", matchedName = string.Empty, error = exception.Message };
+            return new { images = Array.Empty<string>(), source = "error", matchedName = string.Empty, error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -2093,7 +2093,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("代理演员写真失败: " + exception.Message);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -2323,7 +2323,7 @@ public class ActorApiService : IService, IRequiresRequest
         }
         catch (Exception exception)
         {
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -2346,7 +2346,7 @@ public class ActorApiService : IService, IRequiresRequest
         }
         catch (Exception exception)
         {
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 
@@ -2744,7 +2744,7 @@ public class ActorApiService : IService, IRequiresRequest
         }
         catch (Exception exception)
         {
-            return new { error = "删除生成的收藏失败：" + exception.Message };
+            return new { error = "删除生成的收藏失败：" + TrimForMessage(exception.Message) };
         }
     }
 
@@ -3284,7 +3284,7 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("同步流派到媒体库失败: " + exception);
-            return new { error = exception.Message };
+            return new { error = TrimForMessage(exception.Message) };
         }
     }
 

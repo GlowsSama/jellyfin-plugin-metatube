@@ -150,9 +150,22 @@
     function applyCachedCustomAccent() {
         try {
             var raw = localStorage.getItem("metatube.enhance.customAccent");
-            if (raw) {
-                applyCustomAccent(raw);
+            if (!raw) {
+                return;
             }
+            var cached = null;
+            try {
+                cached = JSON.parse(raw);
+            } catch (e) {
+                localStorage.removeItem("metatube.enhance.customAccent");
+                return;
+            }
+            var userId = getUserId();
+            if (!cached || typeof cached !== "object" || !userId ||
+                String(cached.userId || "") !== String(userId)) {
+                return;
+            }
+            applyCustomAccent(cached.color || "");
         } catch (e) {
         }
     }
@@ -280,7 +293,10 @@
 
         applyCustomAccent(config.CustomAccentColor || "");
         try {
-            localStorage.setItem("metatube.enhance.customAccent", config.CustomAccentColor || "");
+            localStorage.setItem("metatube.enhance.customAccent", JSON.stringify({
+                userId: getUserId(),
+                color: config.CustomAccentColor || ""
+            }));
         } catch (e) {
         }
 
@@ -371,6 +387,7 @@
     }
 
     whenApiReady(function (token) {
+        applyCachedCustomAccent();
         fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
             cache: "no-store",
             headers: {
@@ -393,6 +410,11 @@
                         cachedLink.parentNode.removeChild(cachedLink);
                     }
                     localStorage.removeItem("metatube.enhance.detailBeautify");
+                    var cachedAccentStyle = document.getElementById("mt-custom-accent");
+                    if (cachedAccentStyle && cachedAccentStyle.parentNode) {
+                        cachedAccentStyle.parentNode.removeChild(cachedAccentStyle);
+                    }
+                    localStorage.removeItem("metatube.enhance.customAccent");
                 } catch (e) {
                 }
             });

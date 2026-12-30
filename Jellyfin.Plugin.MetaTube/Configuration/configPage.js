@@ -5761,6 +5761,7 @@ define([], function () {
                     if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
                         Dashboard.hideLoadingMsg();
                     }
+                    metaTubeShowToastNow("配置已保存");
                     var pageForSync = form.closest ? form.closest('.MetaTubeConfigurationPage')[0] : null;
                     metaTubeQueueGenreAutoSync(pageForSync);
                 }).catch(function (err) {
@@ -5768,6 +5769,7 @@ define([], function () {
                     if (window.Dashboard && typeof Dashboard.hideLoadingMsg === "function") {
                         Dashboard.hideLoadingMsg();
                     }
+                    metaTubeShowToastNow("保存失败，请稍后重试");
                 });
             });
             // Disable default form submission
