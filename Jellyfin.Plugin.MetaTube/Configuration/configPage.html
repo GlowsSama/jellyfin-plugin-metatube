@@ -2851,15 +2851,34 @@
             opacity: 0.85;
         }
         .MetaTubeConfigurationPage .metaTubeAccentColorInput {
+            -webkit-appearance: none;
+            appearance: none;
             background: transparent;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            border-radius: 10px;
+            border: 2px solid rgba(128, 128, 128, 0.35);
+            border-radius: 999px;
             cursor: pointer;
             height: 38px;
             padding: 3px;
-            width: 46px;
+            transition: border-color 0.15s ease, transform 0.15s ease;
+            width: 38px;
+        }
+        .MetaTubeConfigurationPage .metaTubeAccentColorInput:hover {
+            border-color: rgba(128, 128, 128, 0.7);
+            transform: scale(1.05);
+        }
+        .MetaTubeConfigurationPage .metaTubeAccentColorInput::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        .MetaTubeConfigurationPage .metaTubeAccentColorInput::-webkit-color-swatch {
+            border: none;
+            border-radius: 999px;
+        }
+        .MetaTubeConfigurationPage .metaTubeAccentColorInput::-moz-color-swatch {
+            border: none;
+            border-radius: 999px;
         }
         .MetaTubeConfigurationPage .metaTubeTabPanel input.metaTubeAccentHexInput {
+            height: 38px;
             max-width: 10em;
             text-transform: uppercase;
             width: 10em;
