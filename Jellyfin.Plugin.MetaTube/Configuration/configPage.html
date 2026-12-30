@@ -1802,9 +1802,9 @@
             border: 1px solid rgba(128, 128, 128, 0.45);
             border-radius: 6px;
             margin-top: 8px;
-            max-height: 16em;
-            overflow-y: auto;
-            padding: 2px 12px;
+            max-height: none;
+            overflow-y: visible;
+            padding: 2px 12px 4px;
         }
         .MetaTubeConfigurationPage .metaTubeLibraryTabsBox:empty {
             display: none;
@@ -2876,6 +2876,14 @@
         .MetaTubeConfigurationPage .metaTubeAccentColorInput::-moz-color-swatch {
             border: none;
             border-radius: 999px;
+        }
+        .MetaTubeConfigurationPage .metaTubeTabPanel textarea#txtOpenAiPrompt {
+            box-sizing: border-box;
+            height: calc(8 * 1.5em + 0.65em + 2px);
+            line-height: 1.5;
+            min-height: 0;
+            overflow-y: auto;
+            padding-bottom: 0;
         }
         .MetaTubeConfigurationPage .metaTubeTabPanel input.metaTubeAccentHexInput {
             height: 38px;
