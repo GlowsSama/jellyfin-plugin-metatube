@@ -4582,6 +4582,117 @@ define([], function () {
             metaTubeRenderExternalPlayers(page, metaTubeUserRaw(userEnhance, config, "ExternalPlayerButtons", "") || "");
         }
 
+        function metaTubeAccentNormalize(value) {
+            var text = String(value == null ? "" : value).trim();
+            if (!text) {
+                return "";
+            }
+            if (text.charAt(0) !== "#") {
+                text = "#" + text;
+            }
+            if (/^#[0-9a-fA-F]{3}$/.test(text)) {
+                text = "#" + text.charAt(1) + text.charAt(1) + text.charAt(2) + text.charAt(2) + text.charAt(3) + text.charAt(3);
+            }
+            if (!/^#[0-9a-fA-F]{6}$/.test(text)) {
+                return "";
+            }
+            return text.toUpperCase();
+        }
+
+        function metaTubeAccentApplyPreview(value) {
+            var apply = window.__metaTubeApplyCustomAccent;
+            if (typeof apply === "function") {
+                apply(value);
+            }
+        }
+
+        function metaTubeAccentRenderState(page, value) {
+            var color = metaTubeAccentNormalize(value);
+            page.__mtCustomAccent = color;
+            var palette = page.querySelector("#customAccentPalette");
+            if (palette) {
+                Array.prototype.forEach.call(palette.querySelectorAll(".metaTubeAccentSwatch"), function (btn) {
+                    var btnColor = metaTubeAccentNormalize(btn.getAttribute("data-color") || "");
+                    var selected = btnColor ? (!!color && btnColor === color) : !color;
+                    btn.classList.toggle("isSelected", selected);
+                    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+                });
+            }
+            var picker = page.querySelector("#pickCustomAccent");
+            if (picker) {
+                picker.value = color || "#7c5cff";
+            }
+            var textInput = page.querySelector("#txtCustomAccentColor");
+            if (textInput && document.activeElement !== textInput) {
+                textInput.value = color;
+            }
+            var status = page.querySelector("#customAccentStatus");
+            if (status) {
+                status.textContent = color ? "当前：" + color : "当前：跟随 Emby";
+            }
+        }
+
+        function metaTubeInitAccentPicker(page, config, userEnhance) {
+            var saved = metaTubeAccentNormalize(metaTubeUserRaw(userEnhance, config, "CustomAccentColor", ""));
+            metaTubeAccentRenderState(page, saved);
+            metaTubeAccentApplyPreview(saved);
+            if (page.__mtAccentBound) {
+                return;
+            }
+            page.__mtAccentBound = true;
+            var palette = page.querySelector("#customAccentPalette");
+            if (palette) {
+                palette.addEventListener("click", function (event) {
+                    var btn = event.target && event.target.closest ? event.target.closest(".metaTubeAccentSwatch") : null;
+                    if (!btn) {
+                        return;
+                    }
+                    var color = metaTubeAccentNormalize(btn.getAttribute("data-color") || "");
+                    metaTubeAccentRenderState(page, color);
+                    metaTubeAccentApplyPreview(color);
+                });
+            }
+            var picker = page.querySelector("#pickCustomAccent");
+            if (picker) {
+                picker.addEventListener("input", function () {
+                    var color = metaTubeAccentNormalize(this.value);
+                    if (!color) {
+                        return;
+                    }
+                    var textInput = page.querySelector("#txtCustomAccentColor");
+                    if (textInput) {
+                        textInput.value = color;
+                    }
+                    metaTubeAccentRenderState(page, color);
+                    metaTubeAccentApplyPreview(color);
+                });
+            }
+            var textInput = page.querySelector("#txtCustomAccentColor");
+            if (textInput) {
+                textInput.addEventListener("input", function () {
+                    var raw = String(this.value || "").trim();
+                    if (!raw) {
+                        metaTubeAccentRenderState(page, "");
+                        metaTubeAccentApplyPreview("");
+                        return;
+                    }
+                    var color = metaTubeAccentNormalize(raw);
+                    if (!color) {
+                        return;
+                    }
+                    var pickerEl = page.querySelector("#pickCustomAccent");
+                    if (pickerEl) {
+                        pickerEl.value = color;
+                    }
+                    metaTubeAccentRenderState(page, color);
+                    metaTubeAccentApplyPreview(color);
+                });
+                textInput.addEventListener("blur", function () {
+                    metaTubeAccentRenderState(page, page.__mtCustomAccent || "");
+                });
+            }
+        }
+
         function metaTubeEnhanceSecretInputs(page) {
             if (!page) {
                 return;
@@ -4665,6 +4776,7 @@ define([], function () {
                 metaTubeSetChecked(page, '#chkEnableLibraryActorTab', metaTubeUserBool(userEnhance, config, 'EnableLibraryActorTab', false));
                 metaTubeSetChecked(page, '#chkEnableLibraryGenreTagTabs', metaTubeUserBool(userEnhance, config, 'EnableLibraryGenreTagTabs', false));
                 metaTubeLoadCustomManager(page, config, userEnhance);
+                metaTubeInitAccentPicker(page, config, userEnhance);
                 page.__mtLibraryTabOrder = (userEnhance && Array.isArray(userEnhance.LibraryTabOrder))
                     ? userEnhance.LibraryTabOrder.slice()
                     : [];
@@ -5593,6 +5705,9 @@ define([], function () {
                     if (pageEl && pageEl.__mtCustomEntries) {
                         userSettings.CustomJsEntries = JSON.stringify(pageEl.__mtCustomEntries.js || []);
                         userSettings.CustomCssEntries = JSON.stringify(pageEl.__mtCustomEntries.css || []);
+                    }
+                    if (pageEl) {
+                        userSettings.CustomAccentColor = pageEl.__mtCustomAccent || "";
                     }
                     userMap[userId] = userSettings;
                     config.UserEnhanceSettings = JSON.stringify(userMap);

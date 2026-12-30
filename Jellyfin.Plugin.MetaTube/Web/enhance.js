@@ -37,6 +37,7 @@
     }
 
     applyCachedDetailBeautify();
+    applyCachedCustomAccent();
 
     function addStyleLink(id, href) {
         if (document.getElementById(id)) {
@@ -60,6 +61,103 @@
         style.textContent = css;
         (document.head || document.documentElement).appendChild(style);
     }
+
+    function setStyleText(id, css) {
+        var style = document.getElementById(id);
+        if (!css || !String(css).trim()) {
+            if (style && style.parentNode) {
+                style.parentNode.removeChild(style);
+            }
+            return;
+        }
+        if (!style) {
+            style = document.createElement("style");
+            style.id = id;
+            style.type = "text/css";
+            (document.head || document.documentElement).appendChild(style);
+        }
+        style.textContent = css;
+    }
+
+    function normalizeAccentColor(value) {
+        var text = String(value == null ? "" : value).trim();
+        if (!text) {
+            return "";
+        }
+        if (text.charAt(0) !== "#") {
+            text = "#" + text;
+        }
+        if (/^#[0-9a-fA-F]{3}$/.test(text)) {
+            text = "#" + text.charAt(1) + text.charAt(1) + text.charAt(2) + text.charAt(2) + text.charAt(3) + text.charAt(3);
+        }
+        if (!/^#[0-9a-fA-F]{6}$/.test(text)) {
+            return "";
+        }
+        return text.toUpperCase();
+    }
+
+    function hexToHsl(hex) {
+        var r = parseInt(hex.slice(1, 3), 16) / 255;
+        var g = parseInt(hex.slice(3, 5), 16) / 255;
+        var b = parseInt(hex.slice(5, 7), 16) / 255;
+        var max = Math.max(r, g, b);
+        var min = Math.min(r, g, b);
+        var h = 0;
+        var s = 0;
+        var l = (max + min) / 2;
+        var d = max - min;
+        if (d > 0) {
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            if (max === r) {
+                h = (g - b) / d + (g < b ? 6 : 0);
+            } else if (max === g) {
+                h = (b - r) / d + 2;
+            } else {
+                h = (r - g) / d + 4;
+            }
+            h *= 60;
+        }
+        return {
+            h: Math.round(h * 100) / 100,
+            s: Math.round(s * 10000) / 100,
+            l: Math.round(l * 10000) / 100
+        };
+    }
+
+    function buildCustomAccentCss(color) {
+        var hex = normalizeAccentColor(color);
+        if (!hex) {
+            return "";
+        }
+        var hsl = hexToHsl(hex);
+        var lightBg = hsl.l > 48 ? "hsl(" + hsl.h + ", " + hsl.s + "%, 42%)" : hex;
+        return ":root {" +
+            "--theme-primary-color-hue: " + hsl.h + " !important;" +
+            "--theme-primary-color-saturation: " + hsl.s + "% !important;" +
+            "--theme-primary-color-lightness: " + hsl.l + "% !important;" +
+            "--theme-accent-text-color-darkbg: " + hex + " !important;" +
+            "--theme-accent-text-color-lightbg: " + lightBg + " !important;" +
+            "--theme-accent-text-color-darkbg-alt: " + hex + " !important;" +
+            "--theme-accent-text-color-lightbg-alt: " + lightBg + " !important;" +
+            "}";
+    }
+
+    function applyCustomAccent(value) {
+        var css = buildCustomAccentCss(value);
+        setStyleText("mt-custom-accent", css);
+    }
+
+    function applyCachedCustomAccent() {
+        try {
+            var raw = localStorage.getItem("metatube.enhance.customAccent");
+            if (raw) {
+                applyCustomAccent(raw);
+            }
+        } catch (e) {
+        }
+    }
+
+    window.__metaTubeApplyCustomAccent = applyCustomAccent;
 
     function addScript(id, src, onload) {
         if (document.getElementById(id)) {
@@ -172,12 +270,19 @@
             CustomCss: rawKey("CustomCss", ""),
             CustomCssEntries: rawKey("CustomCssEntries", ""),
             CustomJs: rawKey("CustomJs", ""),
-            CustomJsEntries: rawKey("CustomJsEntries", "")
+            CustomJsEntries: rawKey("CustomJsEntries", ""),
+            CustomAccentColor: rawKey("CustomAccentColor", "")
         };
     }
 
     function applyConfig(config) {
         config = resolveUserConfig(config);
+
+        applyCustomAccent(config.CustomAccentColor || "");
+        try {
+            localStorage.setItem("metatube.enhance.customAccent", config.CustomAccentColor || "");
+        } catch (e) {
+        }
 
         if (config.CustomCss) {
             addStyleText("mt-custom-css", config.CustomCss);
