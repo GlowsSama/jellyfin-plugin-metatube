@@ -526,12 +526,13 @@
             ".mtHomeActorWallHeading{align-items:center;display:flex;gap:.4em;margin:0 0 .8em;}",
             ".mtHomeActorWallHeading h2{font-size:1.5em;font-weight:600;margin:0 0 0 0.667rem;}",
             ".mtHomeActorWallNav{display:flex;gap:.15em;margin-left:auto;}",
-            ".mtHomeActorWallNav button{background:none;border:0;color:inherit;cursor:pointer;font-size:1.9rem;line-height:1;opacity:.55;padding:.1em .35em;}",
+            ".mtHomeActorWallNav button{background:rgba(128,128,128,.16);border:0;border-radius:.35em;color:inherit;cursor:pointer;font-size:.85rem;line-height:1.6;opacity:.85;padding:.15em .7em;}",
+            ".mtStripRowsBtn:hover{opacity:1!important;}",
             ".mtHomeActorWallNav button:hover:not(:disabled){opacity:1;}",
             ".mtHomeActorWallNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtHomeActorWallGrid{display:flex;flex-wrap:nowrap;gap:1.1em;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
+            ".mtHomeActorWallGrid{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(92px,8.5vw,128px);grid-template-rows:repeat(1,auto);gap:.9em 1.1em;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
             ".mtHomeActorWallGrid::-webkit-scrollbar{display:none;}",
-            ".mtHomeActorWallGrid .mtHomeActorWallCard{flex:0 0 clamp(92px,8.5vw,128px);}",
+            ".mtHomeActorWallGrid .mtHomeActorWallCard{width:100%;min-width:0;}",
             ".mtHomeActorWallGrid .mtHomeActorWallAvatar{max-width:100%;}",
             ".mtHomeActorWallCard{align-items:center;background:none;border:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;min-width:0;padding:0;text-align:center;}",
             ".mtHomeActorWallAvatar{aspect-ratio:1;background:var(--mt-avatar-bg,rgba(128,128,128,.12));border-radius:50%;display:block;max-width:var(--mt-wall-avatar-max,6.5em);overflow:hidden;width:100%;}",
@@ -542,12 +543,12 @@
             ".mtActorStillsHeader h2{font-size:1.35em;font-weight:600;margin:0 0 0 0.667rem;}",
             ".mtActorStillsCount{font-size:.9em;opacity:.65;}",
             ".mtActorStillsNav{display:flex;gap:.15em;margin-left:auto;}",
-            ".mtActorStillsNav button{background:none;border:0;color:inherit;cursor:pointer;font-size:1.8rem;line-height:1;opacity:.55;padding:.1em .35em;}",
+            ".mtActorStillsNav button{background:rgba(128,128,128,.16);border:0;border-radius:.35em;color:inherit;cursor:pointer;font-size:.85rem;line-height:1.6;opacity:.85;padding:.15em .7em;}",
             ".mtActorStillsNav button:hover:not(:disabled){opacity:1;}",
             ".mtActorStillsNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtActorStillsGrid{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
+            ".mtActorStillsGrid{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(128px,12vw,176px);grid-template-rows:repeat(1,auto);gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
             ".mtActorStillsGrid::-webkit-scrollbar{display:none;}",
-            ".mtActorStillsGrid .mtActorStillsCard{flex:0 0 clamp(128px,12vw,176px);}",
+            ".mtActorStillsGrid .mtActorStillsCard{width:100%;min-width:0;}",
             ".mtActorStillsCard{aspect-ratio:3/4;background:rgba(128,128,128,.1);border:0;border-radius:.4em;cursor:zoom-in;min-width:0;overflow:hidden;padding:0;}",
             ".mtActorStillsCard img{display:block;height:100%;object-fit:cover;width:100%;}",
             ".mtActorStillsCard:hover img{transform:scale(1.025);}",
@@ -2194,6 +2195,42 @@
         });
     }
 
+    function getStripRowCount(storageKey) {
+        try {
+            var n = parseInt(window.localStorage.getItem(storageKey), 10);
+            return (n === 2 || n === 3) ? n : 1;
+        } catch (e) {
+            return 1;
+        }
+    }
+
+    function applyStripRows(grid, btn, storageKey, rows) {
+        var count = (rows === 2 || rows === 3) ? rows : 1;
+        grid.style.gridTemplateRows = "repeat(" + count + ", auto)";
+        grid.setAttribute("data-strip-rows", String(count));
+        if (btn) {
+            var label = btn.querySelector(".mtStripRowsLabel");
+            if (label) label.textContent = count + "行";
+            btn.title = "切换行数（当前 " + count + " 行，点击切换为 " + (count % 3 + 1) + " 行）";
+            btn.setAttribute("aria-label", btn.title);
+        }
+    }
+
+    function createStripRowToggleButton(grid, navClass, storageKey) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mtStripRowsBtn";
+        btn.innerHTML = '<span class="mtStripRowsLabel">1行</span>';
+        var initial = getStripRowCount(storageKey);
+        applyStripRows(grid, btn, storageKey, initial);
+        btn.addEventListener("click", function () {
+            var nextRows = (Number(grid.getAttribute("data-strip-rows")) || 1) % 3 + 1;
+            applyStripRows(grid, btn, storageKey, nextRows);
+            try { window.localStorage.setItem(storageKey, String(nextRows)); } catch (e) {}
+        });
+        return btn;
+    }
+
     function createHomeActorWallSection() {
         var section = document.createElement("section");
         section.className = "verticalSection mtHomeActorWall";
@@ -2201,34 +2238,11 @@
         section.innerHTML =
             '<div class="mtHomeActorWallHeading padded-left padded-left-page padded-right">' +
                 '<h2>演员</h2>' +
-                '<div class="mtHomeActorWallNav">' +
-                    '<button type="button" class="mtHomeActorWallPrev" aria-label="上一页演员">‹</button>' +
-                    '<button type="button" class="mtHomeActorWallNext" aria-label="下一页演员">›</button>' +
-                '</div>' +
+                '<div class="mtHomeActorWallNav"></div>' +
             '</div>' +
             '<div class="mtHomeActorWallGrid padded-left padded-left-page padded-right"></div>';
         var grid = section.querySelector(".mtHomeActorWallGrid");
-        var prev = section.querySelector(".mtHomeActorWallPrev");
-        var next = section.querySelector(".mtHomeActorWallNext");
-        function syncWallNav() {
-            var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
-            prev.disabled = grid.scrollLeft <= 4;
-            prev.hidden = maxLeft <= 4;
-            next.disabled = grid.scrollLeft >= maxLeft - 4;
-            next.hidden = maxLeft <= 4;
-        }
-        prev.addEventListener("click", function () {
-            grid.scrollBy({ left: grid.clientWidth * 0.85, behavior: "smooth" });
-        });
-        next.addEventListener("click", function () {
-            grid.scrollBy({ left: grid.clientWidth * 0.85, behavior: "smooth" });
-        });
-        var hwNavTicking = false;
-        grid.addEventListener("scroll", function () {
-            if (hwNavTicking) return;
-            hwNavTicking = true;
-            requestAnimationFrame(function () { hwNavTicking = false; syncWallNav(); });
-        }, { passive: true });
+        section.querySelector(".mtHomeActorWallNav").appendChild(createStripRowToggleButton(grid, "mtHomeActorWallNav", "metatube.actorWallRows"));
         enableStripDragScroll(grid);
         grid.addEventListener("click", function (event) {
             var card = event.target && event.target.closest ? event.target.closest(".mtHomeActorWallCard") : null;
@@ -2277,13 +2291,9 @@
         }
         var renderKey = hw.actors.length + "|" + (hw.actors[0] && hw.actors[0].id) + "|" + (hw.actors[hw.actors.length - 1] && hw.actors[hw.actors.length - 1].id);
         var grid = hw.section.querySelector(".mtHomeActorWallGrid");
-        var prev = hw.section.querySelector(".mtHomeActorWallPrev");
-        var next = hw.section.querySelector(".mtHomeActorWallNext");
+        applyStripRows(grid, hw.section.querySelector(".mtStripRowsBtn"), "metatube.actorWallRows", getStripRowCount("metatube.actorWallRows"));
         var savedLeft = grid.scrollLeft;
         if (hw.renderKey === renderKey && grid.querySelector(".mtHomeActorWallCard")) {
-            var maxLeftNow = Math.max(0, grid.scrollWidth - grid.clientWidth);
-            if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeftNow <= 4; }
-            if (next) { next.disabled = grid.scrollLeft >= maxLeftNow - 4; next.hidden = maxLeftNow <= 4; }
             return;
         }
         hw.renderKey = renderKey;
@@ -2302,9 +2312,6 @@
             });
         });
         grid.scrollLeft = savedLeft;
-        var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
-        if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeft <= 4; }
-        if (next) { next.disabled = grid.scrollLeft >= maxLeft - 4; next.hidden = maxLeft <= 4; }
     }
 
     function ensureHomeActorWall() {
@@ -2500,34 +2507,11 @@
             '<div class="mtActorStillsHeader padded-left padded-left-page padded-right">' +
                 '<h2>写真</h2>' +
                 '<span class="mtActorStillsCount"></span>' +
-                '<div class="mtActorStillsNav">' +
-                    '<button type="button" class="mtActorStillsPrev" aria-label="上一页写真">‹</button>' +
-                    '<button type="button" class="mtActorStillsNext" aria-label="下一页写真">›</button>' +
-                '</div>' +
+                '<div class="mtActorStillsNav"></div>' +
             '</div>' +
             '<div class="mtActorStillsGrid padded-left padded-left-page padded-right"></div>';
         var grid = section.querySelector(".mtActorStillsGrid");
-        var prev = section.querySelector(".mtActorStillsPrev");
-        var next = section.querySelector(".mtActorStillsNext");
-        function syncStillsNav() {
-            var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
-            prev.disabled = grid.scrollLeft <= 4;
-            prev.hidden = maxLeft <= 4;
-            next.disabled = grid.scrollLeft >= maxLeft - 4;
-            next.hidden = maxLeft <= 4;
-        }
-        prev.addEventListener("click", function () {
-            grid.scrollBy({ left: -grid.clientWidth * 0.85, behavior: "smooth" });
-        });
-        next.addEventListener("click", function () {
-            grid.scrollBy({ left: grid.clientWidth * 0.85, behavior: "smooth" });
-        });
-        var stillsNavTicking = false;
-        grid.addEventListener("scroll", function () {
-            if (stillsNavTicking) return;
-            stillsNavTicking = true;
-            requestAnimationFrame(function () { stillsNavTicking = false; syncStillsNav(); });
-        }, { passive: true });
+        section.querySelector(".mtActorStillsNav").appendChild(createStripRowToggleButton(grid, "mtActorStillsNav", "metatube.stillsRows"));
         enableStripDragScroll(grid);
         grid.addEventListener("click", function (event) {
             var card = event.target && event.target.closest ? event.target.closest(".mtActorStillsCard") : null;
@@ -2585,13 +2569,9 @@
         }
         var renderKey = st.photos.length + "|" + st.key;
         var grid = st.section.querySelector(".mtActorStillsGrid");
-        var prev = st.section.querySelector(".mtActorStillsPrev");
-        var next = st.section.querySelector(".mtActorStillsNext");
+        applyStripRows(grid, st.section.querySelector(".mtStripRowsBtn"), "metatube.stillsRows", getStripRowCount("metatube.stillsRows"));
         var savedLeft = grid.scrollLeft;
         if (st.renderKey === renderKey && st.section.querySelector(".mtActorStillsCard")) {
-            var maxLeftNow = Math.max(0, grid.scrollWidth - grid.clientWidth);
-            if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeftNow <= 4; }
-            if (next) { next.disabled = grid.scrollLeft >= maxLeftNow - 4; next.hidden = maxLeftNow <= 4; }
             return;
         }
         st.renderKey = renderKey;
@@ -2605,9 +2585,6 @@
                 '</button>';
         }).join("");
         grid.scrollLeft = savedLeft;
-        var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
-        if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeft <= 4; }
-        if (next) { next.disabled = grid.scrollLeft >= maxLeft - 4; next.hidden = maxLeft <= 4; }
     }
 
     function ensureActorStills() {
