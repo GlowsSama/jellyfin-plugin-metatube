@@ -510,9 +510,12 @@
             "body.mtLibraryPage .view:not(.hide).withTabs .cardText.cardText-secondary{margin-top:4px;}",
             ".tabs-viewmenubar .metaTubeActorTabButton{margin:0!important;}",
             ".view:not(.hide).withTabs .mtLibTagFilterHeader .mtLibTagFilterTitle{font-size:1.25em;}",
-            ".mtActorGenreSection{margin:0 0 1.6em;min-width:0;}",
-            ".mtActorGenreClear{font-size:.85em;margin-left:auto;padding:.25em .8em;}",
-            ".mtActorGenrePills{display:flex;flex-wrap:nowrap;gap:.5em;margin-top:.2em;overflow-x:auto;scrollbar-width:none;user-select:none;}",
+            ".mtActorGenreSection{margin:.8em 0 1.6em;min-width:0;}",
+            ".mtActorGenreBar{align-items:center;display:flex;gap:.8em;justify-content:flex-end;margin:0 0 .6em;padding:0 1.5%;}",
+            ".mtActorGenreBar[hidden]{display:none!important;}",
+            ".mtActorGenreBar .mtActorStillsCount{opacity:.78;font-size:.95em;}",
+            ".mtActorGenreClear{font-size:.85em;margin-left:0;padding:.2em .75em;}",
+            ".mtActorGenrePills{display:flex;flex-wrap:nowrap;gap:.5em;margin-top:.3em;overflow-x:auto;scrollbar-width:none;user-select:none;}",
             ".mtActorGenrePills::-webkit-scrollbar{display:none;}",
             ".mtActorGenrePills.is-dragging{cursor:grabbing;}",
             ".mtActorGenrePill{background:rgba(128,128,128,.08);border:1px solid rgba(128,128,128,.32);border-radius:999px;color:inherit;cursor:pointer;flex:0 0 auto;font-size:.92em;line-height:1.4;padding:.32em .85em;white-space:nowrap;transition:background .15s ease,border-color .15s ease,color .15s ease;}",
@@ -2818,12 +2821,11 @@
 
     function createActorGenreSection(st) {
         var section = document.createElement("section");
-        section.className = "verticalSection mtActorGenreSection";
+        section.className = "mtActorGenreSection";
         section.innerHTML =
-            '<div class="mtActorStillsHeader padded-left padded-left-page padded-right">' +
-                '<h2>流派筛选</h2>' +
+            '<div class="mtActorGenreBar" hidden>' +
                 '<span class="mtActorStillsCount"></span>' +
-                '<button type="button" class="mtLibBtn mtActorGenreClear" hidden>清除筛选</button>' +
+                '<button type="button" class="mtLibBtn mtActorGenreClear">清除筛选</button>' +
             '</div>' +
             '<div class="padded-left padded-left-page padded-right"><div class="mtActorGenrePills"></div></div>' +
             '<div class="mtActorGenreGrid padded-left padded-left-page padded-right"></div>' +
@@ -2994,9 +2996,9 @@
                 countEl.textContent = "共 " + st.total + " 部";
             }
         }
-        var clearBtn = st.section.querySelector(".mtActorGenreClear");
-        if (clearBtn) {
-            clearBtn.hidden = !st.selected.length;
+        var barEl = st.section.querySelector(".mtActorGenreBar");
+        if (barEl) {
+            barEl.hidden = !st.selected.length;
         }
 
         var pillsEl = st.section.querySelector(".mtActorGenrePills");
