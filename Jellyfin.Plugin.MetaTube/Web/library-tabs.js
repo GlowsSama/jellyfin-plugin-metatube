@@ -1729,8 +1729,8 @@
         if (width >= 2300) return { cols: 24, rows: 1 };
         if (width >= 1900) return { cols: 20, rows: 1 };
         if (width >= 1500) return { cols: 16, rows: 1 };
-        if (width >= 1100) return { cols: 12, rows: 1 };
-        if (width >= 900) return { cols: 8, rows: 2 };
+        if (width >= 1000) return { cols: 12, rows: 1 };
+        if (width >= 600) return { cols: 8, rows: 2 };
         return { cols: 6, rows: 2 };
     }
 
@@ -1739,9 +1739,9 @@
         if (preset) {
             return preset;
         }
-        if (width >= 1500) return { cols: 16, rows: 3 };
-        if (width >= 1100) return { cols: 12, rows: 3 };
-        if (width >= 768) return { cols: 8, rows: 3 };
+        if (width >= 1260) return { cols: 16, rows: 3 };
+        if (width >= 1000) return { cols: 12, rows: 3 };
+        if (width >= 600) return { cols: 8, rows: 3 };
         return { cols: 4, rows: 3 };
     }
 
