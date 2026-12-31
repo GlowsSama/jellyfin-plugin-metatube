@@ -68,14 +68,14 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool GenreFollowDefault { get; set; } = true;
 
 #if __EMBY__
-    [DisplayName("首页演员墙")]
-    [Description("在 Emby 首页显示演员墙。")]
+    [DisplayName("首页演员")]
+    [Description("在 Emby 首页显示演员。")]
 #endif
     public bool EnableActorWall { get; set; } = false;
 
 #if __EMBY__
-    [DisplayName("演员写真墙")]
-    [Description("在 Emby 演员详情页显示写真墙。")]
+    [DisplayName("演员写真")]
+    [Description("在 Emby 演员详情页显示写真。")]
 #endif
     public bool EnableActorStills { get; set; } = false;
 
@@ -130,7 +130,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("用户增强设置")]
-    [Description("按用户保存的增强设置（JSON），例如演员墙和写真墙开关。")]
+    [Description("按用户保存的增强设置（JSON），例如演员和写真开关。")]
     [Browsable(false)]
 #endif
     public string UserEnhanceSettings { get; set; } = string.Empty;
@@ -165,7 +165,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
 #if __EMBY__
     [DisplayName("AVDB 服务地址")]
-    [Description("用于演员写真墙的 AVDB 服务地址，例如 http://192.168.2.3:9444。留空则回退 MetaTube 图片。")]
+    [Description("用于演员写真的 AVDB 服务地址，例如 http://192.168.2.3:9444。留空则回退 MetaTube 图片。")]
 #endif
     public string AvdbApiBaseUrl { get; set; } = string.Empty;
 

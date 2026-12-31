@@ -1708,10 +1708,45 @@
             });
     }
 
-    function actorWallLayout(width) {
+    function parseLayoutPreset(value) {
+        var match = /^(\d+)x(\d+)$/i.exec(String(value || "").trim());
+        if (!match) {
+            return null;
+        }
+        var rows = parseInt(match[1], 10);
+        var cols = parseInt(match[2], 10);
+        if (!isFinite(rows) || !isFinite(cols) || rows < 1 || cols < 1 || rows > 8 || cols > 32) {
+            return null;
+        }
+        return { cols: cols, rows: rows };
+    }
+
+    function actorWallLayout(width, mode) {
+        var preset = parseLayoutPreset(mode);
+        if (preset) {
+            return preset;
+        }
+        if (width >= 2300) return { cols: 24, rows: 1 };
+        if (width >= 1900) return { cols: 20, rows: 1 };
+        if (width >= 1500) return { cols: 16, rows: 1 };
         if (width >= 1100) return { cols: 12, rows: 1 };
         if (width >= 640) return { cols: 6, rows: 2 };
         return { cols: 4, rows: 3 };
+    }
+
+    function actorStillsLayout(width, mode) {
+        var preset = parseLayoutPreset(mode);
+        if (preset) {
+            return preset;
+        }
+        if (width >= 2300) return { cols: 24, rows: 3 };
+        if (width >= 1900) return { cols: 20, rows: 3 };
+        if (width >= 1500) return { cols: 16, rows: 3 };
+        if (width >= 1100) return { cols: 11, rows: 3 };
+        if (width >= 1024) return { cols: 8, rows: 3 };
+        if (width >= 768) return { cols: 6, rows: 3 };
+        if (width >= 480) return { cols: 4, rows: 3 };
+        return { cols: 3, rows: 3 };
     }
 
     function userEnhanceSetting(config, key, fallback) {
@@ -2142,7 +2177,8 @@
             return;
         }
         var width = (hw.section.parentElement && hw.section.parentElement.clientWidth) || window.innerWidth || 1200;
-        var layout = actorWallLayout(width);
+        var layoutMode = String(userEnhanceValue(state.configData || {}, "ActorWallLayout", "auto") || "auto");
+        var layout = actorWallLayout(width, layoutMode);
         var cols = layout.cols;
         var rows = layout.rows;
         var pageSize = cols * rows;
@@ -2153,7 +2189,7 @@
         if (hw.page < 0) {
             hw.page = 0;
         }
-        var renderKey = cols + "|" + hw.page + "|" + hw.actors.length;
+        var renderKey = cols + "x" + rows + "|" + hw.page + "|" + hw.actors.length;
         if (hw.renderKey === renderKey && hw.section.querySelector(".mtHomeActorWallCard")) {
             return;
         }
@@ -2445,9 +2481,12 @@
             removeActorStillsSection(st);
             return;
         }
-        var mobile = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
-        var cols = mobile ? 3 : 11;
-        var rows = 3;
+        var host = st.section && st.section.parentNode ? st.section.parentNode : (anchor && anchor.parentNode ? anchor.parentNode : detail);
+        var width = (host && host.clientWidth) || window.innerWidth || 1200;
+        var layoutMode = String(userEnhanceValue(state.configData || {}, "ActorStillsLayout", "auto") || "auto");
+        var layout = actorStillsLayout(width, layoutMode);
+        var cols = layout.cols;
+        var rows = layout.rows;
         var pageSize = cols * rows;
         var maxPage = Math.max(0, Math.ceil(st.photos.length / pageSize) - 1);
         if (st.page > maxPage) {
@@ -2463,7 +2502,7 @@
         if (st.section.parentNode !== anchor.parentNode || st.section.nextSibling !== anchor) {
             anchor.parentNode.insertBefore(st.section, anchor);
         }
-        var renderKey = cols + "|" + st.page + "|" + st.photos.length;
+        var renderKey = cols + "x" + rows + "|" + st.page + "|" + st.photos.length;
         if (st.renderKey === renderKey && st.section.querySelector(".mtActorStillsCard")) {
             return;
         }
@@ -3254,6 +3293,12 @@
             state.suppressStoredActivate = false;
         }
         setTimeout(ensure, 30);
+    });
+    window.addEventListener("resize", function () {
+        setTimeout(function () {
+            ensureHomeActorWall();
+            ensureActorStills();
+        }, 120);
     });
     setInterval(ensure, 600);
     if (document.readyState === "loading") {

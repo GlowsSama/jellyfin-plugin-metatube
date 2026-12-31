@@ -2896,6 +2896,26 @@
             opacity: 0.7;
         }
 
+        .MetaTubeConfigurationPage .metaTubeLayoutSettingGrid {
+            display: grid;
+            gap: 0.8em;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            margin: 0.8em 0 0.35em;
+        }
+        .MetaTubeConfigurationPage .metaTubeLayoutSettingGrid .selectContainer {
+            margin: 0;
+            min-width: 0;
+            width: 100%;
+        }
+        .MetaTubeConfigurationPage .metaTubeLayoutSettingGrid select {
+            box-sizing: border-box;
+            width: 100%;
+        }
+        @media (max-width: 700px) {
+            .MetaTubeConfigurationPage .metaTubeLayoutSettingGrid {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
     <div data-role="content">
         <div class="content-primary">
@@ -2948,7 +2968,7 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="txtAvdbApiBaseUrl">AVDB 服务地址：</label>
                         <input id="txtAvdbApiBaseUrl" is="emby-input" name="txtAvdbApiBaseUrl" type="text"/>
-                        <div class="fieldDescription">用于演员写真墙，例如 http://192.168.2.3:9444；留空则回退 MetaTube 图片。</div>
+                        <div class="fieldDescription">用于演员写真，例如 http://192.168.2.3:9444；留空则回退 MetaTube 图片。</div>
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="txtAvdbApiKey">AVDB API Key：</label>
@@ -3389,17 +3409,17 @@
                 </div>
 
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">演员墙与写真</h2>
+                    <h2 class="sectionTitle">演员与写真</h2>
                     <div class="metaTubeInlineSettingRow">
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="chkEnableActorWall" is="emby-checkbox" name="chkEnableActorWall" type="checkbox"/>
-                                <span>首页显示演员墙</span>
+                                <span>首页显示演员</span>
                             </label>
                         </div>
                         <div class="selectContainer">
                             <span class="metaTubeInlineSelectLabel">排序方式</span>
-                            <select class="emby-select-withcolor emby-select" id="selectActorWallSort" is="emby-select" name="selectActorWallSort" aria-label="演员墙排序">
+                            <select class="emby-select-withcolor emby-select" id="selectActorWallSort" is="emby-select" name="selectActorWallSort" aria-label="演员排序">
                                 <option value="random">随机</option>
                                 <option value="recent">最近更新</option>
                                 <option value="count">按作品数量</option>
@@ -3414,6 +3434,35 @@
                             <span>演员详情显示写真</span>
                         </label>
                     </div>
+                    <div class="metaTubeLayoutSettingGrid">
+                        <div class="selectContainer">
+                            <label class="inputLabel inputLabel-float" for="selectActorWallLayout">演员布局</label>
+                            <select class="emby-select-withcolor emby-select" id="selectActorWallLayout" is="emby-select" name="selectActorWallLayout" aria-label="演员布局">
+                                <option value="auto">自动（随宽度 / 缩放）</option>
+                                <option value="1x12">1 行 × 12 列（标准）</option>
+                                <option value="1x16">1 行 × 16 列（宽屏）</option>
+                                <option value="1x20">1 行 × 20 列（超宽）</option>
+                                <option value="1x24">1 行 × 24 列（超宽）</option>
+                                <option value="2x6">2 行 × 6 列（平板）</option>
+                                <option value="3x4">3 行 × 4 列（手机）</option>
+                            </select>
+                        </div>
+                        <div class="selectContainer">
+                            <label class="inputLabel inputLabel-float" for="selectActorStillsLayout">写真布局</label>
+                            <select class="emby-select-withcolor emby-select" id="selectActorStillsLayout" is="emby-select" name="selectActorStillsLayout" aria-label="写真布局">
+                                <option value="auto">自动（Web / 平板 / 手机）</option>
+                                <option value="3x3">3 行 × 3 列（手机）</option>
+                                <option value="3x4">3 行 × 4 列（大屏手机）</option>
+                                <option value="3x6">3 行 × 6 列（平板）</option>
+                                <option value="3x8">3 行 × 8 列（小平板）</option>
+                                <option value="3x11">3 行 × 11 列（桌面）</option>
+                                <option value="3x16">3 行 × 16 列（宽屏）</option>
+                                <option value="3x20">3 行 × 20 列（超宽）</option>
+                                <option value="3x24">3 行 × 24 列（超宽）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="fieldDescription">自动模式会随屏幕宽度和浏览器缩放切换行 × 列：演员 1×12 / 1×16 / 1×20 / 1×24 / 2×6 / 3×4；写真 3×3 / 3×4 / 3×6 / 3×8 / 3×11 / 3×16 / 3×20 / 3×24。</div>
                 </div>
 
                 <div class="verticalSection">
@@ -3827,17 +3876,23 @@
             if (!page) {
                 return;
             }
-            var chk = page.querySelector("#chkEnableActorWall");
-            var sel = page.querySelector("#selectActorWallSort");
-            if (!sel) {
-                return;
+            var wallEnabled = (page.querySelector("#chkEnableActorWall") || {}).checked === true;
+            var stillsEnabled = (page.querySelector("#chkEnableActorStills") || {}).checked === true;
+            function setState(selector, enabled) {
+                var sel = page.querySelector(selector);
+                if (!sel) {
+                    return;
+                }
+                sel.disabled = !enabled;
+                sel.setAttribute("aria-disabled", enabled ? "false" : "true");
+                var container = sel.closest ? sel.closest(".selectContainer") : null;
+                if (container) {
+                    container.style.opacity = enabled ? "" : "0.5";
+                }
             }
-            var enabled = chk ? chk.checked : false;
-            sel.disabled = !enabled;
-            var container = sel.closest ? sel.closest(".selectContainer") : null;
-            if (container) {
-                container.style.opacity = enabled ? "" : "0.5";
-            }
+            setState("#selectActorWallSort", wallEnabled);
+            setState("#selectActorWallLayout", wallEnabled);
+            setState("#selectActorStillsLayout", stillsEnabled);
         }
 
         function metaTubeSetChecked(page, selector, checked) {
@@ -7015,7 +7070,7 @@
             metaTubeActorLoad(page);
         });
 
-        $(document).on("change", "#chkEnableActorWall", function () {
+        $(document).on("change", "#chkEnableActorWall, #chkEnableActorStills", function () {
             metaTubeUpdateActorWallSortState($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
@@ -8323,6 +8378,22 @@
                 if ($('#selectActorWallSort', page).length) {
                     $('#selectActorWallSort', page).val(actorWallSort);
                 }
+                var actorWallLayout = (userEnhance && userEnhance.ActorWallLayout) ? String(userEnhance.ActorWallLayout) : "auto";
+                var actorWallLayoutEl = page.querySelector('#selectActorWallLayout');
+                if (actorWallLayoutEl) {
+                    actorWallLayoutEl.value = actorWallLayout;
+                    if (actorWallLayoutEl.value !== actorWallLayout) {
+                        actorWallLayoutEl.value = "auto";
+                    }
+                }
+                var actorStillsLayout = (userEnhance && userEnhance.ActorStillsLayout) ? String(userEnhance.ActorStillsLayout) : "auto";
+                var actorStillsLayoutEl = page.querySelector('#selectActorStillsLayout');
+                if (actorStillsLayoutEl) {
+                    actorStillsLayoutEl.value = actorStillsLayout;
+                    if (actorStillsLayoutEl.value !== actorStillsLayout) {
+                        actorStillsLayoutEl.value = "auto";
+                    }
+                }
                 var hiddenLibraryTabs = (userEnhance && Array.isArray(userEnhance.HiddenLibraryTabs))
                     ? userEnhance.HiddenLibraryTabs.slice()
                     : [];
@@ -9202,6 +9273,8 @@
                     userSettings.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
+                    userSettings.ActorWallLayout = $('#selectActorWallLayout', form).val() || "auto";
+                    userSettings.ActorStillsLayout = $('#selectActorStillsLayout', form).val() || "auto";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                     userSettings.GenreTaxonomyMode = "auto";

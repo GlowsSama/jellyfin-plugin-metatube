@@ -289,17 +289,23 @@ define([], function () {
             if (!page) {
                 return;
             }
-            var chk = page.querySelector("#chkEnableActorWall");
-            var sel = page.querySelector("#selectActorWallSort");
-            if (!sel) {
-                return;
+            var wallEnabled = (page.querySelector("#chkEnableActorWall") || {}).checked === true;
+            var stillsEnabled = (page.querySelector("#chkEnableActorStills") || {}).checked === true;
+            function setState(selector, enabled) {
+                var sel = page.querySelector(selector);
+                if (!sel) {
+                    return;
+                }
+                sel.disabled = !enabled;
+                sel.setAttribute("aria-disabled", enabled ? "false" : "true");
+                var container = sel.closest ? sel.closest(".selectContainer") : null;
+                if (container) {
+                    container.style.opacity = enabled ? "" : "0.5";
+                }
             }
-            var enabled = chk ? chk.checked : false;
-            sel.disabled = !enabled;
-            var container = sel.closest ? sel.closest(".selectContainer") : null;
-            if (container) {
-                container.style.opacity = enabled ? "" : "0.5";
-            }
+            setState("#selectActorWallSort", wallEnabled);
+            setState("#selectActorWallLayout", wallEnabled);
+            setState("#selectActorStillsLayout", stillsEnabled);
         }
 
         function metaTubeSetChecked(page, selector, checked) {
@@ -3477,7 +3483,7 @@ define([], function () {
             metaTubeActorLoad(page);
         });
 
-        $(document).on("change", "#chkEnableActorWall", function () {
+        $(document).on("change", "#chkEnableActorWall, #chkEnableActorStills", function () {
             metaTubeUpdateActorWallSortState($(this).closest('.MetaTubeConfigurationPage')[0]);
         });
 
@@ -4785,6 +4791,22 @@ define([], function () {
                 if ($('#selectActorWallSort', page).length) {
                     $('#selectActorWallSort', page).val(actorWallSort);
                 }
+                var actorWallLayout = (userEnhance && userEnhance.ActorWallLayout) ? String(userEnhance.ActorWallLayout) : "auto";
+                var actorWallLayoutEl = page.querySelector('#selectActorWallLayout');
+                if (actorWallLayoutEl) {
+                    actorWallLayoutEl.value = actorWallLayout;
+                    if (actorWallLayoutEl.value !== actorWallLayout) {
+                        actorWallLayoutEl.value = "auto";
+                    }
+                }
+                var actorStillsLayout = (userEnhance && userEnhance.ActorStillsLayout) ? String(userEnhance.ActorStillsLayout) : "auto";
+                var actorStillsLayoutEl = page.querySelector('#selectActorStillsLayout');
+                if (actorStillsLayoutEl) {
+                    actorStillsLayoutEl.value = actorStillsLayout;
+                    if (actorStillsLayoutEl.value !== actorStillsLayout) {
+                        actorStillsLayoutEl.value = "auto";
+                    }
+                }
                 var hiddenLibraryTabs = (userEnhance && Array.isArray(userEnhance.HiddenLibraryTabs))
                     ? userEnhance.HiddenLibraryTabs.slice()
                     : [];
@@ -5664,6 +5686,8 @@ define([], function () {
                     userSettings.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
+                    userSettings.ActorWallLayout = $('#selectActorWallLayout', form).val() || "auto";
+                    userSettings.ActorStillsLayout = $('#selectActorStillsLayout', form).val() || "auto";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                     userSettings.GenreTaxonomyMode = "auto";
