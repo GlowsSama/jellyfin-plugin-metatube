@@ -1730,8 +1730,8 @@
         if (width >= 1900) return { cols: 20, rows: 1 };
         if (width >= 1500) return { cols: 16, rows: 1 };
         if (width >= 1100) return { cols: 12, rows: 1 };
-        if (width >= 640) return { cols: 6, rows: 2 };
-        return { cols: 4, rows: 3 };
+        if (width >= 900) return { cols: 8, rows: 2 };
+        return { cols: 6, rows: 2 };
     }
 
     function actorStillsLayout(width, mode) {
@@ -1739,14 +1739,10 @@
         if (preset) {
             return preset;
         }
-        if (width >= 2300) return { cols: 24, rows: 3 };
-        if (width >= 1900) return { cols: 20, rows: 3 };
         if (width >= 1500) return { cols: 16, rows: 3 };
-        if (width >= 1100) return { cols: 11, rows: 3 };
-        if (width >= 1024) return { cols: 8, rows: 3 };
-        if (width >= 768) return { cols: 6, rows: 3 };
-        if (width >= 480) return { cols: 4, rows: 3 };
-        return { cols: 3, rows: 3 };
+        if (width >= 1100) return { cols: 12, rows: 3 };
+        if (width >= 768) return { cols: 8, rows: 3 };
+        return { cols: 4, rows: 3 };
     }
 
     function userEnhanceSetting(config, key, fallback) {
