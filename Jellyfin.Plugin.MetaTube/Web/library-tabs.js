@@ -2215,13 +2215,25 @@
         return 6;
     }
 
-    function applyStripColumns(grid, width, gapPx) {
+    function getAutoStillsCols(width) {
+        if (width >= 2300) return 16;
+        if (width >= 1900) return 12;
+        if (width >= 1500) return 10;
+        if (width >= 1000) return 8;
+        if (width >= 600) return 6;
+        return 4;
+    }
+
+    function applyStripColumns(grid, width, gapPx, isStills) {
         if (!grid) return;
         var w = width || grid.clientWidth || window.innerWidth || 1200;
-        var cols = getAutoStripCols(w);
+        var cols = isStills ? getAutoStillsCols(w) : getAutoStripCols(w);
+        var prevCols = grid.getAttribute("data-strip-cols");
         var gap = gapPx || 12;
+        if (prevCols === String(cols) && grid.getAttribute("data-strip-gap") === String(gap)) return;
         grid.style.gridAutoColumns = "calc((100% - " + ((cols - 1) * gap) + "px) / " + cols + ")";
         grid.setAttribute("data-strip-cols", String(cols));
+        grid.setAttribute("data-strip-gap", String(gap));
     }
 
     function stripRowsIconSvg(rows) {
@@ -2238,10 +2250,13 @@
 
     function applyStripRows(grid, btn, storageKey, rows) {
         var count = (rows === 2 || rows === 3) ? rows : 1;
-        grid.style.gridTemplateRows = "repeat(" + count + ", auto)";
-        grid.setAttribute("data-strip-rows", String(count));
-        if (btn) {
+        if (grid.getAttribute("data-strip-rows") !== String(count)) {
+            grid.style.gridTemplateRows = "repeat(" + count + ", auto)";
+            grid.setAttribute("data-strip-rows", String(count));
+        }
+        if (btn && btn.getAttribute("data-icon-rows") !== String(count)) {
             btn.innerHTML = stripRowsIconSvg(count);
+            btn.setAttribute("data-icon-rows", String(count));
             btn.title = "当前 " + count + " 行，点击切换为 " + (count % 3 + 1) + " 行";
             btn.setAttribute("aria-label", btn.title);
         }
@@ -2573,7 +2588,7 @@
         }
         var renderKey = st.photos.length + "|" + st.key;
         var grid = st.section.querySelector(".mtActorStillsGrid");
-        applyStripColumns(grid, (st.section.parentElement && st.section.parentElement.clientWidth) || (host && host.clientWidth) || window.innerWidth || 1200, 12);
+        applyStripColumns(grid, (st.section.parentElement && st.section.parentElement.clientWidth) || (host && host.clientWidth) || window.innerWidth || 1200, 12, true);
         applyStripRows(grid, st.section.querySelector(".mtStripRowsBtn"), "metatube.stillsRows", getStripRowCount("metatube.stillsRows"));
         var savedLeft = grid.scrollLeft;
         if (st.renderKey === renderKey && st.section.querySelector(".mtActorStillsCard")) {
