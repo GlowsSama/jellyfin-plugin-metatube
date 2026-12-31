@@ -2648,7 +2648,68 @@
         renderActorStillsSection(st, anchor, detail, itemId);
     }
 
+    function restoreActorGenreNative(st) {
+        var nodes = [];
+        if (st && Object.prototype.toString.call(st.hiddenNativeNodes) === "[object Array]") {
+            nodes = nodes.concat(st.hiddenNativeNodes);
+        }
+        var detail = getActiveItemDetailView();
+        if (detail && detail.querySelectorAll) {
+            Array.prototype.forEach.call(detail.querySelectorAll('[data-mt-genre-hidden="1"]'), function (n) {
+                nodes.push(n);
+            });
+        }
+        nodes.forEach(function (node) {
+            if (!node || !node.style || node.getAttribute("data-mt-genre-hidden") !== "1") {
+                return;
+            }
+            node.removeAttribute("data-mt-genre-hidden");
+            node.style.display = node.__mtPrevDisplay || "";
+            try { delete node.__mtPrevDisplay; } catch (e) { node.__mtPrevDisplay = undefined; }
+        });
+        if (st) {
+            st.hiddenNativeNodes = [];
+        }
+    }
+
+    function syncActorGenreNative(st, detail) {
+        if (!st || !detail || !st.section || !st.section.parentNode) {
+            return;
+        }
+        var grid = st.section.querySelector(".mtActorGenreGrid");
+        var footer = st.section.querySelector(".mtActorGenreFooter");
+        var hasFilter = st.selected && st.selected.length > 0;
+        var nativeNodes = detail.querySelectorAll(".linked-Movie-section");
+        if (!hasFilter) {
+            restoreActorGenreNative(st);
+            if (grid) {
+                grid.style.display = "none";
+            }
+            if (footer) {
+                footer.style.display = "none";
+            }
+            return;
+        }
+        Array.prototype.forEach.call(nativeNodes, function (node) {
+            if (node.getAttribute("data-mt-genre-hidden") !== "1") {
+                node.__mtPrevDisplay = node.style.display || "";
+                node.setAttribute("data-mt-genre-hidden", "1");
+                node.style.display = "none";
+            }
+            if (st.hiddenNativeNodes.indexOf(node) < 0) {
+                st.hiddenNativeNodes.push(node);
+            }
+        });
+        if (grid) {
+            grid.style.display = "";
+        }
+        if (footer) {
+            footer.style.display = "";
+        }
+    }
+
     function removeActorGenreSection(st) {
+        restoreActorGenreNative(st);
         if (st && st.section && st.section.parentNode) {
             st.section.parentNode.removeChild(st.section);
         }
@@ -2684,6 +2745,7 @@
             pillStructureKey: "",
             gridRenderKey: "",
             footerRenderKey: "",
+            hiddenNativeNodes: [],
             suppressClickUntil: 0
         };
     }
@@ -2896,8 +2958,12 @@
             return;
         }
         var detail = getActiveItemDetailView();
-        var anchor = findStillsAnchor(detail);
+        var anchor = detail && detail.querySelector ? detail.querySelector(".linkedItems .linked-Movie-section, .linked-Movie-section") : null;
+        if (!anchor) {
+            anchor = findStillsAnchor(detail);
+        }
         if (!anchor || !anchor.parentNode) {
+            syncActorGenreNative(st, detail);
             return;
         }
         if (st.genresData !== null) {
@@ -2921,7 +2987,14 @@
 
         var countEl = st.section.querySelector(".mtActorStillsCount");
         if (countEl) {
-            countEl.textContent = st.genresData !== null ? ("共 " + st.total + " 部") : "";
+            if (st.genresData === null) {
+                countEl.textContent = "";
+            } else if (st.selected.length) {
+                countEl.textContent = "共 " + st.total + " 部";
+            } else {
+                var baseCount = st.totalWorks != null ? st.totalWorks : st.total;
+                countEl.textContent = "点击流派筛选下方影片（共 " + baseCount + " 部）";
+            }
         }
         var clearBtn = st.section.querySelector(".mtActorGenreClear");
         if (clearBtn) {
@@ -2979,6 +3052,7 @@
             st.section.querySelector(".mtActorGenreFooter").innerHTML = footerHtml;
             st.footerRenderKey = footerHtml;
         }
+        syncActorGenreNative(st, detail);
     }
 
     function requestActorGenres(st, opts) {
