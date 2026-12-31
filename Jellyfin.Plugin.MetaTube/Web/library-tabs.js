@@ -2673,33 +2673,30 @@
     }
 
     function syncActorGenreNative(st, detail) {
-        if (!st || !detail || !st.section || !st.section.parentNode) {
+        if (!detail || !detail.querySelectorAll) {
             return;
         }
+        if (!st || !st.section || !st.section.parentNode) {
+            restoreActorGenreNative(st);
+            return;
+        }
+        // Keep native "影片 >" section header link visible, hide only its horizontal card row.
+        var nativeSections = detail.querySelectorAll(".linked-Movie-section");
+        Array.prototype.forEach.call(nativeSections, function (sec) {
+            var scrollers = sec.querySelectorAll(".emby-scroller");
+            Array.prototype.forEach.call(scrollers, function (node) {
+                if (node.getAttribute("data-mt-genre-hidden") !== "1") {
+                    node.__mtPrevDisplay = node.style.display || "";
+                    node.setAttribute("data-mt-genre-hidden", "1");
+                    node.style.display = "none";
+                }
+                if (st.hiddenNativeNodes.indexOf(node) < 0) {
+                    st.hiddenNativeNodes.push(node);
+                }
+            });
+        });
         var grid = st.section.querySelector(".mtActorGenreGrid");
         var footer = st.section.querySelector(".mtActorGenreFooter");
-        var hasFilter = st.selected && st.selected.length > 0;
-        var nativeNodes = detail.querySelectorAll(".linked-Movie-section");
-        if (!hasFilter) {
-            restoreActorGenreNative(st);
-            if (grid) {
-                grid.style.display = "none";
-            }
-            if (footer) {
-                footer.style.display = "none";
-            }
-            return;
-        }
-        Array.prototype.forEach.call(nativeNodes, function (node) {
-            if (node.getAttribute("data-mt-genre-hidden") !== "1") {
-                node.__mtPrevDisplay = node.style.display || "";
-                node.setAttribute("data-mt-genre-hidden", "1");
-                node.style.display = "none";
-            }
-            if (st.hiddenNativeNodes.indexOf(node) < 0) {
-                st.hiddenNativeNodes.push(node);
-            }
-        });
         if (grid) {
             grid.style.display = "";
         }
@@ -2944,11 +2941,15 @@
         if (!parent) {
             return false;
         }
-        var prev = anchor.previousElementSibling;
-        // Keep .mtActorStillsSection.nextSibling === anchor so ensureActorStills won't fight us.
-        var beforeNode = (prev && prev.classList && prev.classList.contains("mtActorStillsSection")) ? prev : anchor;
-        if (st.section.parentNode !== parent || st.section.nextSibling !== beforeNode) {
-            parent.insertBefore(st.section, beforeNode);
+        if (anchor.classList && anchor.classList.contains("linked-Movie-section")) {
+            // Sit right under native "影片 >" entry (native horizontal scroller stays hidden).
+            if (st.section.parentNode !== parent || st.section.previousElementSibling !== anchor) {
+                parent.insertBefore(st.section, anchor.nextSibling);
+            }
+            return true;
+        }
+        if (st.section.parentNode !== parent) {
+            parent.insertBefore(st.section, anchor);
         }
         return true;
     }
@@ -2989,11 +2990,8 @@
         if (countEl) {
             if (st.genresData === null) {
                 countEl.textContent = "";
-            } else if (st.selected.length) {
-                countEl.textContent = "共 " + st.total + " 部";
             } else {
-                var baseCount = st.totalWorks != null ? st.totalWorks : st.total;
-                countEl.textContent = "点击流派筛选下方影片（共 " + baseCount + " 部）";
+                countEl.textContent = "共 " + st.total + " 部";
             }
         }
         var clearBtn = st.section.querySelector(".mtActorGenreClear");
