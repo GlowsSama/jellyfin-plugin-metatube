@@ -391,6 +391,54 @@
         load: loadTaxonomy
     };
 
+    function enableStripDragScroll(scroller) {
+        if (!scroller || scroller.__mtDragBound) {
+            return;
+        }
+        scroller.__mtDragBound = true;
+        var startX = 0;
+        var startLeft = 0;
+        var dragging = false;
+        var suppressUntil = 0;
+        scroller.addEventListener("mousedown", function (event) {
+            if (event.button !== 0 || scroller.scrollWidth <= scroller.clientWidth) {
+                return;
+            }
+            startX = event.clientX;
+            startLeft = scroller.scrollLeft;
+            dragging = false;
+            function onMove(e) {
+                var dx = e.clientX - startX;
+                if (!dragging && Math.abs(dx) > 6) {
+                    dragging = true;
+                    scroller.classList.add("is-dragging");
+                }
+                if (dragging) {
+                    scroller.scrollLeft = startLeft - dx;
+                }
+            }
+            function onUp() {
+                window.removeEventListener("mousemove", onMove, true);
+                window.removeEventListener("mouseup", onUp, true);
+                scroller.classList.remove("is-dragging");
+                if (dragging) {
+                    suppressUntil = Date.now() + 150;
+                }
+            }
+            window.addEventListener("mousemove", onMove, true);
+            window.addEventListener("mouseup", onUp, true);
+        });
+        scroller.addEventListener("click", function (event) {
+            if (Date.now() < suppressUntil) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
+        scroller.addEventListener("dragstart", function (event) {
+            event.preventDefault();
+        });
+    }
+
     function syncActorGenreNativeFlag() {
         var enabled = true;
         if (state.configData) {
@@ -481,7 +529,10 @@
             ".mtHomeActorWallNav button{background:none;border:0;color:inherit;cursor:pointer;font-size:1.9rem;line-height:1;opacity:.55;padding:.1em .35em;}",
             ".mtHomeActorWallNav button:hover:not(:disabled){opacity:1;}",
             ".mtHomeActorWallNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtHomeActorWallGrid{display:grid;gap:.9em;grid-template-columns:repeat(var(--mt-wall-cols,8),minmax(0,1fr));}",
+            ".mtHomeActorWallGrid{display:flex;flex-wrap:nowrap;gap:1.1em;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
+            ".mtHomeActorWallGrid::-webkit-scrollbar{display:none;}",
+            ".mtHomeActorWallGrid .mtHomeActorWallCard{flex:0 0 clamp(92px,8.5vw,128px);}",
+            ".mtHomeActorWallGrid .mtHomeActorWallAvatar{max-width:100%;}",
             ".mtHomeActorWallCard{align-items:center;background:none;border:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;min-width:0;padding:0;text-align:center;}",
             ".mtHomeActorWallAvatar{aspect-ratio:1;background:var(--mt-avatar-bg,rgba(128,128,128,.12));border-radius:50%;display:block;max-width:var(--mt-wall-avatar-max,6.5em);overflow:hidden;width:100%;}",
             ".mtHomeActorWallAvatar img{display:block;height:100%;object-fit:cover;width:100%;}",
@@ -494,7 +545,9 @@
             ".mtActorStillsNav button{background:none;border:0;color:inherit;cursor:pointer;font-size:1.8rem;line-height:1;opacity:.55;padding:.1em .35em;}",
             ".mtActorStillsNav button:hover:not(:disabled){opacity:1;}",
             ".mtActorStillsNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtActorStillsGrid{display:grid;gap:12px;grid-template-columns:repeat(var(--mt-stills-cols,11),minmax(0,1fr));}",
+            ".mtActorStillsGrid{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
+            ".mtActorStillsGrid::-webkit-scrollbar{display:none;}",
+            ".mtActorStillsGrid .mtActorStillsCard{flex:0 0 clamp(128px,12vw,176px);}",
             ".mtActorStillsCard{aspect-ratio:3/4;background:rgba(128,128,128,.1);border:0;border-radius:.4em;cursor:zoom-in;min-width:0;overflow:hidden;padding:0;}",
             ".mtActorStillsCard img{display:block;height:100%;object-fit:cover;width:100%;}",
             ".mtActorStillsCard:hover img{transform:scale(1.025);}",
@@ -538,7 +591,7 @@
             ".mtActorGenrePill:hover{background:rgba(128,128,128,.16);}",
             ".mtActorGenrePill[aria-pressed=\"true\"]{background:rgba(128,128,128,.14);background:color-mix(in srgb,var(--theme-accent-text-color,#7c5cff) 12%,transparent);border-color:var(--theme-accent-text-color,#7c5cff);color:var(--theme-accent-text-color,#7c5cff);font-weight:600;}",
             ".mtActorGenrePillCount{font-variant-numeric:tabular-nums;margin-left:.35em;opacity:.68;}",
-            ".mtActorGenreGrid{display:grid;gap:1.2em;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:1em;}",
+            ".mtActorGenreGrid{display:grid;gap:1.2em;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:.8em;}",
             ".mtActorGenreFooter{margin-top:.2em;}"
         ].join("");
         var style = document.createElement("style");
@@ -2157,22 +2210,26 @@
         var grid = section.querySelector(".mtHomeActorWallGrid");
         var prev = section.querySelector(".mtHomeActorWallPrev");
         var next = section.querySelector(".mtHomeActorWallNext");
+        function syncWallNav() {
+            var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
+            prev.disabled = grid.scrollLeft <= 4;
+            prev.hidden = maxLeft <= 4;
+            next.disabled = grid.scrollLeft >= maxLeft - 4;
+            next.hidden = maxLeft <= 4;
+        }
         prev.addEventListener("click", function () {
-            var hw = state.homeWall;
-            if (hw && hw.page > 0) {
-                hw.page--;
-                hw.renderKey = "";
-                ensureHomeActorWall();
-            }
+            grid.scrollBy({ left: grid.clientWidth * 0.85, behavior: "smooth" });
         });
         next.addEventListener("click", function () {
-            var hw = state.homeWall;
-            if (hw) {
-                hw.page++;
-                hw.renderKey = "";
-                ensureHomeActorWall();
-            }
+            grid.scrollBy({ left: grid.clientWidth * 0.85, behavior: "smooth" });
         });
+        var hwNavTicking = false;
+        grid.addEventListener("scroll", function () {
+            if (hwNavTicking) return;
+            hwNavTicking = true;
+            requestAnimationFrame(function () { hwNavTicking = false; syncWallNav(); });
+        }, { passive: true });
+        enableStripDragScroll(grid);
         grid.addEventListener("click", function (event) {
             var card = event.target && event.target.closest ? event.target.closest(".mtHomeActorWallCard") : null;
             if (!card) {
@@ -2218,45 +2275,36 @@
         if (hw.page < 0) {
             hw.page = 0;
         }
-        var renderKey = cols + "x" + rows + "|" + hw.page + "|" + hw.actors.length;
-        if (hw.renderKey === renderKey && hw.section.querySelector(".mtHomeActorWallCard")) {
+        var renderKey = hw.actors.length + "|" + (hw.actors[0] && hw.actors[0].id) + "|" + (hw.actors[hw.actors.length - 1] && hw.actors[hw.actors.length - 1].id);
+        var grid = hw.section.querySelector(".mtHomeActorWallGrid");
+        var prev = hw.section.querySelector(".mtHomeActorWallPrev");
+        var next = hw.section.querySelector(".mtHomeActorWallNext");
+        var savedLeft = grid.scrollLeft;
+        if (hw.renderKey === renderKey && grid.querySelector(".mtHomeActorWallCard")) {
+            var maxLeftNow = Math.max(0, grid.scrollWidth - grid.clientWidth);
+            if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeftNow <= 4; }
+            if (next) { next.disabled = grid.scrollLeft >= maxLeftNow - 4; next.hidden = maxLeftNow <= 4; }
             return;
         }
         hw.renderKey = renderKey;
         hw.section.hidden = false;
-        hw.section.style.setProperty("--mt-wall-cols", String(cols));
-        hw.section.style.setProperty("--mt-wall-avatar-max", cols >= 12 ? "6.5em" : (cols >= 6 ? "7.5em" : "8.5em"));
-        var grid = hw.section.querySelector(".mtHomeActorWallGrid");
-        var prev = hw.section.querySelector(".mtHomeActorWallPrev");
-        var next = hw.section.querySelector(".mtHomeActorWallNext");
-        var pageActors = hw.actors.slice(hw.page * pageSize, (hw.page + 1) * pageSize);
-        grid.innerHTML = pageActors.map(function (actor, index) {
+        grid.innerHTML = hw.actors.map(function (actor) {
             return '<button type="button" class="mtHomeActorWallCard" data-id="' + escapeHtml(actor.id) +
                 '" data-name="' + escapeHtml(actor.name) + '" data-server-id="' + escapeHtml(actor.serverId || "") + '" aria-label="查看演员：' + escapeHtml(actor.name) + '">' +
-                '<span class="mtHomeActorWallAvatar"><img alt="" decoding="async" loading="' + (index < cols ? "eager" : "lazy") + '" src="' + escapeHtml(actor.imageUrl) + '"/></span>' +
+                '<span class="mtHomeActorWallAvatar"><img alt="" decoding="async" loading="lazy" src="' + escapeHtml(actor.imageUrl) + '"/></span>' +
                 '<span class="mtHomeActorWallName" title="' + escapeHtml(actor.name) + '">' + escapeHtml(actor.name) + '</span>' +
                 '</button>';
         }).join("");
         Array.prototype.forEach.call(grid.querySelectorAll("img"), function (img) {
             img.addEventListener("error", function () {
                 var card = img.closest(".mtHomeActorWallCard");
-                var id = card ? card.getAttribute("data-id") : "";
-                if (!id || !hw.actors) {
-                    return;
-                }
-                hw.actors = hw.actors.filter(function (actor) { return actor.id !== id; });
-                hw.renderKey = "";
-                ensureHomeActorWall();
+                if (card) { card.remove(); }
             });
         });
-        if (prev) {
-            prev.disabled = hw.page <= 0;
-            prev.hidden = maxPage === 0;
-        }
-        if (next) {
-            next.disabled = hw.page >= maxPage;
-            next.hidden = maxPage === 0;
-        }
+        grid.scrollLeft = savedLeft;
+        var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
+        if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeft <= 4; }
+        if (next) { next.disabled = grid.scrollLeft >= maxLeft - 4; next.hidden = maxLeft <= 4; }
     }
 
     function ensureHomeActorWall() {
@@ -2461,22 +2509,26 @@
         var grid = section.querySelector(".mtActorStillsGrid");
         var prev = section.querySelector(".mtActorStillsPrev");
         var next = section.querySelector(".mtActorStillsNext");
+        function syncStillsNav() {
+            var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
+            prev.disabled = grid.scrollLeft <= 4;
+            prev.hidden = maxLeft <= 4;
+            next.disabled = grid.scrollLeft >= maxLeft - 4;
+            next.hidden = maxLeft <= 4;
+        }
         prev.addEventListener("click", function () {
-            var st = state.stills;
-            if (st && st.page > 0) {
-                st.page--;
-                st.renderKey = "";
-                ensureActorStills();
-            }
+            grid.scrollBy({ left: -grid.clientWidth * 0.85, behavior: "smooth" });
         });
         next.addEventListener("click", function () {
-            var st = state.stills;
-            if (st) {
-                st.page++;
-                st.renderKey = "";
-                ensureActorStills();
-            }
+            grid.scrollBy({ left: grid.clientWidth * 0.85, behavior: "smooth" });
         });
+        var stillsNavTicking = false;
+        grid.addEventListener("scroll", function () {
+            if (stillsNavTicking) return;
+            stillsNavTicking = true;
+            requestAnimationFrame(function () { stillsNavTicking = false; syncStillsNav(); });
+        }, { passive: true });
+        enableStripDragScroll(grid);
         grid.addEventListener("click", function (event) {
             var card = event.target && event.target.closest ? event.target.closest(".mtActorStillsCard") : null;
             if (!card) {
@@ -2531,35 +2583,31 @@
         if (st.section.parentNode !== anchor.parentNode || st.section.nextSibling !== anchor) {
             anchor.parentNode.insertBefore(st.section, anchor);
         }
-        var renderKey = cols + "x" + rows + "|" + st.page + "|" + st.photos.length;
+        var renderKey = st.photos.length + "|" + st.key;
+        var grid = st.section.querySelector(".mtActorStillsGrid");
+        var prev = st.section.querySelector(".mtActorStillsPrev");
+        var next = st.section.querySelector(".mtActorStillsNext");
+        var savedLeft = grid.scrollLeft;
         if (st.renderKey === renderKey && st.section.querySelector(".mtActorStillsCard")) {
+            var maxLeftNow = Math.max(0, grid.scrollWidth - grid.clientWidth);
+            if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeftNow <= 4; }
+            if (next) { next.disabled = grid.scrollLeft >= maxLeftNow - 4; next.hidden = maxLeftNow <= 4; }
             return;
         }
         st.renderKey = renderKey;
-        st.section.style.setProperty("--mt-stills-cols", String(cols));
         var count = st.section.querySelector(".mtActorStillsCount");
         if (count) {
             count.textContent = "共 " + st.photos.length + " 张";
         }
-        var grid = st.section.querySelector(".mtActorStillsGrid");
-        var start = st.page * pageSize;
-        var pagePhotos = st.photos.slice(start, start + pageSize);
-        grid.innerHTML = pagePhotos.map(function (path, index) {
-            var globalIndex = start + index;
+        grid.innerHTML = st.photos.map(function (path, globalIndex) {
             return '<button type="button" class="mtActorStillsCard" data-index="' + globalIndex + '" aria-label="查看写真 ' + (globalIndex + 1) + '">' +
                 '<img alt="" loading="lazy" decoding="async" src="' + escapeHtml(stillImageUrl(path)) + '"/>' +
                 '</button>';
         }).join("");
-        var prev = st.section.querySelector(".mtActorStillsPrev");
-        var next = st.section.querySelector(".mtActorStillsNext");
-        if (prev) {
-            prev.disabled = st.page <= 0;
-            prev.hidden = maxPage === 0;
-        }
-        if (next) {
-            next.disabled = st.page >= maxPage;
-            next.hidden = maxPage === 0;
-        }
+        grid.scrollLeft = savedLeft;
+        var maxLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
+        if (prev) { prev.disabled = grid.scrollLeft <= 4; prev.hidden = maxLeft <= 4; }
+        if (next) { next.disabled = grid.scrollLeft >= maxLeft - 4; next.hidden = maxLeft <= 4; }
     }
 
     function ensureActorStills() {
@@ -3131,6 +3179,7 @@
             st.total = Number(data.total) || 0;
             var items = Object.prototype.toString.call(data.items) === "[object Array]" ? data.items : [];
             st.items = append ? st.items.concat(items) : items;
+            st.gridAppend = append;
             renderActorGenreSection(st);
         }).catch(function () {
             if (state.actorGenres !== st || st.itemId !== itemId || st.requestSeq !== seq) {
