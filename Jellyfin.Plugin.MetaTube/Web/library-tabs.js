@@ -43,7 +43,8 @@
         configPromise: null,
         configData: null,
         homeWall: null,
-        stills: null
+        stills: null,
+        actorGenres: null
     };
 
     function getToken() {
@@ -508,7 +509,18 @@
             "body.mtLibraryPage .view:not(.hide).withTabs .cardText.cardText-first .cardMediaInfoItem{display:block;max-width:100%;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;width:100%!important;}",
             "body.mtLibraryPage .view:not(.hide).withTabs .cardText.cardText-secondary{margin-top:4px;}",
             ".tabs-viewmenubar .metaTubeActorTabButton{margin:0!important;}",
-            ".view:not(.hide).withTabs .mtLibTagFilterHeader .mtLibTagFilterTitle{font-size:1.25em;}"
+            ".view:not(.hide).withTabs .mtLibTagFilterHeader .mtLibTagFilterTitle{font-size:1.25em;}",
+            ".mtActorGenreSection{margin:0 0 1.6em;min-width:0;}",
+            ".mtActorGenreClear{font-size:.85em;margin-left:auto;padding:.25em .8em;}",
+            ".mtActorGenrePills{display:flex;flex-wrap:nowrap;gap:.5em;margin-top:.2em;overflow-x:auto;scrollbar-width:none;user-select:none;}",
+            ".mtActorGenrePills::-webkit-scrollbar{display:none;}",
+            ".mtActorGenrePills.is-dragging{cursor:grabbing;}",
+            ".mtActorGenrePill{background:rgba(128,128,128,.08);border:1px solid rgba(128,128,128,.32);border-radius:999px;color:inherit;cursor:pointer;flex:0 0 auto;font-size:.92em;line-height:1.4;padding:.32em .85em;white-space:nowrap;transition:background .15s ease,border-color .15s ease,color .15s ease;}",
+            ".mtActorGenrePill:hover{background:rgba(128,128,128,.16);}",
+            ".mtActorGenrePill[aria-pressed=\"true\"]{background:rgba(128,128,128,.14);background:color-mix(in srgb,var(--theme-accent-text-color,#7c5cff) 12%,transparent);border-color:var(--theme-accent-text-color,#7c5cff);color:var(--theme-accent-text-color,#7c5cff);font-weight:600;}",
+            ".mtActorGenrePillCount{font-variant-numeric:tabular-nums;margin-left:.35em;opacity:.68;}",
+            ".mtActorGenreGrid{display:grid;gap:1.2em;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:1em;}",
+            ".mtActorGenreFooter{margin-top:.2em;}"
         ].join("");
         var style = document.createElement("style");
         style.id = "metatube-library-tabs-style";
@@ -2636,6 +2648,479 @@
         renderActorStillsSection(st, anchor, detail, itemId);
     }
 
+    function removeActorGenreSection(st) {
+        if (st && st.section && st.section.parentNode) {
+            st.section.parentNode.removeChild(st.section);
+        }
+        if (st) {
+            st.section = null;
+            st.renderKey = "";
+            st.pillStructureKey = "";
+            st.gridRenderKey = "";
+            st.footerRenderKey = "";
+        }
+    }
+
+    function freshActorGenreState() {
+        return {
+            itemId: "",
+            item: null,
+            itemLoading: "",
+            key: "",
+            genresData: null,
+            selected: [],
+            items: [],
+            total: 0,
+            loading: false,
+            error: false,
+            section: null,
+            renderKey: "",
+            requestSeq: 0,
+            totalWorks: null,
+            taxonomyLoaded: false,
+            lastGroups: "",
+            errorAppend: false,
+            pills: [],
+            pillStructureKey: "",
+            gridRenderKey: "",
+            footerRenderKey: "",
+            suppressClickUntil: 0
+        };
+    }
+
+    function resetActorGenreState(st, itemId) {
+        st.requestSeq++;
+        removeActorGenreSection(st);
+        st.itemId = itemId || "";
+        st.item = null;
+        st.itemLoading = "";
+        st.key = itemId ? ((getServerId() || "") + ":" + itemId) : "";
+        st.genresData = null;
+        st.totalWorks = null;
+        st.selected = [];
+        st.items = [];
+        st.total = 0;
+        st.loading = false;
+        st.error = false;
+        st.errorAppend = false;
+        st.lastGroups = "";
+        st.pills = [];
+        st.suppressClickUntil = 0;
+    }
+
+    function sanitizeActorGenreRawName(name) {
+        return String(name == null ? "" : name).replace(/[|\r\n]/g, "").trim();
+    }
+
+    function buildActorGenreGroups(st) {
+        var selected = st.selected || [];
+        var pills = st.pills || [];
+        var groups = [];
+        selected.forEach(function (key) {
+            var pill = null;
+            for (var i = 0; i < pills.length; i++) {
+                if (pills[i].name === key) {
+                    pill = pills[i];
+                    break;
+                }
+            }
+            if (!pill) {
+                return;
+            }
+            var rawNames = (pill.rawNames && pill.rawNames.length ? pill.rawNames : [pill.name]).map(sanitizeActorGenreRawName).filter(function (n) { return !!n; });
+            if (rawNames.length) {
+                groups.push(rawNames.join("|"));
+            }
+        });
+        return groups.join("\n");
+    }
+
+    function buildActorGenrePills(rawGenres) {
+        var useCanonical = genresLookLikeR18(rawGenres);
+        var entries = useCanonical ? buildCanonicalGenres(rawGenres) : buildNativeGenres(rawGenres);
+        var pills = [];
+        (entries || []).forEach(function (entry) {
+            var name = String((entry && entry.name) || "").trim();
+            var count = Number(entry && entry.count) || 0;
+            if (!name || count <= 0) {
+                return;
+            }
+            var rawNames = entry.rawNames && entry.rawNames.length ? entry.rawNames.slice() : [name];
+            pills.push({ key: name, name: name, count: count, rawNames: rawNames });
+        });
+        pills.sort(function (a, b) {
+            if (b.count !== a.count) {
+                return b.count - a.count;
+            }
+            return a.name.localeCompare(b.name);
+        });
+        return pills.slice(0, 36);
+    }
+
+    function createActorGenreSection(st) {
+        var section = document.createElement("section");
+        section.className = "verticalSection mtActorGenreSection";
+        section.innerHTML =
+            '<div class="mtActorStillsHeader padded-left padded-left-page padded-right">' +
+                '<h2>流派筛选</h2>' +
+                '<span class="mtActorStillsCount"></span>' +
+                '<button type="button" class="mtLibBtn mtActorGenreClear" hidden>清除筛选</button>' +
+            '</div>' +
+            '<div class="padded-left padded-left-page padded-right"><div class="mtActorGenrePills"></div></div>' +
+            '<div class="mtActorGenreGrid padded-left padded-left-page padded-right"></div>' +
+            '<div class="mtActorGenreFooter padded-left padded-left-page padded-right"></div>';
+        var pillsEl = section.querySelector(".mtActorGenrePills");
+
+        section.addEventListener("click", function (event) {
+            var target = event.target;
+            if (!target || !target.closest) {
+                return;
+            }
+            var current = state.actorGenres;
+            if (!current || current.section !== section) {
+                return;
+            }
+            var clearBtn = target.closest(".mtActorGenreClear");
+            if (clearBtn && section.contains(clearBtn)) {
+                if (current.selected.length) {
+                    current.selected = [];
+                    requestActorGenres(current, { groups: "" });
+                }
+                return;
+            }
+            var moreBtn = target.closest(".mtActorGenreMore");
+            if (moreBtn && section.contains(moreBtn)) {
+                if (!current.loading) {
+                    requestActorGenres(current, { append: true, groups: current.lastGroups });
+                }
+                return;
+            }
+            var retryBtn = target.closest(".mtActorGenreRetry");
+            if (retryBtn && section.contains(retryBtn)) {
+                if (!current.loading) {
+                    requestActorGenres(current, { append: !!current.errorAppend, groups: current.lastGroups });
+                }
+                return;
+            }
+            var pillBtn = target.closest(".mtActorGenrePill");
+            if (pillBtn && section.contains(pillBtn)) {
+                if (Date.now() < current.suppressClickUntil) {
+                    event.preventDefault();
+                    return;
+                }
+                var idx = Number(pillBtn.getAttribute("data-index"));
+                var pill = current.pills[idx];
+                if (!pill) {
+                    return;
+                }
+                var pos = current.selected.indexOf(pill.name);
+                if (pos >= 0) {
+                    current.selected.splice(pos, 1);
+                } else {
+                    current.selected.push(pill.name);
+                }
+                var groups = buildActorGenreGroups(current);
+                pillBtn.setAttribute("aria-pressed", pos >= 0 ? "false" : "true");
+                if (groups !== current.lastGroups) {
+                    requestActorGenres(current, { groups: groups });
+                } else {
+                    renderActorGenreSection(current);
+                }
+            }
+        });
+
+        pillsEl.addEventListener("wheel", function (event) {
+            if (pillsEl.scrollWidth <= pillsEl.clientWidth) {
+                return;
+            }
+            var delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+            if (!delta) {
+                return;
+            }
+            var maxScroll = pillsEl.scrollWidth - pillsEl.clientWidth;
+            var canScroll = (delta < 0 && pillsEl.scrollLeft > 0) || (delta > 0 && pillsEl.scrollLeft < maxScroll - 1);
+            if (canScroll) {
+                event.preventDefault();
+                pillsEl.scrollLeft = Math.max(0, Math.min(maxScroll, pillsEl.scrollLeft + delta));
+            }
+        }, { passive: false });
+
+        pillsEl.addEventListener("mousedown", function (event) {
+            if (event.button !== 0 || pillsEl.scrollWidth <= pillsEl.clientWidth) {
+                return;
+            }
+            var startX = event.clientX;
+            var startScroll = pillsEl.scrollLeft;
+            var moved = false;
+            function onMove(e) {
+                var dx = e.clientX - startX;
+                if (Math.abs(dx) > 5) {
+                    moved = true;
+                    pillsEl.classList.add("is-dragging");
+                }
+                if (moved) {
+                    pillsEl.scrollLeft = startScroll - dx;
+                }
+            }
+            function onUp() {
+                window.removeEventListener("mousemove", onMove, true);
+                window.removeEventListener("mouseup", onUp, true);
+                pillsEl.classList.remove("is-dragging");
+                if (moved) {
+                    st.suppressClickUntil = Date.now() + 120;
+                }
+            }
+            window.addEventListener("mousemove", onMove, true);
+            window.addEventListener("mouseup", onUp, true);
+        });
+
+        return section;
+    }
+
+    function placeActorGenreSection(st, anchor) {
+        var parent = anchor && anchor.parentNode;
+        if (!parent) {
+            return false;
+        }
+        var prev = anchor.previousElementSibling;
+        // Keep .mtActorStillsSection.nextSibling === anchor so ensureActorStills won't fight us.
+        var beforeNode = (prev && prev.classList && prev.classList.contains("mtActorStillsSection")) ? prev : anchor;
+        if (st.section.parentNode !== parent || st.section.nextSibling !== beforeNode) {
+            parent.insertBefore(st.section, beforeNode);
+        }
+        return true;
+    }
+
+    function renderActorGenreSection(st) {
+        if (state.actorGenres !== st) {
+            return;
+        }
+        var detail = getActiveItemDetailView();
+        var anchor = findStillsAnchor(detail);
+        if (!anchor || !anchor.parentNode) {
+            return;
+        }
+        if (st.genresData !== null) {
+            st.pills = buildActorGenrePills(st.genresData);
+            if (st.totalWorks === 0 || !st.pills.length) {
+                removeActorGenreSection(st);
+                return;
+            }
+        } else if (!st.error) {
+            return;
+        } else {
+            st.pills = [];
+        }
+
+        if (!st.section) {
+            st.section = createActorGenreSection(st);
+        }
+        if (!placeActorGenreSection(st, anchor)) {
+            return;
+        }
+
+        var countEl = st.section.querySelector(".mtActorStillsCount");
+        if (countEl) {
+            countEl.textContent = st.genresData !== null ? ("共 " + st.total + " 部") : "";
+        }
+        var clearBtn = st.section.querySelector(".mtActorGenreClear");
+        if (clearBtn) {
+            clearBtn.hidden = !st.selected.length;
+        }
+
+        var pillsEl = st.section.querySelector(".mtActorGenrePills");
+        var structureSig = st.pills.map(function (p) { return p.name + ":" + p.count; }).join("|");
+        if (st.pillStructureKey !== structureSig) {
+            pillsEl.innerHTML = st.pills.map(function (p, idx) {
+                return '<button type="button" class="mtActorGenrePill" data-index="' + idx + '" data-genre-name="' + escapeHtml(p.name) +
+                    '" aria-pressed="false">' + escapeHtml(p.name) +
+                    '<span class="mtActorGenrePillCount">' + p.count + '</span></button>';
+            }).join("");
+            st.pillStructureKey = structureSig;
+        }
+        var pillButtons = pillsEl.querySelectorAll(".mtActorGenrePill");
+        for (var i = 0; i < pillButtons.length; i++) {
+            var pname = pillButtons[i].getAttribute("data-genre-name") || "";
+            var pressed = st.selected.indexOf(pname) >= 0;
+            if (pillButtons[i].getAttribute("aria-pressed") !== (pressed ? "true" : "false")) {
+                pillButtons[i].setAttribute("aria-pressed", pressed ? "true" : "false");
+            }
+        }
+
+        var grid = st.section.querySelector(".mtActorGenreGrid");
+        var gridSig = st.items.map(function (it) { return String(it && it.id); }).join(",");
+        if (st.gridRenderKey !== gridSig) {
+            grid.innerHTML = st.items.map(function (it, index) {
+                var id = String((it && it.id) || "");
+                var loadingAttr = index < 24 ? "eager" : "lazy";
+                return '<div class="mtLibTagVideoCard" data-item-id="' + escapeHtml(id) +
+                    '" data-item-type="' + escapeHtml(String((it && it.type) || "Movie")) + '" title="' + escapeHtml((it && it.name) || "") + '">' +
+                    '<div class="mtLibTagVideoPoster"><img src="/emby/Items/' + encodeURIComponent(id) +
+                    '/Images/Primary?maxHeight=360" loading="' + loadingAttr + '" alt="" /></div>' +
+                    '<div class="mtLibTagVideoName">' + escapeHtml((it && it.name) || "") + '</div>' +
+                    (it && it.year ? '<div class="mtLibTagVideoYear">' + escapeHtml(String(it.year)) + '</div>' : "") +
+                    '</div>';
+            }).join("");
+            st.gridRenderKey = gridSig;
+        }
+
+        var footerHtml = "";
+        if (st.loading) {
+            footerHtml = '<div class="mtLibEmpty" style="text-align:center">加载中…</div>';
+        } else if (st.error) {
+            footerHtml = '<div style="margin-top:1.2em;text-align:center"><button type="button" class="mtLibBtn mtActorGenreRetry">读取失败，点击重试</button></div>';
+        } else if (!st.items.length && st.selected.length) {
+            footerHtml = '<div class="mtLibEmpty" style="text-align:center">没有同时包含这些流派的作品</div>';
+        } else if (st.items.length < st.total) {
+            footerHtml = '<div style="margin-top:1.2em;text-align:center"><button type="button" class="mtLibBtn mtActorGenreMore">加载更多（剩余 ' +
+                (st.total - st.items.length) + ' 部）</button></div>';
+        }
+        if (st.footerRenderKey !== footerHtml) {
+            st.section.querySelector(".mtActorGenreFooter").innerHTML = footerHtml;
+            st.footerRenderKey = footerHtml;
+        }
+    }
+
+    function requestActorGenres(st, opts) {
+        opts = opts || {};
+        var append = !!opts.append;
+        if (append && st.items.length >= st.total && st.genresData !== null && !st.error) {
+            return;
+        }
+        var groups = opts.groups !== undefined ? String(opts.groups || "") : buildActorGenreGroups(st);
+        var startIndex = append ? st.items.length : 0;
+        var itemId = st.itemId;
+        var seq = ++st.requestSeq;
+        st.loading = true;
+        st.error = false;
+        st.errorAppend = false;
+        st.lastGroups = groups;
+        renderActorGenreSection(st);
+
+        var personId = (st.item && st.item.InternalId) || itemId;
+        var prep = st.taxonomyLoaded
+            ? Promise.resolve()
+            : loadTaxonomy().then(function (tax) {
+                state.taxonomyData = tax || { categories: {}, customTags: [], decisions: {} };
+                st.taxonomyLoaded = true;
+            }).catch(function () {
+                st.taxonomyLoaded = true;
+            });
+
+        prep.then(function () {
+            if (state.actorGenres !== st || st.itemId !== itemId || st.requestSeq !== seq) {
+                return null;
+            }
+            return apiGet("actors/genre-items", {
+                userId: getUserId(),
+                personId: personId,
+                parentId: "",
+                groups: groups,
+                startIndex: startIndex,
+                limit: 60
+            });
+        }).then(function (data) {
+            if (!data || state.actorGenres !== st || st.itemId !== itemId || st.requestSeq !== seq) {
+                return;
+            }
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            st.loading = false;
+            st.error = false;
+            if (Object.prototype.toString.call(data.genres) === "[object Array]") {
+                st.genresData = data.genres;
+            } else if (st.genresData === null) {
+                st.genresData = [];
+            }
+            if (typeof data.totalWorks === "number") {
+                st.totalWorks = data.totalWorks;
+            }
+            st.total = Number(data.total) || 0;
+            var items = Object.prototype.toString.call(data.items) === "[object Array]" ? data.items : [];
+            st.items = append ? st.items.concat(items) : items;
+            renderActorGenreSection(st);
+        }).catch(function () {
+            if (state.actorGenres !== st || st.itemId !== itemId || st.requestSeq !== seq) {
+                return;
+            }
+            st.loading = false;
+            st.error = true;
+            st.errorAppend = append;
+            renderActorGenreSection(st);
+        });
+    }
+
+    function ensureActorGenreFilter() {
+        if (!state.configData) {
+            loadPluginConfig();
+            return;
+        }
+        if (!state.actorGenres) {
+            state.actorGenres = freshActorGenreState();
+        }
+        var st = state.actorGenres;
+        var detail = getActiveItemDetailView();
+        var params = parseHashParams();
+        var itemId = params.id || "";
+        if (!detail || !itemId) {
+            if (st.itemId || st.section) {
+                resetActorGenreState(st, "");
+            } else {
+                removeActorGenreSection(st);
+            }
+            return;
+        }
+        if (st.itemId !== itemId) {
+            resetActorGenreState(st, itemId);
+        }
+        if (!userEnhanceSetting(state.configData, "EnableActorGenreFilter", true)) {
+            removeActorGenreSection(st);
+            return;
+        }
+        if (!st.item) {
+            if (st.itemLoading === itemId) {
+                return;
+            }
+            st.itemLoading = itemId;
+            Promise.resolve().then(function () {
+                if (window.ApiClient && ApiClient.getItem) {
+                    return ApiClient.getItem(getUserId(), itemId);
+                }
+                return null;
+            }).then(function (item) {
+                if (st.itemId !== itemId) {
+                    return;
+                }
+                st.item = item || null;
+                st.itemLoading = "";
+                ensureActorGenreFilter();
+            }).catch(function () {
+                if (st.itemId === itemId) {
+                    st.itemLoading = "";
+                }
+            });
+            return;
+        }
+        if (st.item.Type !== "Person") {
+            removeActorGenreSection(st);
+            return;
+        }
+        if (st.genresData === null) {
+            if (!st.loading && !st.error) {
+                requestActorGenres(st, { groups: "" });
+            }
+            renderActorGenreSection(st);
+            return;
+        }
+        var groups = buildActorGenreGroups(st);
+        if (groups !== st.lastGroups && !st.loading) {
+            requestActorGenres(st, { groups: groups });
+            return;
+        }
+        renderActorGenreSection(st);
+    }
+
     function removeCustomLibraryTabs() {
         Array.prototype.forEach.call(document.querySelectorAll(".metaTubeActorTabButton"), function (btn) {
             btn.remove();
@@ -2747,6 +3232,7 @@
         }
         ensureHomeActorWall();
         ensureActorStills();
+        ensureActorGenreFilter();
         var configStamp = currentConfigStamp();
         if (!state.configData || (configStamp && state.configStamp !== configStamp)) {
             loadPluginConfig().then(function () {

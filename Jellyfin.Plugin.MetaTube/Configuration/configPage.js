@@ -4817,6 +4817,7 @@ define([], function () {
                 }
                 metaTubeSetChecked(page, '#chkEnableActorWall', metaTubeUserBool(userEnhance, config, 'EnableActorWall', false));
                 metaTubeSetChecked(page, '#chkEnableActorStills', metaTubeUserBool(userEnhance, config, 'EnableActorStills', false));
+                metaTubeSetChecked(page, '#chkEnableActorGenreFilter', metaTubeUserBool(userEnhance, config, 'EnableActorGenreFilter', true));
                 metaTubeUpdateActorWallSortState(page);
                 metaTubeUpdateEnhanceConditionalStates(page);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
@@ -5685,6 +5686,7 @@ define([], function () {
                     userSettings.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     userSettings.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
+                    userSettings.EnableActorGenreFilter = $('#chkEnableActorGenreFilter', form).prop('checked');
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.ActorWallLayout = $('#selectActorWallLayout', form).val() || "auto";
                     userSettings.ActorStillsLayout = $('#selectActorStillsLayout', form).val() || "auto";

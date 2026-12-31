@@ -3434,6 +3434,13 @@
                             <span>演员详情显示写真</span>
                         </label>
                     </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="chkEnableActorGenreFilter" is="emby-checkbox" name="chkEnableActorGenreFilter" type="checkbox"/>
+                            <span>演员详情显示流派筛选</span>
+                        </label>
+                        <div class="fieldDescription">在演员详情页显示作品流派胶囊（可多选交集）和筛选后的作品列表。</div>
+                    </div>
                     <div class="metaTubeLayoutSettingGrid">
                         <div class="selectContainer">
                             <label class="inputLabel inputLabel-float" for="selectActorWallLayout">演员布局</label>
@@ -8400,6 +8407,7 @@
                 }
                 metaTubeSetChecked(page, '#chkEnableActorWall', metaTubeUserBool(userEnhance, config, 'EnableActorWall', false));
                 metaTubeSetChecked(page, '#chkEnableActorStills', metaTubeUserBool(userEnhance, config, 'EnableActorStills', false));
+                metaTubeSetChecked(page, '#chkEnableActorGenreFilter', metaTubeUserBool(userEnhance, config, 'EnableActorGenreFilter', true));
                 metaTubeUpdateActorWallSortState(page);
                 metaTubeUpdateEnhanceConditionalStates(page);
                 metaTubeSetChecked(page, '#chkEnableCollections', config.EnableCollections);
@@ -9268,6 +9276,7 @@
                     userSettings.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     userSettings.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
+                    userSettings.EnableActorGenreFilter = $('#chkEnableActorGenreFilter', form).prop('checked');
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
                     userSettings.ActorWallLayout = $('#selectActorWallLayout', form).val() || "auto";
                     userSettings.ActorStillsLayout = $('#selectActorStillsLayout', form).val() || "auto";

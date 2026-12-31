@@ -96,6 +96,17 @@ public class GetLibraryMetaItemsRequest : IReturn<object>
     public string Limit { get; set; }
 }
 
+[Route("/MetaTube/actors/genre-items", "GET")]
+public class GetActorGenreItemsRequest : IReturn<object>
+{
+    public string UserId { get; set; }
+    public string PersonId { get; set; }
+    public string ParentId { get; set; }
+    public string Groups { get; set; }
+    public string StartIndex { get; set; }
+    public string Limit { get; set; }
+}
+
 [Route("/MetaTube/library/tags", "GET")]
 public class GetLibraryTagListRequest : IReturn<object>
 {
@@ -198,6 +209,33 @@ public class ActorApiService : IService, IRequiresRequest
     private static readonly object GenreCacheLock = new();
     private static readonly Dictionary<string, GenreCacheEntry> GenreCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, GenreCacheEntry> TagCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly object ActorGenreCacheLock = new();
+    private static readonly Dictionary<string, ActorGenreCacheEntry> ActorGenreCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan ActorGenreCacheDuration = TimeSpan.FromSeconds(90);
+
+    private sealed class ActorGenreCacheEntry
+    {
+        public DateTime CreatedAtUtc;
+        public List<ActorGenreWorkItem> Works;
+        public List<ActorGenreCountItem> Genres;
+    }
+
+    private sealed class ActorGenreWorkItem
+    {
+        public long InternalId;
+        public string Name;
+        public DateTimeOffset? PremiereDate;
+        public int? ProductionYear;
+        public string TypeName;
+        public string[] Genres;
+    }
+
+    private sealed class ActorGenreCountItem
+    {
+        public string Name;
+        public int Count;
+    }
 
     private sealed class CacheEntry
     {
@@ -1678,6 +1716,217 @@ public class ActorApiService : IService, IRequiresRequest
         catch (Exception exception)
         {
             ActorRuntime.WriteLog("获取片商/标签影片失败: " + exception.Message);
+            return new { error = TrimForMessage(exception.Message) };
+        }
+    }
+
+    public object Get(GetActorGenreItemsRequest request)
+    {
+        try
+        {
+            var authError = AuthorizeUserRead(request?.UserId, out _);
+            if (authError != null) { return authError; }
+            var libraryManager = ActorRuntime.LibraryManager;
+            var userManager = ActorRuntime.UserManager;
+            if (libraryManager == null || userManager == null)
+            {
+                return new { error = "actor runtime not ready" };
+            }
+
+            Guid userGuid;
+            var targetUser = Guid.TryParse(request?.UserId, out userGuid) ? userManager.GetUserById(userGuid) : null;
+            if (targetUser == null)
+            {
+                return new { error = "invalid user" };
+            }
+
+            var rawGroups = request?.Groups ?? string.Empty;
+            if (rawGroups.Length > 8192)
+            {
+                return new { error = "Groups 参数过长（最多 8192 字符）" };
+            }
+
+            var groups = new List<List<string>>();
+            foreach (var rawGroup in rawGroups.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (groups.Count >= 20)
+                {
+                    break;
+                }
+                var candidates = new List<string>();
+                foreach (var rawCandidate in rawGroup.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var candidate = rawCandidate.Trim();
+                    if (candidate.Length > 0 && !candidates.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                    {
+                        candidates.Add(candidate);
+                        if (candidates.Count >= 50)
+                        {
+                            break;
+                        }
+                    }
+                }
+                if (candidates.Count > 0)
+                {
+                    groups.Add(candidates);
+                }
+            }
+
+            var personIdText = (request?.PersonId ?? string.Empty).Trim();
+            Person person = null;
+            if (long.TryParse(personIdText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var personInternalId))
+            {
+                person = libraryManager.GetItemById(personInternalId) as Person;
+            }
+            else if (Guid.TryParse(personIdText, out var personGuid))
+            {
+                var persons = libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    IncludeItemTypes = new[] { "Person" },
+                    Recursive = true
+                }) ?? Array.Empty<BaseItem>();
+                person = persons.OfType<Person>().FirstOrDefault(p => p.Id == personGuid);
+            }
+            if (person == null)
+            {
+                return new { error = "person not found" };
+            }
+
+            var parentId = (request?.ParentId ?? string.Empty).Trim();
+            var cacheKey = targetUser.Id.ToString("N") + "|" +
+                           person.InternalId.ToString(CultureInfo.InvariantCulture) + "|" + parentId;
+
+            List<ActorGenreWorkItem> works = null;
+            List<ActorGenreCountItem> genreCounts = null;
+            lock (ActorGenreCacheLock)
+            {
+                if (ActorGenreCache.TryGetValue(cacheKey, out var cached) &&
+                    DateTime.UtcNow - cached.CreatedAtUtc < ActorGenreCacheDuration)
+                {
+                    works = cached.Works;
+                    genreCounts = cached.Genres;
+                }
+            }
+
+            if (works == null || genreCounts == null)
+            {
+                var rawItems = libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    PersonIds = new[] { person.InternalId },
+                    MediaTypes = new[] { MediaType.Video },
+                    Recursive = true,
+                    IncludeItemTypes = new[] { "Movie", "Episode", "Video", "MusicVideo" }
+                }) ?? Array.Empty<BaseItem>();
+
+                var deduped = rawItems.Where(item => item != null)
+                    .GroupBy(item => item.InternalId)
+                    .Select(g => g.First())
+                    .ToList();
+                var scoped = FilterScopedItems(libraryManager, targetUser, request?.ParentId, deduped);
+
+                works = scoped.Where(item => item != null).Select(item => new ActorGenreWorkItem
+                {
+                    InternalId = item.InternalId,
+                    Name = item.Name ?? string.Empty,
+                    PremiereDate = item.PremiereDate,
+                    ProductionYear = item.ProductionYear,
+                    TypeName = item.GetType().Name,
+                    Genres = item.Genres ?? Array.Empty<string>()
+                }).ToList();
+
+                var countMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var displayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var work in works)
+                {
+                    var seenGenres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var rawGenre in work.Genres)
+                    {
+                        var genreName = (rawGenre ?? string.Empty).Trim();
+                        if (genreName.Length == 0 || !seenGenres.Add(genreName))
+                        {
+                            continue;
+                        }
+                        if (!displayNames.ContainsKey(genreName))
+                        {
+                            displayNames[genreName] = genreName;
+                        }
+                        countMap[genreName] = countMap.TryGetValue(genreName, out var c) ? c + 1 : 1;
+                    }
+                }
+                genreCounts = countMap
+                    .Select(kv => new ActorGenreCountItem { Name = displayNames[kv.Key], Count = kv.Value })
+                    .OrderByDescending(g => g.Count)
+                    .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+                    .Take(200)
+                    .ToList();
+
+                lock (ActorGenreCacheLock)
+                {
+                    var now = DateTime.UtcNow;
+                    foreach (var expiredKey in ActorGenreCache
+                        .Where(kv => now - kv.Value.CreatedAtUtc >= ActorGenreCacheDuration)
+                        .Select(kv => kv.Key)
+                        .ToList())
+                    {
+                        ActorGenreCache.Remove(expiredKey);
+                    }
+                    while (ActorGenreCache.Count >= 128 && ActorGenreCache.Count > 0)
+                    {
+                        var oldestKey = ActorGenreCache.OrderBy(kv => kv.Value.CreatedAtUtc).First().Key;
+                        ActorGenreCache.Remove(oldestKey);
+                    }
+                    ActorGenreCache[cacheKey] = new ActorGenreCacheEntry
+                    {
+                        CreatedAtUtc = now,
+                        Works = works,
+                        Genres = genreCounts
+                    };
+                }
+            }
+
+            var matched = works.Where(work =>
+            {
+                if (groups.Count == 0)
+                {
+                    return true;
+                }
+                var itemGenres = work.Genres ?? Array.Empty<string>();
+                return groups.All(group => itemGenres.Any(g =>
+                {
+                    var trimmed = (g ?? string.Empty).Trim();
+                    return trimmed.Length > 0 && group.Any(candidate => string.Equals(trimmed, candidate, StringComparison.OrdinalIgnoreCase));
+                }));
+            }).ToList();
+
+            var ordered = matched
+                .OrderByDescending(item => item.PremiereDate ?? DateTimeOffset.MinValue)
+                .ThenBy(item => item.Name ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
+            var start = ParseIntParam(request?.StartIndex, 0, 0, int.MaxValue);
+            var limit = ParseIntParam(request?.Limit, 60, 1, 120);
+            var page = ordered.Skip(start).Take(limit).Select(item => new
+            {
+                id = item.InternalId.ToString(CultureInfo.InvariantCulture),
+                name = item.Name ?? string.Empty,
+                year = item.ProductionYear,
+                type = item.TypeName
+            }).ToList<object>();
+
+            return new
+            {
+                personId = person.InternalId.ToString(CultureInfo.InvariantCulture),
+                name = person.Name ?? string.Empty,
+                totalWorks = works.Count,
+                genres = genreCounts.Select(g => new { name = g.Name, count = g.Count }).ToList(),
+                total = ordered.Count,
+                startIndex = start,
+                items = page
+            };
+        }
+        catch (Exception exception)
+        {
+            ActorRuntime.WriteLog("获取演员流派作品失败: " + exception);
             return new { error = TrimForMessage(exception.Message) };
         }
     }
