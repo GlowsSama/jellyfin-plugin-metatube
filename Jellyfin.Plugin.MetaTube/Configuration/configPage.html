@@ -3441,31 +3441,7 @@
                         </label>
                         <div class="fieldDescription">在演员详情页显示作品流派胶囊（可多选交集）和筛选后的作品列表。</div>
                     </div>
-                    <div class="metaTubeLayoutSettingGrid">
-                        <div class="selectContainer">
-                            <label class="inputLabel inputLabel-float" for="selectActorWallLayout">演员布局</label>
-                            <select class="emby-select-withcolor emby-select" id="selectActorWallLayout" is="emby-select" name="selectActorWallLayout" aria-label="演员布局">
-                                <option value="auto">自动（随宽度 / 缩放）</option>
-                                <option value="2x6">2 行 × 6 列（手机）</option>
-                                <option value="2x8">2 行 × 8 列（iPad 竖屏）</option>
-                                <option value="2x12">2 行 × 12 列（iPad 横屏 / Web）</option>
-                                <option value="2x16">2 行 × 16 列（宽屏）</option>
-                                <option value="2x20">2 行 × 20 列（超宽）</option>
-                                <option value="2x24">2 行 × 24 列（超宽）</option>
-                            </select>
-                        </div>
-                        <div class="selectContainer">
-                            <label class="inputLabel inputLabel-float" for="selectActorStillsLayout">写真布局</label>
-                            <select class="emby-select-withcolor emby-select" id="selectActorStillsLayout" is="emby-select" name="selectActorStillsLayout" aria-label="写真布局">
-                                <option value="auto">自动（Web / 平板 / 手机）</option>
-                                <option value="3x4">3 行 × 4 列（手机）</option>
-                                <option value="3x8">3 行 × 8 列（iPad 竖屏 / 平板）</option>
-                                <option value="3x12">3 行 × 12 列（iPad 横屏）</option>
-                                <option value="3x16">3 行 × 16 列（Web / 宽屏）</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="fieldDescription">自动模式按设备宽度切换：手机 2×6 / 3×4；iPad 竖屏 2×8 / 3×8；iPad 横屏 2×12 / 3×12；Web 2×12（宽屏 2×16 / 2×20 / 2×24）/ 3×16。</div>
+                    <div class="fieldDescription">列数按页面宽度自动适配（6 / 8 / 12 / 16 / 20 / 24 列）；行数点击区域右上角图标在 1 / 2 / 3 行之间切换。</div>
                 </div>
 
                 <div class="verticalSection">
@@ -3894,8 +3870,6 @@
                 }
             }
             setState("#selectActorWallSort", wallEnabled);
-            setState("#selectActorWallLayout", wallEnabled);
-            setState("#selectActorStillsLayout", stillsEnabled);
         }
 
         function metaTubeSetChecked(page, selector, checked) {
@@ -8381,22 +8355,6 @@
                 if ($('#selectActorWallSort', page).length) {
                     $('#selectActorWallSort', page).val(actorWallSort);
                 }
-                var actorWallLayout = (userEnhance && userEnhance.ActorWallLayout) ? String(userEnhance.ActorWallLayout) : "auto";
-                var actorWallLayoutEl = page.querySelector('#selectActorWallLayout');
-                if (actorWallLayoutEl) {
-                    actorWallLayoutEl.value = actorWallLayout;
-                    if (actorWallLayoutEl.value !== actorWallLayout) {
-                        actorWallLayoutEl.value = "auto";
-                    }
-                }
-                var actorStillsLayout = (userEnhance && userEnhance.ActorStillsLayout) ? String(userEnhance.ActorStillsLayout) : "auto";
-                var actorStillsLayoutEl = page.querySelector('#selectActorStillsLayout');
-                if (actorStillsLayoutEl) {
-                    actorStillsLayoutEl.value = actorStillsLayout;
-                    if (actorStillsLayoutEl.value !== actorStillsLayout) {
-                        actorStillsLayoutEl.value = "auto";
-                    }
-                }
                 var hiddenLibraryTabs = (userEnhance && Array.isArray(userEnhance.HiddenLibraryTabs))
                     ? userEnhance.HiddenLibraryTabs.slice()
                     : [];
@@ -9278,8 +9236,8 @@
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
                     userSettings.EnableActorGenreFilter = $('#chkEnableActorGenreFilter', form).prop('checked');
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
-                    userSettings.ActorWallLayout = $('#selectActorWallLayout', form).val() || "auto";
-                    userSettings.ActorStillsLayout = $('#selectActorStillsLayout', form).val() || "auto";
+                    userSettings.ActorWallLayout = "auto";
+                    userSettings.ActorStillsLayout = "auto";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                     userSettings.GenreTaxonomyMode = "auto";

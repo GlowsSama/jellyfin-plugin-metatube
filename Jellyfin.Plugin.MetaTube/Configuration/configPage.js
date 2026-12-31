@@ -304,8 +304,6 @@ define([], function () {
                 }
             }
             setState("#selectActorWallSort", wallEnabled);
-            setState("#selectActorWallLayout", wallEnabled);
-            setState("#selectActorStillsLayout", stillsEnabled);
         }
 
         function metaTubeSetChecked(page, selector, checked) {
@@ -4791,22 +4789,6 @@ define([], function () {
                 if ($('#selectActorWallSort', page).length) {
                     $('#selectActorWallSort', page).val(actorWallSort);
                 }
-                var actorWallLayout = (userEnhance && userEnhance.ActorWallLayout) ? String(userEnhance.ActorWallLayout) : "auto";
-                var actorWallLayoutEl = page.querySelector('#selectActorWallLayout');
-                if (actorWallLayoutEl) {
-                    actorWallLayoutEl.value = actorWallLayout;
-                    if (actorWallLayoutEl.value !== actorWallLayout) {
-                        actorWallLayoutEl.value = "auto";
-                    }
-                }
-                var actorStillsLayout = (userEnhance && userEnhance.ActorStillsLayout) ? String(userEnhance.ActorStillsLayout) : "auto";
-                var actorStillsLayoutEl = page.querySelector('#selectActorStillsLayout');
-                if (actorStillsLayoutEl) {
-                    actorStillsLayoutEl.value = actorStillsLayout;
-                    if (actorStillsLayoutEl.value !== actorStillsLayout) {
-                        actorStillsLayoutEl.value = "auto";
-                    }
-                }
                 var hiddenLibraryTabs = (userEnhance && Array.isArray(userEnhance.HiddenLibraryTabs))
                     ? userEnhance.HiddenLibraryTabs.slice()
                     : [];
@@ -5688,8 +5670,8 @@ define([], function () {
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');
                     userSettings.EnableActorGenreFilter = $('#chkEnableActorGenreFilter', form).prop('checked');
                     userSettings.ActorWallSort = $('#selectActorWallSort', form).val() || "random";
-                    userSettings.ActorWallLayout = $('#selectActorWallLayout', form).val() || "auto";
-                    userSettings.ActorStillsLayout = $('#selectActorStillsLayout', form).val() || "auto";
+                    userSettings.ActorWallLayout = "auto";
+                    userSettings.ActorStillsLayout = "auto";
                     userSettings.EnableLibraryActorTab = $('#chkEnableLibraryActorTab', form).prop('checked');
                     userSettings.EnableLibraryGenreTagTabs = $('#chkEnableLibraryGenreTagTabs', form).prop('checked');
                     userSettings.GenreTaxonomyMode = "auto";

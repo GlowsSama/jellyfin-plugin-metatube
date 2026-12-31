@@ -521,16 +521,18 @@
             ".metaTubeActorTabButton{background:0 0;border:0;border-radius:100em;box-shadow:none;color:inherit;cursor:pointer;display:inline-block;flex-shrink:0;font-family:inherit;font-size:inherit;font-weight:600;line-height:normal;margin:0;max-width:40ch;overflow:hidden;padding:.25em 1.76ch;position:relative;text-align:center;user-select:none;vertical-align:middle;white-space:nowrap;}",
             ".metaTubeActorTabButton.emby-tab-button-active{background:hsla(var(--button-background-hue),var(--button-background-saturation),calc(var(--button-background-lightness) + 50%),.5);--theme-text-color-lightness:100%;--theme-text-color-alpha:1;color:hsla(var(--theme-text-color-hue),var(--theme-text-color-saturation),var(--theme-text-color-lightness),var(--theme-text-color-alpha));}",
             ".tabs-viewmenubar:focus-within .metaTubeActorTabButton.emby-tab-button-active:not(:focus){background:0 0;}",
-            ".mtHomeActorWall{margin:0 0 1.5em;min-width:0;}",
+            ".mtHomeActorWall{margin:0 0 1.5em;padding-top:1.8em;min-width:0;}",
             ".mtHomeActorWall.is-top{padding-top:5em;}",
             ".mtHomeActorWallHeading{align-items:center;display:flex;gap:.4em;margin:0 0 .8em;}",
             ".mtHomeActorWallHeading h2{font-size:1.5em;font-weight:600;margin:0 0 0 0.667rem;}",
             ".mtHomeActorWallNav{display:flex;gap:.15em;margin-left:auto;}",
-            ".mtHomeActorWallNav button{background:rgba(128,128,128,.16);border:0;border-radius:.35em;color:inherit;cursor:pointer;font-size:.85rem;line-height:1.6;opacity:.85;padding:.15em .7em;}",
+            ".mtStripRowsBtn{background:none!important;border:0!important;border-radius:.3em;color:inherit;cursor:pointer;opacity:.78;padding:.15em!important;}",
             ".mtStripRowsBtn:hover{opacity:1!important;}",
+            ".mtStripRowsBtn:focus-visible{outline:1px solid var(--theme-accent-text-color,#7c5cff);}",
+            ".mtStripRowsBtn svg{display:block;fill:currentColor;height:1.6em;width:1.6em;}",
             ".mtHomeActorWallNav button:hover:not(:disabled){opacity:1;}",
             ".mtHomeActorWallNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtHomeActorWallGrid{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(92px,8.5vw,128px);grid-template-rows:repeat(1,auto);gap:.9em 1.1em;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
+            ".mtHomeActorWallGrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(1,auto);gap:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
             ".mtHomeActorWallGrid::-webkit-scrollbar{display:none;}",
             ".mtHomeActorWallGrid .mtHomeActorWallCard{width:100%;min-width:0;}",
             ".mtHomeActorWallGrid .mtHomeActorWallAvatar{max-width:100%;}",
@@ -546,7 +548,7 @@
             ".mtActorStillsNav button{background:rgba(128,128,128,.16);border:0;border-radius:.35em;color:inherit;cursor:pointer;font-size:.85rem;line-height:1.6;opacity:.85;padding:.15em .7em;}",
             ".mtActorStillsNav button:hover:not(:disabled){opacity:1;}",
             ".mtActorStillsNav button:disabled{opacity:.18;cursor:default;}",
-            ".mtActorStillsGrid{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(128px,12vw,176px);grid-template-rows:repeat(1,auto);gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
+            ".mtActorStillsGrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(1,auto);gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}",
             ".mtActorStillsGrid::-webkit-scrollbar{display:none;}",
             ".mtActorStillsGrid .mtActorStillsCard{width:100%;min-width:0;}",
             ".mtActorStillsCard{aspect-ratio:3/4;background:rgba(128,128,128,.1);border:0;border-radius:.4em;cursor:zoom-in;min-width:0;overflow:hidden;padding:0;}",
@@ -2204,14 +2206,43 @@
         }
     }
 
+    function getAutoStripCols(width) {
+        if (width >= 2300) return 24;
+        if (width >= 1900) return 20;
+        if (width >= 1500) return 16;
+        if (width >= 1000) return 12;
+        if (width >= 600) return 8;
+        return 6;
+    }
+
+    function applyStripColumns(grid, width, gapPx) {
+        if (!grid) return;
+        var w = width || grid.clientWidth || window.innerWidth || 1200;
+        var cols = getAutoStripCols(w);
+        var gap = gapPx || 12;
+        grid.style.gridAutoColumns = "calc((100% - " + ((cols - 1) * gap) + "px) / " + cols + ")";
+        grid.setAttribute("data-strip-cols", String(cols));
+    }
+
+    function stripRowsIconSvg(rows) {
+        var rects = "";
+        var xs = [2.9, 9.8, 16.7];
+        var ys = rows === 3 ? [2.9, 9.8, 16.7] : (rows === 2 ? [6.35, 13.25] : [9.8]);
+        for (var r = 0; r < ys.length; r++) {
+            for (var c = 0; c < xs.length; c++) {
+                rects += '<rect x="' + xs[c] + '" y="' + ys[r] + '" width="4.4" height="4.4" rx="1.1"></rect>';
+            }
+        }
+        return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + rects + '</svg>';
+    }
+
     function applyStripRows(grid, btn, storageKey, rows) {
         var count = (rows === 2 || rows === 3) ? rows : 1;
         grid.style.gridTemplateRows = "repeat(" + count + ", auto)";
         grid.setAttribute("data-strip-rows", String(count));
         if (btn) {
-            var label = btn.querySelector(".mtStripRowsLabel");
-            if (label) label.textContent = count + "行";
-            btn.title = "切换行数（当前 " + count + " 行，点击切换为 " + (count % 3 + 1) + " 行）";
+            btn.innerHTML = stripRowsIconSvg(count);
+            btn.title = "当前 " + count + " 行，点击切换为 " + (count % 3 + 1) + " 行";
             btn.setAttribute("aria-label", btn.title);
         }
     }
@@ -2220,9 +2251,7 @@
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "mtStripRowsBtn";
-        btn.innerHTML = '<span class="mtStripRowsLabel">1行</span>';
-        var initial = getStripRowCount(storageKey);
-        applyStripRows(grid, btn, storageKey, initial);
+        applyStripRows(grid, btn, storageKey, getStripRowCount(storageKey));
         btn.addEventListener("click", function () {
             var nextRows = (Number(grid.getAttribute("data-strip-rows")) || 1) % 3 + 1;
             applyStripRows(grid, btn, storageKey, nextRows);
@@ -2276,21 +2305,9 @@
             }
             return;
         }
-        var width = (hw.section.parentElement && hw.section.parentElement.clientWidth) || window.innerWidth || 1200;
-        var layoutMode = String(userEnhanceValue(state.configData || {}, "ActorWallLayout", "auto") || "auto");
-        var layout = actorWallLayout(width, layoutMode);
-        var cols = layout.cols;
-        var rows = layout.rows;
-        var pageSize = cols * rows;
-        var maxPage = Math.max(0, Math.ceil(hw.actors.length / pageSize) - 1);
-        if (hw.page > maxPage) {
-            hw.page = maxPage;
-        }
-        if (hw.page < 0) {
-            hw.page = 0;
-        }
         var renderKey = hw.actors.length + "|" + (hw.actors[0] && hw.actors[0].id) + "|" + (hw.actors[hw.actors.length - 1] && hw.actors[hw.actors.length - 1].id);
         var grid = hw.section.querySelector(".mtHomeActorWallGrid");
+        applyStripColumns(grid, (hw.section.parentElement && hw.section.parentElement.clientWidth) || window.innerWidth || 1200, 14);
         applyStripRows(grid, hw.section.querySelector(".mtStripRowsBtn"), "metatube.actorWallRows", getStripRowCount("metatube.actorWallRows"));
         var savedLeft = grid.scrollLeft;
         if (hw.renderKey === renderKey && grid.querySelector(".mtHomeActorWallCard")) {
@@ -2547,19 +2564,6 @@
             return;
         }
         var host = st.section && st.section.parentNode ? st.section.parentNode : (anchor && anchor.parentNode ? anchor.parentNode : detail);
-        var width = (host && host.clientWidth) || window.innerWidth || 1200;
-        var layoutMode = String(userEnhanceValue(state.configData || {}, "ActorStillsLayout", "auto") || "auto");
-        var layout = actorStillsLayout(width, layoutMode);
-        var cols = layout.cols;
-        var rows = layout.rows;
-        var pageSize = cols * rows;
-        var maxPage = Math.max(0, Math.ceil(st.photos.length / pageSize) - 1);
-        if (st.page > maxPage) {
-            st.page = maxPage;
-        }
-        if (st.page < 0) {
-            st.page = 0;
-        }
         if (!st.section || !st.section.parentNode) {
             st.section = createActorStillsSection();
             st.renderKey = "";
@@ -2569,6 +2573,7 @@
         }
         var renderKey = st.photos.length + "|" + st.key;
         var grid = st.section.querySelector(".mtActorStillsGrid");
+        applyStripColumns(grid, (st.section.parentElement && st.section.parentElement.clientWidth) || (host && host.clientWidth) || window.innerWidth || 1200, 12);
         applyStripRows(grid, st.section.querySelector(".mtStripRowsBtn"), "metatube.stillsRows", getStripRowCount("metatube.stillsRows"));
         var savedLeft = grid.scrollLeft;
         if (st.renderKey === renderKey && st.section.querySelector(".mtActorStillsCard")) {
