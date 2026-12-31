@@ -391,6 +391,20 @@
         load: loadTaxonomy
     };
 
+    function syncActorGenreNativeFlag() {
+        var enabled = true;
+        if (state.configData) {
+            enabled = userEnhanceSetting(state.configData, "EnableActorGenreFilter", true) !== false;
+            try { localStorage.setItem("metatube.actorGenreFilter.enabled", enabled ? "1" : "0"); } catch (e) {}
+        } else {
+            try { enabled = localStorage.getItem("metatube.actorGenreFilter.enabled") !== "0"; } catch (e) {}
+        }
+        if (document.body) {
+            document.body.classList.toggle("mtActorNativeMovieRowOff", !!enabled);
+        }
+        return enabled;
+    }
+
     function injectStyle() {
         if (document.getElementById("metatube-library-tabs-style")) {
             return;
@@ -510,6 +524,8 @@
             "body.mtLibraryPage .view:not(.hide).withTabs .cardText.cardText-secondary{margin-top:4px;}",
             ".tabs-viewmenubar .metaTubeActorTabButton{margin:0!important;}",
             ".view:not(.hide).withTabs .mtLibTagFilterHeader .mtLibTagFilterTitle{font-size:1.25em;}",
+            "body.mtActorNativeMovieRowOff .linked-Movie-section > .emby-scroller{display:none!important;}",
+            "body.mtActorNativeMovieRowOff .linked-Movie-section > .emby-scrollbuttons{display:none!important;}",
             ".mtActorGenreSection{margin:.8em 0 1.6em;min-width:0;}",
             ".mtActorGenreBar{align-items:center;display:flex;gap:.8em;justify-content:flex-end;margin:0 0 .6em;padding:0 1.5%;}",
             ".mtActorGenreBar[hidden]{display:none!important;}",
@@ -529,6 +545,7 @@
         style.id = "metatube-library-tabs-style";
         style.textContent = css;
         (document.head || document.documentElement).appendChild(style);
+        syncActorGenreNativeFlag();
     }
 
     function freshActorState() {
@@ -1680,6 +1697,7 @@
             return response.ok ? response.json() : {};
         }).then(function (config) {
             state.configData = config || {};
+            syncActorGenreNativeFlag();
             try { applyLibraryTabOrder(state.parentId, getCachedLibraryGuid(state.parentId)); } catch (e) { }
             ensureHomeActorWall();
             ensureActorStills();
