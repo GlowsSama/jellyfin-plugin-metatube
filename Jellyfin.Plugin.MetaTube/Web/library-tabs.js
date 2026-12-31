@@ -2083,7 +2083,7 @@
         section.hidden = true;
         section.innerHTML =
             '<div class="mtHomeActorWallHeading padded-left padded-left-page padded-right">' +
-                '<h2>演员墙</h2>' +
+                '<h2>演员</h2>' +
                 '<div class="mtHomeActorWallNav">' +
                     '<button type="button" class="mtHomeActorWallPrev" aria-label="上一页演员">‹</button>' +
                     '<button type="button" class="mtHomeActorWallNext" aria-label="下一页演员">›</button>' +
