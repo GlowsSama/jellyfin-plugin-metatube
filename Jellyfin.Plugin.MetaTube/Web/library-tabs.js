@@ -319,17 +319,32 @@
         return order;
     }
 
+    function waitForToken(maxMs) {
+        return new Promise(function (resolve) {
+            var t0 = Date.now();
+            (function tick() {
+                if (getToken() || Date.now() - t0 > (maxMs || 6000)) {
+                    resolve();
+                    return;
+                }
+                setTimeout(tick, 120);
+            })();
+        });
+    }
+
     function loadTaxonomy() {
         if (state.taxonomyPromise) {
             return state.taxonomyPromise;
         }
-        state.taxonomyPromise = fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
-            headers: { Accept: "application/json", "X-Emby-Token": getToken() }
-        }).then(function (response) {
-            if (!response.ok) {
-                throw new Error("HTTP " + response.status);
-            }
-            return response.json();
+        state.taxonomyPromise = waitForToken(6000).then(function () {
+            return fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
+                headers: { Accept: "application/json", "X-Emby-Token": getToken() }
+            }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.json();
+            });
         }).then(function (config) {
             var userGenreMode = genreTaxonomyMode(config);
             var server = String((config && config.Server) || "").trim().replace(/\/+$/, "");
@@ -521,7 +536,7 @@
             ".metaTubeActorTabButton{background:0 0;border:0;border-radius:100em;box-shadow:none;color:inherit;cursor:pointer;display:inline-block;flex-shrink:0;font-family:inherit;font-size:inherit;font-weight:600;line-height:normal;margin:0;max-width:40ch;overflow:hidden;padding:.25em 1.76ch;position:relative;text-align:center;user-select:none;vertical-align:middle;white-space:nowrap;}",
             ".metaTubeActorTabButton.emby-tab-button-active{background:hsla(var(--button-background-hue),var(--button-background-saturation),calc(var(--button-background-lightness) + 50%),.5);--theme-text-color-lightness:100%;--theme-text-color-alpha:1;color:hsla(var(--theme-text-color-hue),var(--theme-text-color-saturation),var(--theme-text-color-lightness),var(--theme-text-color-alpha));}",
             ".tabs-viewmenubar:focus-within .metaTubeActorTabButton.emby-tab-button-active:not(:focus){background:0 0;}",
-            ".mtHomeActorWall{margin:0 0 1.5em;padding-top:1.8em;min-width:0;}",
+            ".mtHomeActorWall{margin:0 0 1.5em;padding-top:0;min-width:0;}",
             ".mtHomeActorWall.is-top{padding-top:5em;}",
             ".mtHomeActorWallHeading{align-items:center;display:flex;gap:.4em;margin:0 0 .8em;}",
             ".mtHomeActorWallHeading h2{font-size:1.5em;font-weight:600;margin:0 0 0 0.667rem;}",
@@ -595,7 +610,15 @@
             ".mtActorGenrePill[aria-pressed=\"true\"]{background:rgba(128,128,128,.14);background:color-mix(in srgb,var(--theme-accent-text-color,#7c5cff) 12%,transparent);border-color:var(--theme-accent-text-color,#7c5cff);color:var(--theme-accent-text-color,#7c5cff);font-weight:600;}",
             ".mtActorGenrePillCount{font-variant-numeric:tabular-nums;margin-left:.35em;opacity:.68;}",
             ".mtActorGenreGrid{display:grid;gap:1.2em;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:.8em;}",
-            ".mtActorGenreFooter{margin-top:.2em;}"
+            ".mtActorGenreFooter{margin-top:.2em;}",
+            // Banner info is a full-height overlay; keep its text readable above the cover but let
+            // pointer events reach the library cards / poster below (only its buttons stay clickable)
+            ".misty-banner-info{pointer-events:none;}",
+            ".misty-banner-info button,.misty-banner-info a{pointer-events:auto;}",
+            // Keep the white banner title/overview readable on light posters (the original 20%
+            // shadow disappears on white artwork)
+            ".misty-banner-info h1{text-shadow:0 2px 12px rgba(0,0,0,.55),0 0 4px rgba(0,0,0,.35)!important;}",
+            ".misty-banner-info p{text-shadow:0 1px 8px rgba(0,0,0,.6),0 0 3px rgba(0,0,0,.45)!important;}"
         ].join("");
         var style = document.createElement("style");
         style.id = "metatube-library-tabs-style";
@@ -1746,9 +1769,11 @@
             return state.configPromise;
         }
         state.configStamp = stamp;
-        state.configPromise = fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
-            cache: "no-store",
-            headers: { Accept: "application/json", "X-Emby-Token": getToken() }
+        state.configPromise = waitForToken(6000).then(function () {
+            return fetch("/emby/Plugins/" + PLUGIN_ID + "/Configuration", {
+                cache: "no-store",
+                headers: { Accept: "application/json", "X-Emby-Token": getToken() }
+            });
         }).then(function (response) {
             return response.ok ? response.json() : {};
         }).then(function (config) {
@@ -2330,20 +2355,70 @@
         }
         hw.renderKey = renderKey;
         hw.section.hidden = false;
-        grid.innerHTML = hw.actors.map(function (actor) {
-            return '<button type="button" class="mtHomeActorWallCard" data-id="' + escapeHtml(actor.id) +
-                '" data-name="' + escapeHtml(actor.name) + '" data-server-id="' + escapeHtml(actor.serverId || "") + '" aria-label="查看演员：' + escapeHtml(actor.name) + '">' +
-                '<span class="mtHomeActorWallAvatar"><img alt="" decoding="async" loading="lazy" src="' + escapeHtml(actor.imageUrl) + '"/></span>' +
-                '<span class="mtHomeActorWallName" title="' + escapeHtml(actor.name) + '">' + escapeHtml(actor.name) + '</span>' +
-                '</button>';
-        }).join("");
-        Array.prototype.forEach.call(grid.querySelectorAll("img"), function (img) {
-            img.addEventListener("error", function () {
-                var card = img.closest(".mtHomeActorWallCard");
-                if (card) { card.remove(); }
-            });
-        });
+        // Render the wall in chunks: the full list can be hundreds of actors, and a single-shot
+        // render left most avatars permanently pending (never inside the lazy-load threshold) while
+        // inflating the DOM by thousands of nodes
+        grid.innerHTML = "";
+        grid.__mtActors = hw.actors;
+        grid.__mtRendered = 0;
+        appendActorWallCards(grid);
+        bindActorWallScroll(grid);
         grid.scrollLeft = savedLeft;
+    }
+
+    var ACTOR_WALL_CHUNK = 60;
+
+    function actorWallCardHtml(actor) {
+        return '<button type="button" class="mtHomeActorWallCard" data-id="' + escapeHtml(actor.id) +
+            '" data-name="' + escapeHtml(actor.name) + '" data-server-id="' + escapeHtml(actor.serverId || "") + '" aria-label="查看演员：' + escapeHtml(actor.name) + '">' +
+            '<span class="mtHomeActorWallAvatar"><img alt="" decoding="async" loading="lazy" src="' + escapeHtml(actor.imageUrl) + '"/></span>' +
+            '<span class="mtHomeActorWallName" title="' + escapeHtml(actor.name) + '">' + escapeHtml(actor.name) + '</span>' +
+            '</button>';
+    }
+
+    function appendActorWallCards(grid) {
+        var actors = grid.__mtActors || [];
+        var from = grid.__mtRendered || 0;
+        if (from >= actors.length) {
+            return 0;
+        }
+        var to = Math.min(actors.length, from + ACTOR_WALL_CHUNK);
+        var html = "";
+        for (var i = from; i < to; i++) {
+            html += actorWallCardHtml(actors[i]);
+        }
+        var holder = document.createElement("div");
+        holder.innerHTML = html;
+        var frag = document.createDocumentFragment();
+        while (holder.firstChild) {
+            var card = holder.firstChild;
+            var img = card.querySelector ? card.querySelector("img") : null;
+            if (img) {
+                img.addEventListener("error", function (ev) {
+                    var node = ev.currentTarget.closest(".mtHomeActorWallCard");
+                    if (node) { node.remove(); }
+                });
+            }
+            frag.appendChild(card);
+        }
+        grid.appendChild(frag);
+        grid.__mtRendered = to;
+        return to - from;
+    }
+
+    function bindActorWallScroll(grid) {
+        if (grid.__mtActorScrollBound) {
+            return;
+        }
+        grid.__mtActorScrollBound = true;
+        grid.addEventListener("scroll", function () {
+            if (!grid.__mtActors || grid.__mtRendered >= grid.__mtActors.length) {
+                return;
+            }
+            if (grid.scrollLeft + grid.clientWidth * 2 >= grid.scrollWidth) {
+                appendActorWallCards(grid);
+            }
+        }, { passive: true });
     }
 
     function ensureHomeActorWall() {
@@ -3349,6 +3424,1176 @@
         }
     }
 
+    var bannerRefl = {
+        host: null,
+        trackVeil: null,
+        trackMir: null,
+        body: null,
+        mbWithLoad: null,
+        mbHTarget: null,
+        bodyObserver: null,
+        homeObserver: null,
+        homeObsTarget: null,
+        syncTimer: 0,
+        resizeBound: false,
+        building: false,
+        buildReleaseTimer: 0,
+        firstSeenAt: 0,
+        geomSeeded: false,
+        cssDone: false,
+        topStable: 0,
+        topPoll: 0,
+        bootPoll: 0,
+        inHLast: 0,
+        inHStableAt: 0,
+        settleUntil: 0,
+        inHPending: 0,
+        outHPending: 0,
+        inHTimer: 0,
+        srcKey: "",
+        winKey: "",
+        geomKey: "",
+        trackCache: (typeof WeakMap !== "undefined" ? new WeakMap() : null)
+    };
+
+    // Progressive Gaussian defocus of cover bottom + clean external mirror reflection
+    // (single masked stage; no backdrop-filter so Blink and Gecko render identically)
+    var BANNER_REFL_PARAMS = {
+        inH: 307,
+        mbH: 0,
+        bandExtra: 15,
+        // Fade-in length of the band's top edge (px below the band top): the whole band above the
+        // seam is heavy blur, only its top edge eases in so it never starts with a hard line
+        lightPx: 15,
+        // one merged blur canvas per carousel cell (all blurred layers composited inside it)
+        mergedScale: 0.08,
+        bleed: 64,
+        outH: 1050,
+        outRatio: 1.31,
+        midBlur: 15,
+        midSat: 1.0,
+        midMask: [[0, 0], [1, 0.10], [1, 1]],
+        strongBlur: 36,
+        strongSat: 0.95,
+        strongMask: [[0, 0], [0.30, 0.15], [0.70, 0.30], [1, 0.443], [1, 1]],
+        mirNearBlur: 36,
+        mirNearSat: 0.95,
+        mirNearMask: [[1, 0], [1, 0.10], [0.55, 0.22], [0.2, 0.34], [0, 0.44]],
+        mirFarBlur: 52,
+        mirFarSat: 0.42,
+        mirFarMask: [[0, 0], [0.5, 0.10], [1, 0.22], [1, 1]],
+        // Frosted band straddling the seam (strong in the middle, fading to both sides) so the
+        // cover/reflection hand-over has no visible line
+        frostBlur: 52,
+        frostSat: 0.95,
+        frostAbove: 150,
+        frostBelow: 380,
+        // ramp over the cover bottom band: light blur at the top of the band, heavy blur from the
+        // library-cover top (middle line) down to the seam
+        ramp: [[0.18, 0.107], [0.42, 0.20], [0.68, 0.32], [0.88, 0.40], [1, 0.443], [1, 1]],
+        // seam tone matching: the cover bottom is veiled toward the page background colour so its tone
+        // equals the reflection tone right below the seam (reflection colour is the reference)
+        shadeColor: "30,30,30",
+        shadeTopK: 0.58,
+        shadeA: 0.30,
+        shadeA2: 0.40,
+        shadePow: 1.5,
+        // reflection opacity tail (fractions of outH), derived so the combined "veil + fade" darkening
+        // stays C1-continuous across the seam (see shadeA) and ends fully transparent
+        tail: [[1, 0], [0.947, 0.029], [0.837, 0.067], [0.698, 0.124], [0.560, 0.210], [0.419, 0.314], [0.274, 0.429], [0.156, 0.571], [0.064, 0.762], [0, 1]]
+    };
+
+    function markBannerReflBuilding() {
+        bannerRefl.building = true;
+        if (bannerRefl.buildReleaseTimer) {
+            clearTimeout(bannerRefl.buildReleaseTimer);
+        }
+        bannerRefl.buildReleaseTimer = setTimeout(function () {
+            bannerRefl.building = false;
+            bannerRefl.buildReleaseTimer = 0;
+        }, 50);
+    }
+
+    function reflEvalStops(arr, y) {
+        if (!arr || !arr.length) return 1;
+        if (y <= arr[0][1]) return arr[0][0];
+        for (var i = 1; i < arr.length; i++) {
+            if (y <= arr[i][1]) {
+                var t = (y - arr[i - 1][1]) / Math.max(1e-6, arr[i][1] - arr[i - 1][1]);
+                return arr[i - 1][0] + (arr[i][0] - arr[i - 1][0]) * t;
+            }
+        }
+        return arr[arr.length - 1][0];
+    }
+
+    function injectBannerReflCss() {
+        var o = BANNER_REFL_PARAMS;
+        var inH = o.inH, outH = o.outH, total = inH + outH;
+        // Band profile derived from the light/heavy boundary so the shape survives any band height
+        var lightPx = Math.max(8, Math.min(inH * 0.85, o.lightPx || 60));
+        var f2 = lightPx / inH;
+        var ramp = [[0.18, f2 * 0.25], [0.42, f2 * 0.50], [0.68, f2 * 0.75], [0.88, f2 * 0.90], [1, f2], [1, 1]];
+        var midMaskS = [[0, 0], [1, f2], [1, 1]];
+        // No light-blur zone any more: the whole band is heavy blur, fading in over its top edge
+        // (f2 = fade-in length) so the band top never starts with a hard line
+        var strongMaskS = [[0, 0], [0.30, f2 * 0.35], [0.70, f2 * 0.65], [1, f2], [1, 1]];
+        o.frostAbovePx = Math.max(0, inH - lightPx);
+        // Monotone cubic (PCHIP) sampling of a piecewise control curve: keeps the mask C1-smooth so
+        // there are no slope kinks -> no visible banding / colour steps at the seam
+        var denseArr = function (stops, totalPx, offsetPx, step) {
+            var xs = [], ys = [], i;
+            for (i = 0; i < stops.length; i++) { xs.push(Math.round(totalPx * stops[i][1])); ys.push(stops[i][0]); }
+            var n = xs.length - 1, h = [], d = [], m = [];
+            for (i = 0; i < n; i++) { h.push(Math.max(1, xs[i + 1] - xs[i])); d.push((ys[i + 1] - ys[i]) / h[i]); }
+            m[0] = d[0]; m[n] = d[n - 1];
+            for (i = 1; i < n; i++) {
+                if (d[i - 1] * d[i] <= 0) m[i] = 0;
+                else { var w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1]; m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]); }
+            }
+            var out = [];
+            for (i = 0; i < n; i++) {
+                var seg = xs[i + 1] - xs[i], k = Math.max(1, Math.round(seg / step));
+                for (var j = 0; j < k; j++) {
+                    var u = j / k, u2 = u * u, u3 = u2 * u;
+                    var y = (2 * u3 - 3 * u2 + 1) * ys[i] + (u3 - 2 * u2 + u) * h[i] * m[i] + (-2 * u3 + 3 * u2) * ys[i + 1] + (u3 - u2) * h[i] * m[i + 1];
+                    out.push([Math.max(0, Math.min(1, y)), offsetPx + Math.round(xs[i] + seg * u)]);
+                }
+            }
+            out.push([ys[n], offsetPx + xs[n]]);
+            return out;
+        };
+        var cssFromArr = function (arr, rgb) {
+            var col = rgb || "0,0,0";
+            var parts = [];
+            for (var q = 0; q < arr.length; q++) {
+                parts.push("rgba(" + col + "," + Math.max(0, Math.min(1, arr[q][0])).toFixed(3) + ") " + arr[q][1] + "px");
+            }
+            return "linear-gradient(to bottom," + parts.join(",") + ")";
+        };
+        var denseStops = function (stops, totalPx, offsetPx, step, rgb) {
+            return cssFromArr(denseArr(stops, totalPx, offsetPx, step), rgb);
+        };
+        // Piecewise-linear product of two stop lists (used to fold the band ramp into the layer masks)
+        var mulStops = function (A, B, n) {
+            var ev = function (stops, f) {
+                for (var i = 1; i < stops.length; i++) {
+                    if (f <= stops[i][1]) {
+                        var t = (f - stops[i - 1][1]) / Math.max(1e-6, stops[i][1] - stops[i - 1][1]);
+                        return stops[i - 1][0] + (stops[i][0] - stops[i - 1][0]) * Math.max(0, Math.min(1, t));
+                    }
+                }
+                return stops[stops.length - 1][0];
+            };
+            var out = [];
+            for (var i = 0; i <= n; i++) {
+                var f = i / n;
+                out.push([ev(A, f) * ev(B, f), f]);
+            }
+            return out;
+        };
+        // Wrapper mask: fully opaque down to the seam, then the reflection fades out over the long
+        // tail (~1.3x banner height). The tail is derived from the target "veil + fade" darkening so
+        // the tone stays continuous across the seam
+        // The band fades in from nothing at its top edge up to full strength at the middle line (the
+        // same fraction the blur ramp reaches 1), so the band never starts with a hard edge over the
+        // still-opaque native cover above it
+        var bandFullF = ramp[ramp.length - 2][1];
+        var maskAllArr = denseArr([[0, 0], [1, bandFullF * inH / total], [1, inH / total]]
+            .concat(o.tail.map(function (t) { return [t[0], inH / total + t[1] * outH / total]; })), total, 0, 12);
+        var maskAll = cssFromArr(maskAllArr, "0,0,0");
+        // Progressive defocus of the cover bottom: band ramp x per-layer mask, mid blur first then
+        // strong blur, so the defocus deepens monotonically downward to the seam
+        var maskMid = denseStops(mulStops(ramp, midMaskS, 14), inH, 0, 12);
+        var maskStrong = denseStops(mulStops(ramp, strongMaskS, 14), inH, 0, 12);
+        // Reflection: strong blur at the seam, cross-fading into an even softer, desaturated wash
+        // for the long tail
+        var maskMirNear = denseStops(o.mirNearMask, outH, inH, 12);
+        var maskMirFar = denseStops(o.mirFarMask, outH, inH, 12);
+        // Frosted band centred on the seam: 0 above/below, 1 at the seam (bell-shaped in px)
+        var frostStops = [[0, (inH - o.frostAbovePx) / total], [0.35, (inH - o.frostAbovePx * 0.6) / total],
+            [0.85, (inH - o.frostAbovePx * 0.2) / total], [1, inH / total], [0.85, (inH + o.frostBelow * 0.16) / total],
+            [0.5, (inH + o.frostBelow * 0.37) / total], [0.15, (inH + o.frostBelow * 0.68) / total], [0, (inH + o.frostBelow) / total]];
+        var maskFrost = denseStops(frostStops, total, 0, 12);
+        // Same curves as numeric stops: baked into the pre-blurred canvases so no per-layer CSS mask
+        // has to be rasterised on every slide/scroll frame
+        bannerRefl.maskStops = {
+            all: maskAllArr,
+            mid: denseArr(mulStops(ramp, midMaskS, 14), inH, 0, 12),
+            strong: denseArr(mulStops(ramp, strongMaskS, 14), inH, 0, 12),
+            mirNear: denseArr(o.mirNearMask, outH, inH, 12),
+            mirFar: denseArr(o.mirFarMask, outH, inH, 12),
+            frost: denseArr(frostStops, total, 0, 12)
+        };
+        // Frost layer box/clip is derived from the mask's zero points in reflLayerBox()
+        // Tone matching veil: transparent at the band top, page-background colour (shadeA) at the seam
+        // and a touch deeper below it, so cover bottom and reflection share the same tone at the seam
+        // The native cover carries its own bottom fade (transparent 0% -> opaque 30% of the banner
+        // height), so the cover right above the band top is already darkened. Start the veil at that
+        // same darkness and let it converge on shadeA at the seam: otherwise the heavy blur would pop
+        // in at full brightness right below the line and read as a bright step along the card tops.
+        var fadeLen = 0.3 * (o.mbH || 0);
+        var nativeFade = function (d) {
+            if (!(fadeLen > 0)) return 0;
+            // shadeTopK calibrated against FX-off screenshots: the blurred band is slightly darker
+            // than the sharp cover it replaces, so a full-strength native fade overshoots
+            return (o.shadeTopK || 0.58) * Math.max(0, Math.min(0.85, 1 - (inH - d) / fadeLen));
+        };
+        var cardD = Math.max(0, Math.min(inH, o.bandExtra || 0));
+        var shadeCard = nativeFade(cardD);
+        var shadeStops = [];
+        var sIdx;
+        for (sIdx = 0; sIdx <= 10; sIdx++) {
+            var sf = sIdx / 10;
+            var dd = sf * cardD;
+            shadeStops.push([nativeFade(dd), dd / total]);
+        }
+        for (sIdx = 1; sIdx <= 10; sIdx++) {
+            var gf = sIdx / 10;
+            shadeStops.push([shadeCard + (o.shadeA - shadeCard) * gf, (cardD + gf * (inH - cardD)) / total]);
+        }
+        for (sIdx = 1; sIdx <= 10; sIdx++) {
+            var df = sIdx / 10;
+            shadeStops.push([o.shadeA + (o.shadeA2 - o.shadeA) * df, (inH + df * outH) / total]);
+        }
+        var shadeCss = denseStops(shadeStops, total, 0, 12, o.shadeColor);
+        var cssText =
+            // Definite pixel height chain (--mtBannerH set by JS) so short 16:9 covers also reach banner bottom
+            "body.mtBannerReflOn .misty-banner-body{height:var(--mtBannerH,100%)!important;align-items:stretch!important;}" +
+            "body.mtBannerReflOn .misty-banner-body>.misty-banner-item{height:var(--mtBannerH,100%)!important;}" +
+            "body.mtBannerReflOn .misty-banner-body>.misty-banner-item>.misty-banner-cover{height:var(--mtBannerH,100%)!important;max-height:var(--mtBannerH,100%)!important;}" +
+            "body.mtBannerReflOn .misty-banner-info{z-index:3!important;}" +
+            "body.mtBannerReflOn .mtHomeActorWall{position:relative;z-index:2;}" +
+            "body:not(.mtBannerReflOn) .mtBannerRefl{display:none!important;}" +
+            ".mtBannerRefl{position:relative;width:100%;height:0;margin:0;padding:0;z-index:0;pointer-events:none;overflow:visible;opacity:0;}" +
+            ".mtBannerRefl.mtRReady{opacity:1;}" +
+            // will-change keeps the blurred subtree on its own composited layer: without it every
+            // scroll frame re-rasterises all blur layers (measured p95 250ms -> 17ms)
+            ".mtBannerReflStage{position:absolute;left:0;top:0;height:" + total + "px;overflow:visible;z-index:0;pointer-events:none;will-change:transform;}" +
+            ".mtBannerReflWrap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-mask-image:" + maskAll + ";mask-image:" + maskAll + ";}" +
+            ".mtBannerReflTrack{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transition-property:left;}" +
+            ".mtBannerTopTrack{z-index:2;}" +
+            ".mtBannerMirTrack{z-index:1;}" +
+            ".mtBannerReflCell{position:absolute;top:0;height:100%;overflow:hidden;pointer-events:none;}" +
+            ".mtBannerReflLay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;}" +
+            ".mtBannerReflBlur{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;}" +
+            ".mtBannerLayBase{-webkit-mask-image:none;mask-image:none;}" +
+            ".mtBannerLayBase .mtBannerReflBlur{filter:none;}" +
+            // Blur + saturation + layer mask are all pre-baked into a small canvas per layer, so the
+            // browser only composites low-res bitmaps (no runtime filter, no per-layer mask)
+            ".mtBannerReflPre{position:absolute;left:0;width:100%;display:block;pointer-events:none;}" +
+            ".mtBannerReflImg{position:absolute;left:0;width:100%;max-width:none;object-fit:cover;pointer-events:none;user-select:none;}" +
+            ".mtBannerHalfMir{transform:scaleY(-1);transform-origin:50% 50%;}" +
+            ".mtBannerTopShade{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;background:" + shadeCss + ";}" +
+            // Scrim carries the library row's side gradient; the wrapper mask already fades it in and
+            // out, so it needs no mask of its own (any extra mask made the band brighter than the
+            // cover right above it and produced a visible edge)
+            ".mtBannerReflScrim{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;}";
+        var st = document.getElementById("mtBannerReflStyle");
+        if (st && st.textContent === cssText) {
+            return;
+        }
+        if (st && st.parentNode) {
+            st.parentNode.removeChild(st);
+        }
+        st = document.createElement("style");
+        st.id = "mtBannerReflStyle";
+        st.textContent = cssText;
+        (document.head || document.documentElement).appendChild(st);
+    }
+
+    function onBannerReflImgLoad() {
+        bannerRefl.geomKey = "";
+        scheduleBannerReflEnsure();
+    }
+
+    function clearBannerReflDom() {
+        if (bannerRefl.bodyObserver) {
+            try { bannerRefl.bodyObserver.disconnect(); } catch (e) {}
+            bannerRefl.bodyObserver = null;
+        }
+        if (bannerRefl.mbWithLoad) {
+            try { bannerRefl.mbWithLoad.removeEventListener("load", onBannerReflImgLoad, true); } catch (e2) {}
+            bannerRefl.mbWithLoad = null;
+        }
+        if (bannerRefl.host && bannerRefl.host.parentNode) {
+            bannerRefl.host.parentNode.removeChild(bannerRefl.host);
+        }
+        // Clean stray hosts & legacy layers from earlier versions
+        var strayHosts = document.querySelectorAll(".mtBannerRefl");
+        for (var s = 0; s < strayHosts.length; s++) {
+            if (strayHosts[s].parentNode) strayHosts[s].parentNode.removeChild(strayHosts[s]);
+        }
+        var oldLayers = document.querySelectorAll(".mtFxLayer");
+        for (var i = 0; i < oldLayers.length; i++) {
+            if (oldLayers[i].parentNode) oldLayers[i].parentNode.removeChild(oldLayers[i]);
+        }
+        var readyMbs = document.querySelectorAll(".misty-banner");
+        for (var j = 0; j < readyMbs.length; j++) {
+            readyMbs[j].classList.remove("mtFxReady");
+            if (readyMbs[j].style) readyMbs[j].style.removeProperty("--mtBannerH");
+        }
+        if (bannerRefl.mbHTarget && bannerRefl.mbHTarget.style) {
+            bannerRefl.mbHTarget.style.removeProperty("--mtBannerH");
+        }
+        bannerRefl.mbHTarget = null;
+        bannerRefl.host = null;
+        bannerRefl.trackVeil = null;
+        bannerRefl.trackMir = null;
+        bannerRefl.body = null;
+        bannerRefl.srcKey = "";
+        bannerRefl.winKey = "";
+        bannerRefl.geomKey = "";
+    }
+
+    // Band height / reflection length keep drifting while the page settles (entrance animations,
+    // --mtBannerH, actor wall). Applying each change eagerly re-injected the whole FX stylesheet and
+    // re-rasterised every blur layer several times per load, which showed up as the frosted mask
+    // "loading" repeatedly (and cost frames). Seed once, then coalesce later changes.
+    function scheduleBannerReflGeomApply() {
+        if (bannerRefl.inHTimer) {
+            clearTimeout(bannerRefl.inHTimer);
+        }
+        var wait = 450;
+        if (bannerRefl.settleUntil && Date.now() < bannerRefl.settleUntil) {
+            wait = (bannerRefl.settleUntil - Date.now()) + 250;
+        }
+        bannerRefl.inHTimer = setTimeout(function () {
+            bannerRefl.inHTimer = 0;
+            var changed = false;
+            if (bannerRefl.inHPending && Math.abs(bannerRefl.inHPending - BANNER_REFL_PARAMS.inH) > 1) {
+                BANNER_REFL_PARAMS.inH = bannerRefl.inHPending;
+                changed = true;
+            }
+            if (bannerRefl.outHPending && Math.abs(bannerRefl.outHPending - BANNER_REFL_PARAMS.outH) > 2) {
+                BANNER_REFL_PARAMS.outH = bannerRefl.outHPending;
+                changed = true;
+            }
+            if (!changed) {
+                return;
+            }
+            bannerRefl.geomKey = "";
+            injectBannerReflCss();
+            scheduleBannerReflEnsure();
+        }, 450);
+    }
+
+    function teardownBannerRefl() {
+        if (bannerRefl.syncTimer) {
+            clearTimeout(bannerRefl.syncTimer);
+            bannerRefl.syncTimer = 0;
+        }
+        if (bannerRefl.inHTimer) {
+            clearTimeout(bannerRefl.inHTimer);
+            bannerRefl.inHTimer = 0;
+        }
+        if (bannerRefl.bootPoll) {
+            clearTimeout(bannerRefl.bootPoll);
+            bannerRefl.bootPoll = 0;
+        }
+        if (bannerRefl.topPoll) {
+            clearTimeout(bannerRefl.topPoll);
+            bannerRefl.topPoll = 0;
+        }
+        bannerRefl.firstSeenAt = 0;
+        bannerRefl.geomSeeded = false;
+        bannerRefl.cssDone = false;
+        bannerRefl.topStable = 0;
+        bannerRefl.inHLast = 0;
+        bannerRefl.inHStableAt = 0;
+        bannerRefl.settleUntil = 0;
+        bannerRefl.inHPending = 0;
+        bannerRefl.outHPending = 0;
+        clearBannerReflDom();
+        if (bannerRefl.homeObserver) {
+            try { bannerRefl.homeObserver.disconnect(); } catch (e) {}
+            bannerRefl.homeObserver = null;
+            bannerRefl.homeObsTarget = null;
+        }
+        if (document.body) {
+            document.body.classList.remove("mtBannerReflOn");
+        }
+    }
+
+    function scheduleBannerReflEnsure() {
+        if (bannerRefl.syncTimer) {
+            return;
+        }
+        bannerRefl.syncTimer = setTimeout(function () {
+            bannerRefl.syncTimer = 0;
+            ensureBannerReflection();
+        }, 30);
+    }
+
+    function getRealBannerItems(rb) {
+        var out = [];
+        for (var i = 0; i < rb.children.length; i++) {
+            var c = rb.children[i];
+            if (c.classList && c.classList.contains("misty-banner-item")) out.push(c);
+        }
+        return out;
+    }
+
+    function mbSafeWidth(rb) {
+        var mb = rb.closest && rb.closest(".misty-banner");
+        return (mb && mb.offsetWidth) || 1185;
+    }
+
+    function syncBannerReflTrackLeft(track, rb, force) {
+        if (!track || !rb) return;
+        var cs = getComputedStyle(rb);
+        var hostWidth = (rb.parentElement ? rb.parentElement.clientWidth : 0) || mbSafeWidth(rb);
+        var wPx = hostWidth + "px";
+        var c = (bannerRefl.trackCache ? bannerRefl.trackCache.get(track) : null) || {};
+        if (force || c.w !== wPx) {
+            track.style.width = wPx;
+            c.w = wPx;
+        }
+        if (force || c.d !== cs.transitionDuration) {
+            track.style.transitionDuration = cs.transitionDuration;
+            c.d = cs.transitionDuration;
+        }
+        if (force || c.tf !== cs.transitionTimingFunction) {
+            track.style.transitionTimingFunction = cs.transitionTimingFunction;
+            c.tf = cs.transitionTimingFunction;
+        }
+        if (force || c.dl !== cs.transitionDelay) {
+            track.style.transitionDelay = cs.transitionDelay;
+            c.dl = cs.transitionDelay;
+        }
+        // Only `left` is ever animated on the tracks: normalise the body's computed "all" down to
+        // "left" so width/other property changes cannot leak into a 1.5s transition
+        var prop = cs.transitionProperty || "left";
+        var useLeftOnly = (prop === "all" || prop.indexOf("left") !== -1) ? "left" : prop;
+        if (force || c.tp !== useLeftOnly) {
+            track.style.transitionProperty = useLeftOnly;
+            c.tp = useLeftOnly;
+        }
+        var l = rb.style.left || "0px";
+        if (force || c.l !== l) {
+            track.style.left = l;
+            c.l = l;
+        }
+        if (bannerRefl.trackCache) bannerRefl.trackCache.set(track, c);
+    }
+
+    function makeReflImg(cls, src) {
+        var img = document.createElement("img");
+        img.className = cls;
+        img.alt = "";
+        img.setAttribute("aria-hidden", "true");
+        img.draggable = false;
+        img.setAttribute("src", src);
+        return img;
+    }
+
+    function makeReflLay(cls, src) {
+        var lay = document.createElement("div");
+        lay.className = "mtBannerReflLay " + cls;
+        var bl = document.createElement("div");
+        bl.className = "mtBannerReflBlur";
+        if (cls.indexOf("mtBannerLayBase") !== -1) {
+            // Sharp layer: joined pair of the cover (above the seam) and its vertical mirror (below)
+            bl.appendChild(makeReflImg("mtBannerReflImg mtBannerHalfTop", src));
+            bl.appendChild(makeReflImg("mtBannerReflImg mtBannerHalfMir", src));
+        } else {
+            var cv = document.createElement("canvas");
+            cv.className = "mtBannerReflPre";
+            bl.appendChild(cv);
+        }
+        lay.appendChild(bl);
+        return lay;
+    }
+
+    function reflBlurSpec(cls) {
+        var o = BANNER_REFL_PARAMS;
+        if (cls.indexOf("mtBannerLayMid") !== -1) return { key: "mid", r: o.midBlur, sat: o.midSat, scale: 0.30 };
+        if (cls.indexOf("mtBannerLayStrong") !== -1) return { key: "strong", r: o.strongBlur, sat: o.strongSat, scale: 0.18 };
+        if (cls.indexOf("mtBannerLayFrost") !== -1) return { key: "frost", r: o.frostBlur, sat: o.frostSat, scale: 0.14 };
+        if (cls.indexOf("mtBannerLayMirNear") !== -1) return { key: "mirNear", r: o.mirNearBlur, sat: o.mirNearSat, scale: 0.18 };
+        if (cls.indexOf("mtBannerLayMirFar") !== -1) return { key: "mirFar", r: o.mirFarBlur, sat: o.mirFarSat, scale: 0.14 };
+        return null;
+    }
+
+    // Pre-render one blur layer into a small canvas: blur + saturate + the layer's alpha mask are all
+    // baked once per (poster, geometry). Runtime cost drops to a plain bitmap composite, which is what
+    // made carousel slides and scrolling drop frames before (every frame re-ran 5 gaussian blurs per
+    // visible cell at full resolution).
+    function paintReflPre(cv, srcImg, o, H, W, total, spec) {
+        var nw = (srcImg && srcImg.naturalWidth) || 0;
+        var nh = (srcImg && srcImg.naturalHeight) || 0;
+        var src = srcImg ? (srcImg.getAttribute("src") || srcImg.src || "") : "";
+        var key = spec.key + "|" + src + "|" + W + "x" + H + "|" + o.inH + "x" + total + "|" + spec.r + "|" + spec.sat;
+        if (cv.__key === key && cv.width > 0) return;
+        if (!nw || !nh) { cv.__key = ""; return; }
+        var s = spec.scale;
+        var cw = Math.max(8, Math.round(W * s));
+        var ch = Math.max(8, Math.round(total * s));
+        if (cv.width !== cw) cv.width = cw;
+        if (cv.height !== ch) cv.height = ch;
+        var ctx = cv.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.clearRect(0, 0, cw, ch);
+        var boxW = W * s, boxH = H * s;
+        var sc = Math.max(boxW / nw, boxH / nh);
+        var dw = nw * sc, dh = nh * sc;
+        var dx = (boxW - dw) / 2;
+        var seamY = o.inH * s;
+        // Draw the joined pair (cover above the seam + mirrored copy below) unblurred into an offscreen
+        // canvas first, then blur the whole pair in one pass: blurring each half separately made the
+        // kernel see nothing across the seam and left a faint step there
+        var off = bannerRefl.pairCanvas;
+        if (!off) {
+            off = document.createElement("canvas");
+            bannerRefl.pairCanvas = off;
+        }
+        if (off.width !== cw) off.width = cw;
+        if (off.height !== ch) off.height = ch;
+        var octx = off.getContext("2d");
+        if (!octx) return;
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.clearRect(0, 0, cw, ch);
+        octx.drawImage(srcImg, dx, seamY - boxH, dw, dh);
+        octx.save();
+        octx.translate(0, seamY + boxH);
+        octx.scale(1, -1);
+        octx.drawImage(srcImg, dx, 0, dw, dh);
+        octx.restore();
+        ctx.filter = "blur(" + (spec.r * s).toFixed(2) + "px) saturate(" + spec.sat + ")";
+        ctx.drawImage(off, 0, 0);
+        ctx.filter = "none";
+        var stops = bannerRefl.maskStops && bannerRefl.maskStops[spec.key];
+        var allStops = bannerRefl.maskStops && bannerRefl.maskStops.all;
+        if (stops && stops.length) {
+            var g = ctx.createLinearGradient(0, 0, 0, ch);
+            for (var i = 0; i < stops.length; i++) {
+                var f = Math.max(0, Math.min(1, stops[i][1] / total));
+                g.addColorStop(f, "rgba(0,0,0," + Math.max(0, Math.min(1, stops[i][0])).toFixed(3) + ")");
+            }
+            ctx.globalCompositeOperation = "destination-in";
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.globalCompositeOperation = "source-over";
+        }
+        cv.__key = key;
+    }
+
+    // One canvas per cell carries every blurred layer (far/near mirror below the seam, light/heavy
+    // band + frosted band above it), composited in z-order with each layer's own baked mask. That
+    // replaces 5 layers x 1 bitmap with 1 bitmap per cell and keeps the runtime cost at a single
+    // plain image composite.
+    function reflMergedSpecs() {
+        var o = BANNER_REFL_PARAMS;
+        return [
+            { key: "mirFar", r: o.mirFarBlur, sat: o.mirFarSat },
+            { key: "mirNear", r: o.mirNearBlur, sat: o.mirNearSat },
+            { key: "strong", r: o.strongBlur, sat: o.strongSat },
+            { key: "frost", r: o.frostBlur, sat: o.frostSat }
+        ];
+    }
+
+    function paintReflMerged(cv, srcImg, o, H, W, total, scale) {
+        var nw = (srcImg && srcImg.naturalWidth) || 0;
+        var nh = (srcImg && srcImg.naturalHeight) || 0;
+        var src = srcImg ? (srcImg.getAttribute("src") || srcImg.src || "") : "";
+        var specs = reflMergedSpecs();
+        var key = "merged|" + src + "|" + W + "x" + H + "|" + o.inH + "x" + total + "|" + scale + "|" +
+            specs.map(function (sp) { return sp.r + "/" + sp.sat; }).join(",");
+        if (cv.__key === key && cv.width > 0) return;
+        if (!nw || !nh) { cv.__key = ""; return; }
+        var s = scale;
+        var cw = Math.max(8, Math.round(W * s));
+        var ch = Math.max(8, Math.round(total * s));
+        if (cv.width !== cw) cv.width = cw;
+        if (cv.height !== ch) cv.height = ch;
+        var ctx = cv.getContext("2d");
+        if (!ctx) return;
+        var off = bannerRefl.pairCanvas;
+        if (!off) { off = document.createElement("canvas"); bannerRefl.pairCanvas = off; }
+        if (off.width !== cw) off.width = cw;
+        if (off.height !== ch) off.height = ch;
+        var octx = off.getContext("2d");
+        if (!octx) return;
+        var boxW = W * s, boxH = H * s;
+        var sc = Math.max(boxW / nw, boxH / nh);
+        var dw = nw * sc, dh = nh * sc;
+        var dx = (boxW - dw) / 2;
+        var seamY = o.inH * s;
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.clearRect(0, 0, cw, ch);
+        octx.drawImage(srcImg, dx, seamY - boxH, dw, dh);
+        octx.save();
+        octx.translate(0, seamY + boxH);
+        octx.scale(1, -1);
+        octx.drawImage(srcImg, dx, 0, dw, dh);
+        octx.restore();
+        var tmp = bannerRefl.tmpCanvas;
+        if (!tmp) { tmp = document.createElement("canvas"); bannerRefl.tmpCanvas = tmp; }
+        if (tmp.width !== cw) tmp.width = cw;
+        if (tmp.height !== ch) tmp.height = ch;
+        var tctx = tmp.getContext("2d");
+        if (!tctx) return;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.clearRect(0, 0, cw, ch);
+        var stopsAll = bannerRefl.maskStops || {};
+        for (var k = 0; k < specs.length; k++) {
+            var sp = specs[k];
+            var stops = stopsAll[sp.key];
+            if (!stops || !stops.length) continue;
+            tctx.setTransform(1, 0, 0, 1, 0, 0);
+            tctx.globalCompositeOperation = "source-over";
+            tctx.clearRect(0, 0, cw, ch);
+            tctx.filter = "blur(" + (sp.r * s).toFixed(2) + "px) saturate(" + sp.sat + ")";
+            tctx.drawImage(off, 0, 0);
+            tctx.filter = "none";
+            var g = tctx.createLinearGradient(0, 0, 0, ch);
+            for (var i = 0; i < stops.length; i++) {
+                var f = Math.max(0, Math.min(1, stops[i][1] / total));
+                g.addColorStop(f, "rgba(0,0,0," + Math.max(0, Math.min(1, stops[i][0])).toFixed(3) + ")");
+            }
+            tctx.globalCompositeOperation = "destination-in";
+            tctx.fillStyle = g;
+            tctx.fillRect(0, 0, cw, ch);
+            tctx.globalCompositeOperation = "source-over";
+            ctx.drawImage(tmp, 0, 0);
+        }
+        cv.__key = key;
+    }
+
+    function currentBannerIdx(rb, count) {
+        var raw = (rb && rb.style ? (rb.style.left || "") : "").trim();
+        var v = parseFloat(raw);
+        if (!isFinite(v)) v = 0;
+        var idx;
+        if (raw.indexOf("%") !== -1) {
+            idx = Math.round(-v / 100);
+        } else {
+            var w = (rb && rb.clientWidth) || 1;
+            idx = Math.round(-v / w);
+        }
+        if (!(idx >= 0)) idx = 0;
+        if (count > 0 && idx >= count) idx = idx % count;
+        return idx;
+    }
+
+    function reflWindowSet(idx, count) {
+        var set = {};
+        if (!count) return set;
+        set[idx] = 1;
+        set[(idx + 1) % count] = 1;
+        set[(idx - 1 + count) % count] = 1;
+        return set;
+    }
+
+    function fillReflCell(cell, kind, src) {
+        cell.textContent = "";
+        if (kind === "mir") {
+            // Sharp mirror below the seam + one merged canvas holding every blurred layer
+            cell.appendChild(makeReflLay("mtBannerLayBase", src));
+            cell.appendChild(makeReflLay("mtBannerLayMerged", src));
+        }
+        // The band track stays empty: above the seam the merged canvas covers everything
+        cell.__src = src;
+    }
+
+    function ensureTrackCells(track, items, srcs, kind, win) {
+        var wantCount = 0;
+        for (var k = 0; k < items.length; k++) if (srcs[k]) wantCount++;
+        if (track.children.length !== wantCount) {
+            track.textContent = "";
+            var frag = document.createDocumentFragment();
+            for (var i = 0; i < items.length; i++) {
+                if (!srcs[i]) continue;
+                var cell = document.createElement("div");
+                cell.className = "mtBannerReflCell";
+                cell.__src = "";
+                frag.appendChild(cell);
+            }
+            track.appendChild(frag);
+        }
+        // Only the banner items that can actually be on screen keep their layers (current ± 1):
+        // 10 cells x 7 layers x 2 images was ~113 Mpx of blurred surfaces, which is far beyond the
+        // compositor's texture budget and made carousel slides / scrolling drop frames
+        var ci = 0;
+        for (var j = 0; j < items.length; j++) {
+            if (!srcs[j]) continue;
+            var cellE = track.children[ci++];
+            if (!cellE) continue;
+            if (!win || win[j]) {
+                if (cellE.__src !== srcs[j]) {
+                    fillReflCell(cellE, kind, srcs[j]);
+                }
+            } else if (cellE.__src) {
+                cellE.textContent = "";
+                cellE.__src = "";
+            }
+        }
+    }
+
+    // Box each blur layer only needs to cover: its visible band plus 3 sigma of kernel support.
+    // Sizing them to the full cell (1359px) meant the 52px layers filtered ~2x more pixels than the
+    // band they actually show.
+    function reflLayerBox(o, kind, layCls, total) {
+        var padMid = 60;
+        var padStrong = 110;
+        var padFar = 156;
+        if (layCls.indexOf("mtBannerLayBase") !== -1) {
+            return kind === "mir"
+                ? { top: o.inH, height: o.outH, clip: "" }
+                : { top: 0, height: o.inH, clip: "" };
+        }
+        if (layCls.indexOf("mtBannerLayMerged") !== -1) {
+            var ext = Math.max(o.inH + o.frostBelow, 0.80 * o.outH);
+            return { top: 0, height: Math.max(1, Math.min(total, ext)), clip: "" };
+        }
+        if (layCls.indexOf("mtBannerLayFrost") !== -1) {
+            var ft = Math.max(0, o.inH - (o.frostAbovePx || 0));
+            var fb = Math.min(total, o.inH + o.frostBelow);
+            var h = Math.max(1, fb - ft);
+            return { top: ft - padFar, height: h + 2 * padFar, clip: "inset(" + padFar + "px 0px " + padFar + "px 0px)" };
+        }
+        if (kind === "mir") {
+            var pm = layCls.indexOf("mtBannerLayMirFar") !== -1 ? padFar : padStrong;
+            return { top: o.inH - pm, height: o.outH + pm, clip: "inset(" + pm + "px 0px 0px 0px)" };
+        }
+        var pt = layCls.indexOf("mtBannerLayMid") !== -1 ? padMid : padStrong;
+        return { top: -pt, height: o.inH + 2 * pt, clip: "inset(" + pt + "px 0px " + pt + "px 0px)" };
+    }
+
+    function layoutTrackCells(track, items, srcs, H, kind) {
+        var o = BANNER_REFL_PARAMS;
+        var total = (o.inH || 0) + (o.outH || 0);
+        var trackLeft = track.getBoundingClientRect().left;
+        var ci = 0;
+        for (var i = 0; i < items.length; i++) {
+            if (!srcs[i]) continue;
+            var cell = track.children[ci++];
+            if (!cell) break;
+            var ir = items[i].getBoundingClientRect();
+            var cw = ir.width || items[i].offsetWidth || mbSafeWidth(items[i].parentElement);
+            cell.style.left = (ir.left - trackLeft).toFixed(3) + "px";
+            cell.style.width = cw.toFixed(3) + "px";
+            var lays = cell.children;
+            for (var li = 0; li < lays.length; li++) {
+                var lay = lays[li];
+                var bl = lay.firstElementChild;
+                if (!bl) continue;
+                var box = reflLayerBox(o, kind, lay.className, total);
+                var boxTop = box.top;
+                if (bl.style.top !== boxTop + "px") bl.style.top = boxTop + "px";
+                if (bl.style.height !== box.height + "px") bl.style.height = box.height + "px";
+                var clipCss = box.clip || "none";
+                if (bl.style.clipPath !== clipCss) {
+                    bl.style.clipPath = clipCss;
+                    bl.style.webkitClipPath = clipCss;
+                }
+                var preCv = bl.firstElementChild;
+                if (preCv && preCv.tagName === "CANVAS" && lay.className.indexOf("mtBannerLayMerged") !== -1) {
+                    var cwPxM = Math.max(1, Math.round(cw));
+                    if (preCv.style.top !== (-boxTop) + "px") preCv.style.top = (-boxTop) + "px";
+                    if (preCv.style.height !== total + "px") preCv.style.height = total + "px";
+                    var srcImgM = items[i].querySelector("img.misty-banner-cover") || items[i].querySelector("img");
+                    paintReflMerged(preCv, srcImgM, o, H, cwPxM, total, (o.mergedScale || 0.10));
+                    continue;
+                }
+                if (preCv && preCv.tagName === "CANVAS") {
+                    var spec = reflBlurSpec(lay.className);
+                    if (spec) {
+                        var cwPx = Math.max(1, Math.round(cw));
+                        if (preCv.style.top !== (-boxTop) + "px") preCv.style.top = (-boxTop) + "px";
+                        if (preCv.style.height !== total + "px") preCv.style.height = total + "px";
+                        var srcImg = items[i].querySelector("img.misty-banner-cover") || items[i].querySelector("img");
+                        paintReflPre(preCv, srcImg, o, H, cwPx, total, spec);
+                    }
+                    continue;
+                }
+                var imgsM = bl.children;
+                var bleed = o.bleed || 0;
+                for (var q = 0; q < imgsM.length; q++) {
+                    var imgM = imgsM[q];
+                    var isTopHalf = imgM.className.indexOf("mtBannerHalfTop") !== -1;
+                    imgM.style.top = ((isTopHalf ? (o.inH - H) : o.inH) - boxTop) + "px";
+                    imgM.style.height = H + "px";
+                    // Horizontal bleed: for height-bound (wide) artwork the object-fit:cover scale is
+                    // unchanged when the box grows sideways, so the blurred layer keeps real content past
+                    // the cell edges instead of fading to transparent there
+                    var nw = imgM.naturalWidth || 0, nh = imgM.naturalHeight || 0;
+                    if (bleed && nw > 0 && nh > 0 && nw / nh >= (cw + 2 * bleed) / H) {
+                        imgM.style.left = (-bleed) + "px";
+                        imgM.style.width = (cw + 2 * bleed).toFixed(3) + "px";
+                    } else {
+                        imgM.style.left = "0px";
+                        imgM.style.width = "100%";
+                    }
+                }
+            }
+        }
+    }
+
+    function isOwnReflNode(node) {
+        return !!(node && node.nodeType === 1 && (node.classList.contains("mtBannerRefl") || (node.closest && node.closest(".mtBannerRefl"))));
+    }
+
+    function ensureBannerReflection() {
+        try {
+            if (!window.ApiClient || !getToken()) {
+                return;
+            }
+            var cfgEnabled = state.configData ? (userEnhanceSetting(state.configData, "EnableBannerReflection", true) !== false) : true;
+            try { localStorage.setItem("mtBannerReflEnabled", cfgEnabled ? "1" : "0"); } catch (e0) {}
+            var hashNow = location.hash || "";
+            var isHomeRoute = hashNow.indexOf("!/home") !== -1 || hashNow === "" || hashNow === "#!/" || hashNow === "#!";
+            var homeView = document.querySelector(".view[data-type=home]:not(.hide)");
+            var onHome = isHomeRoute && !!homeView;
+            if (!cfgEnabled || !isHomeRoute) {
+                if (document.body && (document.body.classList.contains("mtBannerReflOn") || bannerRefl.homeObserver || bannerRefl.host)) {
+                    teardownBannerRefl();
+                }
+                return;
+            }
+            if (!onHome) {
+                if (bannerRefl.host || document.querySelector(".mtFxLayer")) {
+                    clearBannerReflDom();
+                }
+                return;
+            }
+
+            if (!bannerRefl.resizeBound) {
+                bannerRefl.resizeBound = true;
+                window.addEventListener("resize", function () {
+                    if (bannerRefl.mbHTarget && bannerRefl.mbHTarget.style) {
+                        bannerRefl.mbHTarget.style.removeProperty("--mtBannerH");
+                    }
+                    scheduleBannerReflEnsure();
+                });
+            }
+
+            if (bannerRefl.homeObsTarget !== homeView) {
+                if (bannerRefl.homeObserver) {
+                    try { bannerRefl.homeObserver.disconnect(); } catch (e1) {}
+                }
+                bannerRefl.homeObserver = new MutationObserver(function (muts) {
+                    if (bannerRefl.building) return;
+                    for (var m = 0; m < muts.length; m++) {
+                        var mu = muts[m];
+                        if (mu.target && mu.target.closest && mu.target.closest(".mtBannerRefl")) continue;
+                        if (mu.type === "childList") {
+                            var nodes = Array.prototype.concat(Array.prototype.slice.call(mu.addedNodes), Array.prototype.slice.call(mu.removedNodes));
+                            var onlyOwn = nodes.length > 0;
+                            for (var n = 0; n < nodes.length; n++) {
+                                if (!isOwnReflNode(nodes[n])) { onlyOwn = false; break; }
+                            }
+                            if (onlyOwn) continue;
+                        }
+                        scheduleBannerReflEnsure();
+                        return;
+                    }
+                });
+                bannerRefl.homeObserver.observe(homeView, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+                bannerRefl.homeObsTarget = homeView;
+            }
+
+            var mb = homeView.querySelector(".misty-banner") || document.querySelector(".misty-banner");
+            var rb = mb ? mb.querySelector(".misty-banner-body") : null;
+            if (!mb || !rb || !mb.parentNode) {
+                clearBannerReflDom();
+                return;
+            }
+            // Blur band spans from the top of the library cover images down to the banner bottom
+            var blurH = 0;
+            var cardImg = mb.querySelector(".misty-banner-library .cardBox img") || mb.querySelector(".misty-banner-library img");
+            if (cardImg) {
+                // Measure with layout offsets (offsetTop chain) instead of client rects: the library row
+                // slides in with a transform, so rects keep changing for ~2s and the FX used to be built
+                // only after that animation finished (band popping in late = jarring)
+                var ch = -1;
+                var oy = 0, on = cardImg, reached = false;
+                while (on && on !== mb) {
+                    oy += on.offsetTop || 0;
+                    on = on.offsetParent;
+                    if (on === mb) { reached = true; break; }
+                }
+                if (reached) {
+                    ch = (mb.offsetHeight || 0) - oy;
+                } else {
+                    ch = mb.getBoundingClientRect().bottom - cardImg.getBoundingClientRect().top;
+                }
+                if (ch > 40 && ch < 500) blurH = Math.round(ch) + (BANNER_REFL_PARAMS.bandExtra || 0);
+            }
+            if (bannerRefl.firstSeenAt === 0) {
+                bannerRefl.firstSeenAt = Date.now();
+            }
+            // Banner height drives the native cover fade length (30% of it); the veil mirrors that fade
+            var mbHNow = mb.offsetHeight || 0;
+            if (mbHNow > 100 && Math.abs(mbHNow - (BANNER_REFL_PARAMS.mbH || 0)) > 1) {
+                BANNER_REFL_PARAMS.mbH = mbHNow;
+                bannerRefl.geomKey = "";
+                if (bannerRefl.cssDone) scheduleBannerReflGeomApply();
+            }
+            if (blurH) {
+                if (blurH !== bannerRefl.inHLast) {
+                    bannerRefl.inHLast = blurH;
+                    bannerRefl.inHStableAt = 0;
+                } else if (!bannerRefl.inHStableAt) {
+                    bannerRefl.inHStableAt = Date.now();
+                }
+            }
+            if (blurH && Math.abs(blurH - BANNER_REFL_PARAMS.inH) > 1) {
+                bannerRefl.inHPending = blurH;
+                if (!bannerRefl.geomSeeded) {
+                    if (bannerRefl.inHStableAt && Date.now() - bannerRefl.inHStableAt > 200) {
+                        BANNER_REFL_PARAMS.inH = blurH;
+                        bannerRefl.geomKey = "";
+                    }
+                } else {
+                    scheduleBannerReflGeomApply();
+                }
+            }
+            // Inject the FX stylesheet only once there is a real, stable measurement to build it from
+            // (or after a grace period, in case this layout never exposes a library card image)
+            // The layout-based measurement is transform-independent, so it is trustworthy on the first
+            // pass: build the FX as soon as it exists instead of waiting for the entrance animation
+            var geomReady = blurH > 0 || (bannerRefl.firstSeenAt && Date.now() - bannerRefl.firstSeenAt > 2600);
+            if (!geomReady) {
+                // Poll a bit faster while waiting for the layout to settle so the FX appears as soon
+                // as the measurement is stable (the periodic ensure alone is too coarse for that)
+                if (!bannerRefl.bootPoll) {
+                    bannerRefl.bootPoll = setTimeout(function () {
+                        bannerRefl.bootPoll = 0;
+                        scheduleBannerReflEnsure();
+                    }, 250);
+                }
+                return;
+            }
+            if (!bannerRefl.geomSeeded) {
+                bannerRefl.geomSeeded = true;
+                bannerRefl.settleUntil = Date.now() + 4000;
+                if (bannerRefl.inHPending) {
+                    BANNER_REFL_PARAMS.inH = bannerRefl.inHPending;
+                    bannerRefl.geomKey = "";
+                }
+            }
+            // Inject the stylesheet exactly once here; later geometry corrections go through the
+            // coalescing timer below
+            if (!bannerRefl.cssDone) {
+                bannerRefl.cssDone = true;
+                injectBannerReflCss();
+                if (document.body && !document.body.classList.contains("mtBannerReflOn")) {
+                    document.body.classList.add("mtBannerReflOn");
+                }
+            }
+
+            if (bannerRefl.mbWithLoad !== mb) {
+                if (bannerRefl.mbWithLoad) {
+                    try { bannerRefl.mbWithLoad.removeEventListener("load", onBannerReflImgLoad, true); } catch (e2) {}
+                }
+                mb.addEventListener("load", onBannerReflImgLoad, true);
+                bannerRefl.mbWithLoad = mb;
+            }
+
+            if (bannerRefl.body !== rb) {
+                if (bannerRefl.bodyObserver) {
+                    try { bannerRefl.bodyObserver.disconnect(); } catch (e3) {}
+                }
+                bannerRefl.bodyObserver = new MutationObserver(function (muts) {
+                    var changed = false;
+                    for (var k = 0; k < muts.length; k++) {
+                        if (muts[k].attributeName === "style") { changed = true; break; }
+                    }
+                    if (!changed) return;
+                    if (!bannerRefl.trackVeil || !bannerRefl.trackMir || !bannerRefl.body) return;
+                    markBannerReflBuilding();
+                    syncBannerReflTrackLeft(bannerRefl.trackMir, bannerRefl.body, false);
+                    syncBannerReflTrackLeft(bannerRefl.trackVeil, bannerRefl.body, false);
+                    scheduleBannerReflEnsure();
+                });
+                bannerRefl.bodyObserver.observe(rb, { attributes: true, attributeFilter: ["style"] });
+                bannerRefl.body = rb;
+            }
+
+            var items = getRealBannerItems(rb);
+            if (!items.length) {
+                clearBannerReflDom();
+                return;
+            }
+            // Set definite pixel height from current natural banner height (driven by tallest item) so every
+            // cover & item bottom lands exactly on mbBottom regardless of native aspect ratio.
+            markBannerReflBuilding();
+            // Pin the banner height once: removing and re-setting --mtBannerH on every ensure pass
+            // forced a full layout + FX repaint every 600ms for a value that never changed
+            var W = mb.offsetWidth || 0;
+            var pinned = mb.style.getPropertyValue("--mtBannerH");
+            var H = pinned ? (parseFloat(pinned) || 0) : 0;
+            if (!H) {
+                mb.style.removeProperty("--mtBannerH");
+                H = mb.offsetHeight || 0;
+                if (H) mb.style.setProperty("--mtBannerH", H + "px");
+            }
+            if (!H || !W) return;
+            // Reflection length scales with banner height (long fade like a mirrored panel)
+            var outTarget = Math.round(H * BANNER_REFL_PARAMS.outRatio);
+            if (outTarget < 200) outTarget = 200;
+            if (outTarget > 2000) outTarget = 2000;
+            if (Math.abs(outTarget - BANNER_REFL_PARAMS.outH) > 2) {
+                bannerRefl.outHPending = outTarget;
+                if (!bannerRefl.geomSeeded) {
+                    BANNER_REFL_PARAMS.outH = outTarget;
+                    bannerRefl.geomKey = "";
+                } else {
+                    scheduleBannerReflGeomApply();
+                }
+            }
+            if (bannerRefl.mbHTarget !== mb) {
+                if (bannerRefl.mbHTarget && bannerRefl.mbHTarget.style) {
+                    bannerRefl.mbHTarget.style.removeProperty("--mtBannerH");
+                }
+                bannerRefl.mbHTarget = mb;
+            }
+
+
+            var srcs = [];
+            var geomKey = H + "x" + W + ":";
+            for (var i = 0; i < items.length; i++) {
+                var im = items[i].querySelector("img.misty-banner-cover") || items[i].querySelector("img");
+                srcs.push(im ? (im.getAttribute("src") || im.src || "") : "");
+                geomKey += items[i].offsetWidth + ",";
+            }
+            var srcKey = srcs.join("|") + "#" + items.length;
+            var wantCells = 0;
+            for (var wc = 0; wc < srcs.length; wc++) if (srcs[wc]) wantCells++;
+            var o = BANNER_REFL_PARAMS;
+
+            var host = bannerRefl.host && bannerRefl.host.isConnected ? bannerRefl.host : null;
+            if (!host) {
+                var oldHost = document.querySelector(".mtBannerRefl");
+                if (oldHost && oldHost.parentNode) oldHost.parentNode.removeChild(oldHost);
+                host = document.createElement("div");
+                host.className = "mtBannerRefl";
+                host.setAttribute("aria-hidden", "true");
+                host.innerHTML = '<div class="mtBannerReflStage"><div class="mtBannerReflWrap"><div class="mtBannerReflTrack mtBannerTopTrack"></div><div class="mtBannerReflTrack mtBannerMirTrack"></div><div class="mtBannerTopShade"></div><div class="mtBannerReflScrim"></div></div></div>';
+                mb.parentNode.insertBefore(host, mb.nextSibling);
+                bannerRefl.host = host;
+                bannerRefl.trackMir = host.querySelector(".mtBannerMirTrack");
+                bannerRefl.trackVeil = host.querySelector(".mtBannerTopTrack");
+                bannerRefl.srcKey = "";
+        bannerRefl.winKey = "";
+                bannerRefl.geomKey = "";
+            }
+
+            var stage = host.querySelector(".mtBannerReflStage");
+            // Layout-based offsets (offsetTop chains) so entrance transforms of the page container
+            // cannot shift the stage; fall back to client rects if the chain does not line up
+            // Both nodes live in the same container, so ancestor transforms (entrance animations) cancel
+            // out and only real layout shifts (e.g. the actor wall being inserted between them) matter
+            var hostTop = host.getBoundingClientRect().top;
+            var mbBottom = mb.getBoundingClientRect().bottom;
+            var newTop = (mbBottom - hostTop) - o.inH;
+            var curTop = parseFloat(stage.style.top);
+            var widthPx = (mb.clientWidth || W) + "px";
+            if (!isFinite(curTop) || Math.abs(curTop - newTop) > 0.5) {
+                stage.style.top = newTop + "px";
+                bannerRefl.topStable = 0;
+            } else if (!bannerRefl.topStable) {
+                bannerRefl.topStable = Date.now();
+            }
+            if (!bannerRefl.topStable && bannerRefl.firstSeenAt && Date.now() - bannerRefl.firstSeenAt < 6000) {
+                if (!bannerRefl.topPoll) {
+                    bannerRefl.topPoll = setTimeout(function () {
+                        bannerRefl.topPoll = 0;
+                        scheduleBannerReflEnsure();
+                    }, 80);
+                }
+            }
+            if (stage.style.width !== widthPx) { stage.style.width = widthPx; }
+
+            var curIdx = currentBannerIdx(rb, items.length);
+            var win = reflWindowSet(curIdx, items.length);
+            var winKey = Object.keys(win).sort().join(",");
+            if (bannerRefl.srcKey !== srcKey || bannerRefl.winKey !== winKey || bannerRefl.trackMir.children.length !== wantCells || bannerRefl.trackVeil.children.length !== wantCells) {
+                ensureTrackCells(bannerRefl.trackMir, items, srcs, "mir", win);
+                ensureTrackCells(bannerRefl.trackVeil, items, srcs, "veil", win);
+                bannerRefl.srcKey = srcKey;
+                bannerRefl.winKey = winKey;
+                bannerRefl.geomKey = "";
+            }
+            if (bannerRefl.geomKey !== geomKey) {
+                layoutTrackCells(bannerRefl.trackMir, items, srcs, H, "mir");
+                layoutTrackCells(bannerRefl.trackVeil, items, srcs, H, "veil");
+                bannerRefl.geomKey = geomKey;
+            }
+            // Continue the library row's side scrim (e.g. its left dark gradient) across the FX, so the
+            // cover and the reflection keep the same side shading on both sides of the seam
+            var scrimEl = host.querySelector(".mtBannerReflScrim");
+            if (scrimEl) {
+                var libEl = document.querySelector(".misty-banner-library");
+                var libBg = libEl ? getComputedStyle(libEl).backgroundImage : "none";
+                if (libEl && libBg && libBg !== "none") {
+                    var libW = Math.round(libEl.getBoundingClientRect().width);
+                    if (scrimEl.style.backgroundImage !== libBg) {
+                        scrimEl.style.backgroundImage = libBg;
+                    }
+                    if (libW > 0 && scrimEl.style.width !== libW + "px") {
+                        scrimEl.style.width = libW + "px";
+                    }
+                    if (scrimEl.style.display === "none") {
+                        scrimEl.style.display = "";
+                    }
+                } else if (scrimEl.style.display !== "none") {
+                    scrimEl.style.display = "none";
+                }
+            }
+
+            syncBannerReflTrackLeft(bannerRefl.trackMir, rb, false);
+            syncBannerReflTrackLeft(bannerRefl.trackVeil, rb, false);
+            void stage.offsetHeight;
+
+            // Atomic one-way reveal: native mask stays until cover is decoded and FX geometry flushed
+            var activeItem = null;
+            for (var a = 0; a < items.length; a++) {
+                if (items[a].classList.contains("active")) { activeItem = items[a]; break; }
+            }
+            var activeCov = (activeItem || items[0]).querySelector("img.misty-banner-cover");
+            if (activeCov && activeCov.complete && activeCov.naturalWidth > 0 && bannerRefl.topStable) {
+                if (!mb.classList.contains("mtFxReady")) mb.classList.add("mtFxReady");
+                if (!host.classList.contains("mtRReady")) host.classList.add("mtRReady");
+            }
+        } catch (e) {
+        }
+    }
+
+    // Home library rows are titled "最新<library>" with a trailing ">" see-all chevron; both the
+    // locale prefix and the chevron are dropped so the heading matches the library card labels
+    function tidyHomeSectionTitles() {
+        var view = document.querySelector(".view[data-type=home]:not(.hide)");
+        if (!view) {
+            return;
+        }
+        var titles = view.querySelectorAll(".sectionTitle");
+        for (var i = 0; i < titles.length; i++) {
+            var h = titles[i];
+            var raw = h.textContent || "";
+            if (!/^\s*最新/.test(raw)) {
+                continue;
+            }
+            var next = raw.replace(/^\s*最新\s*/, "").trim();
+            if (!next) {
+                continue;
+            }
+            if (h.childNodes.length === 1 && h.firstChild && h.firstChild.nodeType === 3) {
+                h.firstChild.nodeValue = next;
+            } else {
+                h.textContent = next;
+            }
+            var holder = h.parentElement;
+            var icon = holder ? holder.querySelector(".sectionTitleMoreIcon") : null;
+            if (icon && icon.style.display !== "none") {
+                icon.style.display = "none";
+            }
+        }
+    }
+
     function ensure() {
         if (!window.ApiClient || !getToken() || !getUserId()) {
             return;
@@ -3369,6 +4614,8 @@
             state.suppressStoredActivate = false;
         }
         ensureHomeActorWall();
+        ensureBannerReflection();
+        tidyHomeSectionTitles();
         ensureActorStills();
         ensureActorGenreFilter();
         var configStamp = currentConfigStamp();
@@ -3681,6 +4928,20 @@
                 menu.hidden = true;
             }
         });
+        // Actor detail page movie grid lives in .mtActorGenreSection (not inside .metaTubeLibPanel),
+        // so open its cards before the panel guard below would drop the click
+        var actorVideoCard = target.closest(".mtActorGenreSection .mtLibTagVideoCard");
+        if (actorVideoCard) {
+            var actorVid = actorVideoCard.getAttribute("data-item-id");
+            if (actorVid && window.Emby && Emby.Page && Emby.Page.showItem) {
+                Emby.Page.showItem({
+                    Id: actorVid,
+                    ServerId: state.serverId || getServerId(),
+                    Type: actorVideoCard.getAttribute("data-item-type") || "Movie"
+                });
+            }
+            return;
+        }
         if (!target.closest(".metaTubeLibPanel")) {
             return;
         }
@@ -3908,6 +5169,12 @@
     });
 
     injectStyle();
+    try {
+        var cachedBannerRefl = localStorage.getItem("mtBannerReflEnabled");
+        if (cachedBannerRefl !== "0" && document.body) {
+            document.body.classList.add("mtBannerReflOn");
+        }
+    } catch (eInitRefl) {}
     window.addEventListener("hashchange", function () {
         if (!/[?&]genreId=/.test(window.location.hash || "")) {
             state.suppressStoredActivate = false;
@@ -3920,7 +5187,7 @@
             ensureActorStills();
         }, 120);
     });
-    setInterval(ensure, 600);
+    setInterval(ensure, 1200);
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", ensure);
     } else {

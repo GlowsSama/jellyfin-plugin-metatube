@@ -4773,6 +4773,7 @@ define([], function () {
                 page.__mtUserEnhanceMap = userEnhanceMap;
                 metaTubeSetChecked(page, '#chkEnableHomeBeautify', metaTubeUserBool(userEnhance, config, 'EnableHomeBeautify', false));
                 metaTubeSetChecked(page, '#chkEnableHomeBeautifyLibraryTitle', metaTubeUserBool(userEnhance, config, 'EnableHomeBeautifyLibraryTitle', false));
+                metaTubeSetChecked(page, '#chkEnableBannerReflection', metaTubeUserBool(userEnhance, config, 'EnableBannerReflection', true));
                 metaTubeSetChecked(page, '#chkEnableDetailBeautify', metaTubeUserBool(userEnhance, config, 'EnableDetailBeautify', false));
                 metaTubeSetChecked(page, '#chkEnableExternalPlayer', metaTubeUserBool(userEnhance, config, 'EnableExternalPlayer', false));
                 metaTubeSetChecked(page, '#chkExternalPlayerIconOnly', metaTubeUserBool(userEnhance, config, 'ExternalPlayerIconOnly', false));
@@ -5665,6 +5666,7 @@ define([], function () {
                     var userSettings = Object.assign({}, existingUser);
                     userSettings.EnableHomeBeautify = $('#chkEnableHomeBeautify', form).prop('checked');
                     userSettings.EnableHomeBeautifyLibraryTitle = $('#chkEnableHomeBeautifyLibraryTitle', form).prop('checked');
+                    userSettings.EnableBannerReflection = $('#chkEnableBannerReflection', form).prop('checked');
                     userSettings.EnableDetailBeautify = $('#chkEnableDetailBeautify', form).prop('checked');
                     userSettings.EnableActorWall = $('#chkEnableActorWall', form).prop('checked');
                     userSettings.EnableActorStills = $('#chkEnableActorStills', form).prop('checked');

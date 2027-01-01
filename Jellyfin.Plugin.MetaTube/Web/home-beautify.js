@@ -323,7 +323,6 @@ class Home {
 
 		// 插入数据
 		const data = await this.getItems(this.itemQuery);
-		console.log(data);
 		((data && data.Items) || []).forEach(async (item) => {
 			try {
 				const detail = await this.getItem(item.Id);
@@ -348,7 +347,6 @@ class Home {
 					$(".misty-banner-logos").append(logoHtml);
 				}
 				$(".misty-banner-body").append(itemHtml);
-				console.log(item.Id, detail);
 			} catch (e) {
 				console.warn("MetaTube 首页美化: 读取条目失败", item && item.Id, e);
 			}

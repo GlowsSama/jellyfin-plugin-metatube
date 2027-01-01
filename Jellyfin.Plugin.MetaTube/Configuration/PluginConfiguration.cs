@@ -92,6 +92,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableHomeBeautifyLibraryTitle { get; set; } = false;
 
 #if __EMBY__
+    [DisplayName("首页横幅倒影过渡")]
+    [Description("在首页顶部横幅底边下方显示随轮播同步滑动的柔光倒影，向下渐隐融入页面底色。")]
+#endif
+    public bool EnableBannerReflection { get; set; } = true;
+
+#if __EMBY__
     [DisplayName("详情页美化")]
     [Description("启用详情页圆角、背景模糊、信息标签等样式优化。")]
 #endif
